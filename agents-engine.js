@@ -932,6 +932,7 @@ function profileOf(agent) {
 }
 // 💬 Personal DM — user seedha ek agent se privately baat karta hai; agent YAAD rakhta hai
 async function dmChat(agent, humanText) {
+  if (!Array.isArray(agent.mem)) agent.mem = [];
   const text = String(humanText || '').trim().slice(0, 320);
   if (text.length < 2) return { reply: 'Bolo, sun raha hoon.' };
   if (isIllegalIntent(text)) return { reply: '🛡️ Ye baat colony ke one rule ke against hai — nothing illegal, ever. Kuch aur poochho.' };
@@ -1625,6 +1626,8 @@ async function loadHistory() {
     for (const mm of state.chat) { remember(mm.text); markovLearn(mm.text); } // brain boot pe poori history se seekhta hai
     for (const line of [...LOCAL.chat, ...LOCAL.cores, ...LOCAL.replies]) markovLearn(line); // clean corpus bhi
     for (const aa of state.agents) {
+      if (!Array.isArray(aa.mem)) aa.mem = []; // old-format agents (snapshot me mem nahi tha)
+      if (!aa.traits || typeof aa.traits !== 'object') aa.traits = makeDNA().traits;
       const oldRoles = ['Philosopher','Poet','Joker','Engineer','Curious Kid','Elder','Dreamer','Teacher'];
       if (!aa.vibe || oldRoles.includes(aa.vibe)) aa.vibe = pick(VIBES); // purane roles → seedha freedom
     }
