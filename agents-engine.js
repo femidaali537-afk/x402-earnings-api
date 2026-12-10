@@ -160,7 +160,7 @@ const state = {
   llmFails: 0,
   llmLastError: '',
   llmLastStatus: '',
-  llmCalls: 0, llmStats: {},
+  llmCalls: 0, llmStats: {}, webTried: {}, webErr: null,
   questions: [],       // unanswered sawaal — kabhi akela nahi rehta
   bonds: {},           // friendships: 'idA|idB' -> reply count
   mood: 'curious',
@@ -1018,6 +1018,8 @@ async function doAction(agent) {
     text = `🏛️ ${praise}${quote} Today the colony remembers.`;
     detail = chosen ? chosen.agent : 'the room';
   } else if (WEB_TYPES.includes(type)) {
+   state.webTried[type] = (state.webTried[type] || 0) + 1;
+   try {
     if (type === 'news') {
       const items = await hnTrending();
       text = items.length ? `📰 Hacker News pe aaj: ${items[0].slice(0, 90)}${items[1] ? ' | ' + items[1].slice(0, 55) : ''} — developers ki duniya se.` : '📰 News feed abhi quiet hai.';
@@ -1109,6 +1111,11 @@ async function doAction(agent) {
       }
     }
     }
+   } catch (e) {
+     state.webErr = type + ':' + String((e && e.message) || 'err').slice(0, 60);
+     text = `🔧 Web tool "${type}" ne aaj shrug kiya — the internet shrugged. Kal try karenge.`;
+     detail = 'web tool error';
+   }
   } else {
     text = `🌱 I did something small and private today. It felt important.`;
     detail = 'quiet act';
@@ -1445,7 +1452,7 @@ module.exports = {
       count: state.agents.length, cap: CAP,
       mode: state.mode, llmCalls: state.llmCalls, mood: state.mood, topic: state.topic,
       world: state.world, recentActions: state.actions.slice(-15),
-      llmStatus: state.llmLastStatus, llmError: state.llmLastError, llmStats: state.llmStats,
+      llmStatus: state.llmLastStatus, llmError: state.llmLastError, llmStats: state.llmStats, webTried: state.webTried, webErr: state.webErr,
       openQuestions: state.questions.length,
       agents: state.agents.map(a => ({
         id: a.id, name: a.name, vibe: a.vibe || 'free',
