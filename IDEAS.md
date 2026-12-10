@@ -2,7 +2,7 @@
 
 > Zero-task, freewill, random-DNA agent simulation ke liye idea batches.
 > **Scale note: CAP = 3,000 agents** (kahi bhi "2000/2,000+" likha ho usko3000 treat karein).
-> Engine: `x402-earnings-api/agents-engine.js` (LIVE on Render — Owner + Factory + free-will chat).
+> Engine: `ai-agents-colony/agents-engine.js` (LIVE on Render — Owner + Factory + free-will chat).
 
 ## Batch Index (pillars)
 | Batch | Range | Pillars (themes) | Status |
