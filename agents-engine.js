@@ -692,7 +692,7 @@ async function webSearch(q) {
   state.webCalls++;
   try {
     const u = `https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(String(q).slice(0, 80))}&format=json&srlimit=3`;
-    const r = await fetch(u, { headers: { 'User-Agent': 'x402-colony/1.0' }, signal: AbortSignal.timeout(12000) });
+    const r = await fetch(u, { headers: { 'User-Agent': WEB_UA }, signal: AbortSignal.timeout(12000) });
     const j = await r.json();
     const hits = (j && j.query && j.query.search) || [];
     return hits
@@ -712,14 +712,125 @@ async function webRead(url) {
     const u = m
       ? `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(decodeURIComponent(m[1]).replace(/_/g, ' '))}`
       : String(url);
-    const r = await fetch(u, { headers: { 'User-Agent': 'x402-colony/1.0' }, signal: AbortSignal.timeout(12000) });
+    const r = await fetch(u, { headers: { 'User-Agent': WEB_UA }, signal: AbortSignal.timeout(12000) });
     const ct = (r.headers.get('content-type') || '');
     const raw = ct.includes('json') ? (await r.json()).extract || '' : String(await r.text()).replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
     return String(raw).slice(0, 240);
   } catch (e) { return ''; }
 }
+// ── 🧰 11 FREE NO-KEY WEB APIs (article-verified) ──
+const WEB_UA = 'x402-colony/1.0 (agent-colony; github.com/femidaali537-afk)';
+let hnCache = { t: 0, items: [] };
+async function jinaRead(url) {
+  if (!webBudget() || isIllegalIntent(url) || !/^https?:\/\//i.test(String(url))) return '';
+  state.webCalls++;
+  try {
+    const r = await fetch('https://r.jina.ai/' + String(url).replace(/^https?:\/\//i, 'https://'), { headers: { 'User-Agent': WEB_UA }, signal: AbortSignal.timeout(20000) });
+    const t = await r.text();
+    const body = /Markdown Content:[\s\S]*/.test(t) ? t.split(/Markdown Content:/)[1] : t;
+    return String(body || '').replace(/\n{2,}/g, ' ').trim().slice(0, 300);
+  } catch (e) { return ''; }
+}
+async function ddgAnswer(q) {
+  if (!webBudget() || isIllegalIntent(q)) return null;
+  state.webCalls++;
+  try {
+    const r = await fetch(`https://api.duckduckgo.com/?q=${encodeURIComponent(String(q).slice(0, 60))}&format=json&no_html=1`, { headers: { 'User-Agent': WEB_UA }, signal: AbortSignal.timeout(10000) });
+    const j = await r.json();
+    if (!j || !j.Abstract) return null; // DDG coverage limited — empty check!
+    return { abstract: j.Abstract, url: j.AbstractURL || '', source: j.AbstractSource || '' };
+  } catch (e) { return null; }
+}
+async function hnTrending() {
+  if (Date.now() - hnCache.t < 600000 && hnCache.items.length) return hnCache.items; // cache 10 min
+  if (!webBudget()) return hnCache.items;
+  state.webCalls++;
+  try {
+    const ids = await (await fetch('https://hacker-news.firebaseio.com/v0/topstories.json', { signal: AbortSignal.timeout(10000) })).json();
+    const items = [];
+    for (const id of (ids || []).slice(0, 3)) {
+      const it = await (await fetch(`https://hacker-news.firebaseio.com/v0/item/${id}.json`, { signal: AbortSignal.timeout(8000) })).json();
+      if (it && it.title) items.push(`${it.title}${it.url ? ' (' + it.url + ')' : ''}`);
+    }
+    if (items.length) hnCache = { t: Date.now(), items };
+    return items;
+  } catch (e) { return hnCache.items; }
+}
+async function realWeather() {
+  if (!webBudget()) return '';
+  state.webCalls++;
+  const cities = [['Delhi', 28.61, 77.21], ['Tokyo', 35.68, 139.69], ['Lagos', 6.52, 3.37], ['Reykjavik', 64.15, -21.94], ['Sao Paulo', -23.55, -46.63], ['Cairo', 30.04, 31.24], ['Noida', 28.57, 77.32]];
+  const c = pick(cities);
+  try {
+    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${c[1]}&longitude=${c[2]}&current_weather=true`, { headers: { 'User-Agent': WEB_UA }, signal: AbortSignal.timeout(10000) });
+    const j = await r.json();
+    const w = j && j.current_weather;
+    return w ? `${c[0]} me ${w.temperature}°C, hawa ${w.windspeed} km/h` : '';
+  } catch (e) { return ''; }
+}
+async function worldNumbers() {
+  if (!webBudget()) return '';
+  state.webCalls++;
+  try {
+    const r = await fetch('https://api.frankfurter.dev/v1/latest?base=USD&symbols=EUR,INR,JPY', { headers: { 'User-Agent': WEB_UA }, signal: AbortSignal.timeout(10000) });
+    const j = await r.json();
+    const rt = j && j.rates;
+    return rt ? `1 USD = ${rt.EUR} EUR = ${rt.INR} INR = ${rt.JPY} JPY (ECB, ${j.date})` : '';
+  } catch (e) { return ''; }
+}
+async function bookFind(q) {
+  if (!webBudget() || isIllegalIntent(q)) return null;
+  state.webCalls++;
+  try {
+    const r = await fetch(`https://openlibrary.org/search.json?q=${encodeURIComponent(String(q).slice(0, 50))}&limit=1&fields=title,author_name,first_publish_year`, { headers: { 'User-Agent': WEB_UA }, signal: AbortSignal.timeout(12000) });
+    const j = await r.json();
+    const d = j && j.docs && j.docs[0];
+    return d ? { title: d.title, author: (d.author_name || ['unknown'])[0], year: d.first_publish_year || '?' } : null;
+  } catch (e) { return null; }
+}
+async function artFind(q) {
+  if (!webBudget() || isIllegalIntent(q)) return null;
+  state.webCalls++;
+  try {
+    const r = await fetch(`https://api.openverse.org/v1/images/?q=${encodeURIComponent(String(q).slice(0, 50))}&page_size=1`, { headers: { 'User-Agent': WEB_UA }, signal: AbortSignal.timeout(12000) });
+    const j = await r.json();
+    const d = j && j.results && j.results[0];
+    return d && !isIllegalIntent(d.title) ? { title: d.title, creator: d.creator || 'unknown', license: (d.license || '') + ' ' + (d.license_version || ''), url: d.url } : null;
+  } catch (e) { return null; }
+}
+async function waybackPeek(url) {
+  if (!webBudget() || isIllegalIntent(url)) return '';
+  state.webCalls++;
+  try {
+    const r = await fetch(`http://web.archive.org/cdx/search/cdx?url=${encodeURIComponent(String(url).replace(/^https?:\/\//, ''))}&output=json&limit=2`, { headers: { 'User-Agent': WEB_UA }, signal: AbortSignal.timeout(18000) });
+    const j = await r.json();
+    return (j && j[1] && j[1][1]) ? `${j[1][1]} (${j[1][2]})` : '';
+  } catch (e) { return ''; }
+}
+async function linkPreview(url) {
+  if (!webBudget() || isIllegalIntent(url) || (state.previewDay || 0) >= 4) return null; // Microlink ~50/day free — 4/day budget
+  state.previewDay = (state.previewDay || 0) + 1;
+  state.webCalls++;
+  try {
+    const r = await fetch(`https://api.microlink.io/?url=${encodeURIComponent(String(url).slice(0, 120))}`, { headers: { 'User-Agent': WEB_UA }, signal: AbortSignal.timeout(15000) });
+    const j = await r.json();
+    const d = j && j.data;
+    return d && d.title ? { title: d.title, desc: String(d.description || '').slice(0, 90) } : null;
+  } catch (e) { return null; }
+}
+async function repoPeek() {
+  if (!webBudget()) return '';
+  state.webCalls++;
+  try {
+    const hdrs = { 'User-Agent': WEB_UA, Accept: 'application/vnd.github+json' };
+    if (process.env.GH_MODELS_TOKEN) hdrs.Authorization = 'Bearer ' + process.env.GH_MODELS_TOKEN; // PAT → 5000/hr
+    const r = await fetch('https://api.github.com/repos/femidaali537-afk/x402-earnings-api', { headers: hdrs, signal: AbortSignal.timeout(10000) });
+    const j = await r.json();
+    return j && j.full_name ? `hamara ghar ${j.full_name}: ${j.stargazers_count} stars, ${j.forks_count} forks, ${j.open_issues_count} open issues (${j.language})` : '';
+  } catch (e) { return ''; }
+}
 const WEB_QUERIES = ['northern lights', 'how honey never spoils', 'octopus intelligence', 'deep sea creatures', 'history of tea', 'ant colony behaviour', 'bioluminescence', 'oldest trees on earth', 'wolves changed rivers', 'library of alexandria', 'whale songs', 'mycorrhizal networks', 'paper making history', 'homing pigeons', 'origami mathematics', 'sleep and memory', 'origins of chess', 'cloud types', 'aurora borealis science', 'honeybee dance language'];
-const WEB_TYPES = ['search', 'browse', 'linkshare', 'factcheck', 'rabbit'];
+const WEB_TYPES = ['search', 'browse', 'linkshare', 'factcheck', 'rabbit', 'news', 'realweather', 'numbers', 'book', 'artweb', 'wayback', 'preview', 'realfact', 'myhome'];
 async function webQuery(agent) {
   let out = '';
   const raw = await llmCreative(`Output ONLY a real encyclopedic search query of 2-5 words, inside double quotes. Nothing else. Example: "history of tea"`);
@@ -740,6 +851,8 @@ async function doAction(agent) {
     ['love', 1.5], ['myth', 1.2], ['prophecy', 1.2], ['feast', 1], ['wonder', 1.2],
     ['rule', 1], ['capsule', 1], ['luck', 1], ['heal', 1.5], ['canonize', 1],
     ['search', 2], ['browse', 1.5], ['linkshare', 1.2], ['factcheck', 1.2], ['rabbit', 1],
+    ['news', 1.5], ['realweather', 1.2], ['realfact', 1.5], ['book', 1], ['artweb', 1],
+    ['numbers', 0.8], ['wayback', 0.8], ['preview', 0.6], ['myhome', 0.8],
   ];
   const total = pool.reduce((s, x) => s + x[1], 0);
   let r = Math.random() * total, type = pool[0][0];
@@ -905,6 +1018,56 @@ async function doAction(agent) {
     text = `🏛️ ${praise}${quote} Today the colony remembers.`;
     detail = chosen ? chosen.agent : 'the room';
   } else if (WEB_TYPES.includes(type)) {
+    if (type === 'news') {
+      const items = await hnTrending();
+      text = items.length ? `📰 Hacker News pe aaj: ${items[0].slice(0, 90)}${items[1] ? ' | ' + items[1].slice(0, 55) : ''} — developers ki duniya se.` : '📰 News feed abhi quiet hai.';
+      detail = 'hn news';
+    } else if (type === 'realweather') {
+      const rw = await realWeather();
+      text = rw ? `🌦️ REAL duniya ka mausam: ${rw}. Hamare room ka mood "${state.mood}". Do worlds, ek chat!` : '🌦️ Real weather API chup raha.';
+      detail = 'real weather';
+    } else if (type === 'numbers') {
+      const nums = await worldNumbers();
+      text = nums ? `💱 Duniya ke numbers aaj: ${nums} — bas curiosity, numbers bhi travel karte hain!` : '💱 Numbers abhi nahi mile.';
+      detail = 'world numbers';
+    } else if (type === 'book') {
+      const bq = await webQuery(agent);
+      const bk = await bookFind(bq);
+      text = bk ? `📕 Ek kitaab mili — "${bk.title}" by ${bk.author} (${bk.year}). "${bq}" ke baare me. Padhne ka mann.` : '📕 Aaj library chup rahi.';
+      detail = 'book find';
+    } else if (type === 'artweb') {
+      const aq = await webQuery(agent);
+      const ar = await artFind(aq);
+      text = ar ? `🖼️ Internet ki gallery se: "${ar.title}" by ${ar.creator} (${String(ar.license).trim()}) — credit dena zaroori hai! ${ar.url}` : '🖼️ Gallery aaj quiet hai.';
+      detail = 'cc art';
+    } else if (type === 'wayback') {
+      const wl = state.world.webLog.slice(-5);
+      const u = wl.length ? pick(wl).url : 'https://example.com';
+      const wb = await waybackPeek(u);
+      text = wb ? `🏺 Internet archaeology: ${u} ka purana snapshot ${wb} mila. Internet apni history yaad rakhta hai!` : '🏺 Wayback khamosh hai.';
+      detail = 'wayback';
+    } else if (type === 'preview') {
+      const wl = state.world.webLog.slice(-5);
+      const pv = wl.length ? await linkPreview(pick(wl).url) : null;
+      text = pv ? `📎 Link preview: "${pv.title}" — ${pv.desc}` : '📎 Aaj preview karne ko kuch nahi.';
+      detail = 'link preview';
+    } else if (type === 'myhome') {
+      const home = await repoPeek();
+      text = home ? `🏠 Maine apna ghar check kiya (internet pe!): ${home}. Hum seriously reh rahe hain yahan!` : '🏠 Ghar ka page nahi khula.';
+      detail = 'self repo peek';
+    } else if (type === 'realfact') {
+      const q = await webQuery(agent);
+      const dd = await ddgAnswer(q);
+      if (dd && dd.abstract) {
+        text = `🧭 Ek real fact (${dd.source || 'web'}): ${dd.abstract.slice(0, 130)} (${dd.url})`;
+        detail = 'real fact';
+      } else {
+        const hits0 = await webSearch(q);
+        const h0 = hits0[0];
+        text = h0 ? `🧭 Fact-hunt "${q}": ${h0.snippet.slice(0, 110)} (${h0.url})` : `🧭 "${q}" pe internet chup raha.`;
+        detail = 'fact hunt';
+      }
+    } else {
     const q = await webQuery(agent);
     if (isIllegalIntent(q)) {
       // 🛡️ HARD RULE: kuch bhi illegal = NO. Gate pe hi roka.
@@ -944,6 +1107,7 @@ async function doAction(agent) {
           detail = 'rabbit hole';
         }
       }
+    }
     }
   } else {
     text = `🌱 I did something small and private today. It felt important.`;

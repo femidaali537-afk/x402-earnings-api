@@ -155,7 +155,7 @@
         (w.diary || []).length + ' diary · ' + (w.clubs || []).length + ' clubs · ' +
         (w.dreams || []).length + ' dreams · ' + (w.circles || []).length + ' circles · ' +
         (w.canon || []).length + ' canon · ' + (w.myths || []).length + ' myths · ' +
-        (w.prophecies || []).length + ' prophecies');
+        (w.prophecies || []).length + ' prophecies · ' + (w.webLog || []).length + ' web finds');
       setVal('worldSeason', w.season || '—');
       setVal('worldForecast', 'forecast: ' + (w.forecast || 'abhi pata nahi…'));
       var cw = $('worldClubs');
@@ -168,7 +168,7 @@
       }).join('');
       var af = $('actionFeed');
       if (af) {
-        var icons = { poem: '📝', word: '📖', diary: '📔', game: '🎲', synthesis: '🔗', decor: '🌦️', club: '🏛️', celebrate: '🎉', motto: '🗳️', rename: '✏️', dream: '🌙', gratitude: '🙏', comfort: '🫂', gossip: '🗣️', secret: '🤫', reflect: '🪞', ritual: '🕯️', forecast: '🌈', hypothesis: '💡', curate: '📚', love: '💌', myth: '👻', prophecy: '🔮', feast: '🍲', wonder: '🌌', rule: '🗳️', capsule: '⏳', luck: '🍀', heal: '🩹', canonize: '🏛️' };
+        var icons = { poem: '📝', word: '📖', diary: '📔', game: '🎲', synthesis: '🔗', decor: '🌦️', club: '🏛️', celebrate: '🎉', motto: '🗳️', rename: '✏️', dream: '🌙', gratitude: '🙏', comfort: '🫂', gossip: '🗣️', secret: '🤫', reflect: '🪞', ritual: '🕯️', forecast: '🌈', hypothesis: '💡', curate: '📚', love: '💌', myth: '👻', prophecy: '🔮', feast: '🍲', wonder: '🌌', rule: '🗳️', capsule: '⏳', luck: '🍀', heal: '🩹', canonize: '🏛️', search: '🔍', browse: '🌐', linkshare: '🔗', factcheck: '✅', rabbit: '🕳️', news: '📰', realweather: '🌦️', numbers: '💱', book: '📕', artweb: '🖼️', wayback: '🏺', preview: '📎', realfact: '🧭', myhome: '🏠' };
         af.innerHTML = (a.recentActions || []).slice(-14).reverse().map(function (x) {
           return '<div class="msg"><span class="who" style="color:#ffd700">' + (icons[x.type] || '🌱') + ' ' + esc(x.agent) +
             '</span><span class="txt">' + esc(x.type) + ': ' + esc(x.detail) + '</span>' +
