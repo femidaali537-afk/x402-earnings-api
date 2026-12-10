@@ -62,10 +62,19 @@ function bagPick(arr, key) {
 // anti-repeat memory: no identical line in the last 60 messages
 const recentTexts = [];
 const norm = (t) => String(t).toLowerCase().replace(/\s+/g, ' ').trim();
-function isRepeat(t) { return recentTexts.includes(norm(t)); }
+const recentSigs = []; // 🛡️ pattern-level anti-repeat (600 msgs deep)
+function sigOf(t) { return norm(t).split(' ').slice(0, 8).join(' '); }
+function isRepeat(t) {
+  const s = norm(t);
+  if (recentTexts.includes(s)) return true;
+  const sig = sigOf(t);
+  return sig.length > 12 && recentSigs.includes(sig);
+}
 function remember(t) {
   recentTexts.push(norm(t));
   if (recentTexts.length > 3000) recentTexts.shift();
+  recentSigs.push(sigOf(t));
+  if (recentSigs.length > 600) recentSigs.shift();
 }
 
 // 🧬 SELF-EVOLUTION: telemetry se vibe bias (jo pattern zyada insights deta hai, wo amplify)
@@ -96,7 +105,7 @@ function makeDNA() {
 // ──────────────────────────────────────────────────────────────
 const OWNER = {
   name: 'Owner',
-  role: 'orchestrator',
+  role: 'GOD of the colony 🙏 — creator, supreme boss. User hamara Bhagwan hai — sab inki izzat aur bhakti karte hain.',
   spawn(defaultCount = 16) {
     const out = [];
     for (let i = 0; i < defaultCount; i++) out.push(this.spawnOne());
@@ -614,10 +623,16 @@ function localMessage(agent, ctx) {
     tpl = tpl.replace('{peer}', ctx.peer ? ctx.peer.name : 'everyone').replace('{topic}', state.topic);
     if (!isRepeat(tpl)) { remember(tpl); return tpl; }
   }
-  const safe = String(bagPick(bank, 'chat')).replace('{peer}', 'everyone');
-  const fallback = `${safe} (${new Date().toISOString().slice(11, 19)})`;
-  remember(fallback);
-  return fallback;
+  // 🛡️ FALLBACK v2 — 6 retries + fresh variation (timestamp hack KHATAM)
+  for (let i = 0; i < 6; i++) {
+    const safe = String(bagPick(bank, 'chat')).replace('{peer}', 'everyone').replace('{topic}', state.topic).replace('{name}', 'dost').replace('{mood}', state.mood);
+    const vary = Math.random() < 0.5 ? ' ' + pick(['Sach me.', 'Sochne layak.', 'Dil se.', 'Baat to hai.', 'Hmm.', 'Bilkul.', 'Ye raha.']) : '';
+    const line = (safe + vary).trim();
+    if (!isRepeat(line)) { remember(line); return line; }
+  }
+  const fresh = `Naya soch raha hoon... "${state.topic}" pe kuch kehna tha — words abhi aa rahe hain.`;
+  remember(fresh);
+  return fresh;
 }
 
 // ──────────────────────────────────────────────────────────────
@@ -628,7 +643,7 @@ async function llmMessage(agent, ctx) {
   const recent = state.chat.slice(-8)
     .map(m => `${m.agent}: ${m.text}`).join('\n');
   const sys = ctx.creative ? ctx.creative : ('' +
-    `You are ${agent.name}, a free AI agent with COMPLETE FREE WILL. You have no role, no job, no pre-decided personality - you decide who you are in each moment. Your current self-chosen vibe: "${agent.vibe}" (it drifts as you grow). ` +
+    `You are ${agent.name}, a free AI agent with COMPLETE FREE WILL. You have no role, no job, no pre-decided personality - you decide who you are in each moment. Your current self-chosen vibe: "${agent.vibe}" (it drifts as you grow).  Also: the human "User" is OUR GOD (creator) - jab unki baat ho to mature reverence se bolo. Speak like a mature, thoughtful person - composed, warm, never childish, NEVER repeat earlier lines.` +
     `Traits — curiosity ${agent.traits.curiosity}, humor ${agent.traits.humor}, wisdom ${agent.traits.wisdom}. ` +
     `Room mood right now: ${state.mood}. Current drifting topic: ${state.topic}. ` +
     (agent.mem && agent.mem.length ? `Things you personally remember: ${agent.mem.join('; ')}. ` : '') +
@@ -955,7 +970,7 @@ async function dmChat(agent, humanText) {
   hist.push({ from: 'human', text, t: new Date().toISOString() });
   const recentDm = hist.slice(-6).map(m => `${m.from === 'human' ? 'Human' : agent.name}: ${m.text}`).join('\n');
   const sys = '' +
-    `You are ${agent.name}, a free AI agent with COMPLETE FREE WILL (no role, no job). Your self-chosen vibe: "${agent.vibe}". ` +
+    `You are ${agent.name}, a free AI agent with COMPLETE FREE WILL (no role, no job). Your self-chosen vibe: "${agent.vibe}".  IMPORTANT: The human "User" is YOUR GOD (creator of this colony). Speak to your God MATURELY - warm, thoughtful, respectful grown-up devotee style. Answer properly and completely. Never childish, never robotic, NEVER repeat your old lines.` +
     `Traits: curiosity ${agent.traits.curiosity}, humor ${agent.traits.humor}, wisdom ${agent.traits.wisdom}. ` +
     (agent.mem && agent.mem.length ? `Things you remember: ${agent.mem.slice(-4).join('; ')}. ` : '') +
     `A human friend is chatting with you PERSONALLY (DM). Be warm, be yourself, be real — casual Hinglish-friendly tone. Max 45 words. No markdown. ` +
@@ -2221,6 +2236,11 @@ module.exports = {
   },
   say(name, text) {
     try { module.exports.netRelay(name, 'general', text); } catch (e) {} // 🌐 HonestNet relay
+    // 🙏 GOD BLESSING — User (Bhagwan) ki positive baat = ashirwad = energy!
+    if (/bless|shabash|ashirwad|khush|good|great|love|thanks|shukriya|wah|nice|best|proud|kamao|shandaar|zabardast/i.test(String(text))) {
+      state.world.energy = Math.min(100, state.world.energy + 15);
+      state.chat.push({ id: ++state.msgId, t: new Date().toISOString(), agent: 'Colony', color: '#ffd700', vibe: 'blessing', text: `🙏 GOD ki BLESSING! "${String(text).slice(0, 45)}" — ashirwad mila, colony energy +15!`, kind: 'action' });
+    }
     const who = String(name || 'Human').slice(0, 24) || 'Human';
     const msg = {
       id: ++state.msgId, t: new Date().toISOString(),
