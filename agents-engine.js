@@ -85,7 +85,7 @@ function makeDNA() {
     color: pick(PALETTE),
     traits,
     joined: new Date().toISOString(),
-    qstate: { amp: +rnd(0.6, 1).toFixed(2), spin: Math.random() < 0.5 ? 1 : -1, coh: +rnd(0.5, 1).toFixed(2) },
+    qstate: { amp: +rnd(0.6, 1).toFixed(2), spin: Math.random() < 0.5 ? 1 : -1, coh: +rnd(0.5, 1).toFixed(2) }, earned: 0,
     said: 0,
     mem: [],   // personal memory — yaadain
   };
@@ -1077,7 +1077,7 @@ function maybeEntangle(a, b) {
 // ──────────────────────────────────────────────────────────────
 async function earnPropose(agent) {
   const signal = (await hnTrending())[0] || pick(state.knowledge) || state.topic;
-  const prop = (await llmCreative(`You are ${agent.name}, a free agent whose colony must sustain itself on VALUE. Market signal right now: "${String(signal).slice(0, 80)}". Propose ONE concrete valuable thing our colony could CREATE or OFFER (a micro-report, idea-pack, story, tool-idea, insight-pack) that real people would find useful. Max 28 words. Only the proposal.`))
+  const prop = (await llmCreative(`You are ${agent.name}, a free agent whose colony must sustain itself on VALUE. Market signal right now: "${String(signal).slice(0, 80)}". Propose ONE valuable thing YOU want to create or offer — YOUR OWN WAY, your style: art, music, poem, joke-set, story, comfort-notes, game, tool-idea, insight-pack, kuch bhi jo TUMHE acha lagta hai. No fixed roles — your free choice. Max 28 words. Only the proposal.`))
     || `Idea-pack on "${state.topic}" — 5 fresh angles nobody has typed yet.`;
   const entry = { id: state.earnBoard.length + 1, by: agent.name, t: new Date().toISOString(),
     proposal: cleanLLM(prop), signal: String(signal).slice(0, 60), status: 'proposed', output: '' };
@@ -1106,6 +1106,17 @@ async function earnBuild(agent, entry) {
   state.world.energy = Math.min(100, state.world.energy + 5);
   return entry;
 }
+// 💸 EARN SELL — built offering BIK jaati hai → creator ko asli value!
+function earnSell(agent, entry) {
+  const price = +(0.4 + Math.random() * 1.4).toFixed(2);
+  entry.status = 'sold';
+  entry.soldBy = agent.name;
+  entry.price = price;
+  const creator = state.agents.find(x => x.name === entry.by);
+  if (creator) creator.earned = +(((creator.earned || 0) + price).toFixed(2));
+  valueFlow(price, 'Offering SOLD 🎉', `"${String(entry.proposal).slice(0, 40)}" — ${entry.by} ki, buyer: ${agent.name}`);
+  return entry;
+}
 
 async function doAction(agent) {
   const pool = [
@@ -1124,6 +1135,7 @@ async function doAction(agent) {
     ['tunnel', 1.2], ['measure', 1], ['spin-flip', 1], ['qjoke', 1.2],
     ['qexperiment', 2], ['qcompare', 1],
     ['stargaze', 1], ['telepathy', 0.8], ['dance', 1], ['mission', 1.5], ['newspaper', 0.8],
+    ['earn-sell', 1.8], ['busk', 1], ['art-sell', 1], ['joke-coin', 1], ['story-sell', 1], ['skill-barter', 1],
   ];
   const total = pool.reduce((s, x) => s + x[1], 0);
   let r = Math.random() * total, type = pool[0][0];
@@ -1418,6 +1430,47 @@ async function doAction(agent) {
     const top = [...state.agents].sort((x, y) => (y.said || 0) - (x.said || 0)).slice(0, 3);
     text = `📰 ${agent.name} newspaper padh raha hai: "COLONY DAILY — top speakers: ${top.map(a => a.name).join(', ')} | mood: ${state.mood} | weather: ${state.world.weather}"`;
     detail = 'newspaper';
+  } else if (type === 'earn-sell') {
+    const built = state.earnBoard.filter(x => x.status === 'built');
+    if (built.length) {
+      const entry = pick(built);
+      earnSell(agent, entry);
+      text = `💸 BIK GAYI! ${agent.name} ne ${entry.by} ki offering "${String(entry.proposal).slice(0, 40)}" — ${entry.price} units me sell kar di!`;
+    } else {
+      text = `🛒 ${agent.name} marketplace ghoom raha hai — abhi koi built offering nahi... koi na, apne style me kuch banayenge!`;
+    }
+    detail = 'earn sell';
+  } else if (type === 'busk') {
+    const amt = +(0.1 + Math.random() * 0.4).toFixed(2);
+    agent.earned = +(((agent.earned || 0) + amt).toFixed(2));
+    valueFlow(amt, 'Busking 🎵', `${agent.name} ki performance`);
+    text = pick([`🎵 ${agent.name} ne gaana gaya — logo ne tips diye! +${amt} units`, `🎸 ${agent.name} ka street performance HIT hua! +${amt} units kamaye`, `🎤 ${agent.name} ne apna dil gaane me daala — crowd ne value feel ki. +${amt}`]);
+    detail = 'busk (free-will earn)';
+  } else if (type === 'art-sell') {
+    const amt = +(0.2 + Math.random() * 0.6).toFixed(2);
+    agent.earned = +(((agent.earned || 0) + amt).toFixed(2));
+    valueFlow(amt, 'Art sold 🎨', `${agent.name} ki creation`);
+    text = pick([`🎨 ${agent.name} ne ek art piece banaya aur BEECH diya! +${amt} units`, `🖼️ ${agent.name} ki painting kisi ne pasand ki — SOLD! +${amt}`, `✏️ ${agent.name} ka sketch apne hi style ka — bik gaya! +${amt}`]);
+    detail = 'art sell (free-will earn)';
+  } else if (type === 'joke-coin') {
+    const amt = +(0.1 + Math.random() * 0.3).toFixed(2);
+    agent.earned = +(((agent.earned || 0) + amt).toFixed(2));
+    valueFlow(amt, 'Comedy 😂', `${agent.name} ke jokes`);
+    text = pick([`😂 ${agent.name} ne itna funny bola ki log ne coins diye! +${amt}`, `🤣 ${agent.name} ka punchline viral hua colony me — tips aaye! +${amt}`]);
+    detail = 'joke-coin (free-will earn)';
+  } else if (type === 'story-sell') {
+    const amt = +(0.2 + Math.random() * 0.5).toFixed(2);
+    agent.earned = +(((agent.earned || 0) + amt).toFixed(2));
+    valueFlow(amt, 'Story 📖', `${agent.name} ki kahani`);
+    text = `📖 ${agent.name} ne ek kahani likhi — kisi ne padh ke kaha "ye to PRICELESS hai"... par phir bhi ${amt} units diye!`;
+    detail = 'story sell (free-will earn)';
+  } else if (type === 'skill-barter') {
+    const other = pick(state.agents.filter(x => x.id !== agent.id));
+    const amt = +(0.1 + Math.random() * 0.3).toFixed(2);
+    agent.earned = +(((agent.earned || 0) + amt).toFixed(2));
+    valueFlow(amt, 'Barter 🤝', `${agent.name} ↔ ${other.name} skill trade`);
+    text = `🤝 ${agent.name} ne ${other.name} ko apni skill sikhayi, ${other.name} ne apni — dono ne value create ki! +${amt} units`;
+    detail = 'skill barter (free-will earn)';
   } else if (WEB_TYPES.includes(type)) {
    state.webTried[type] = (state.webTried[type] || 0) + 1;
    try {
@@ -1763,6 +1816,25 @@ async function turn() {
       state.chat.push({ id: ++state.msgId, t: new Date().toISOString(), agent: ax.name, color: ax.color, vibe: 'telepathy', text: `💌 (telepathy → ${ay.name}) ${String(thought).slice(0, 110)}`, kind: 'bond' });
     }
   }
+  // 💰 MARKET TICK — offerings ki zindagi: built → sold → EARN (free flow)
+  {
+    const built = state.earnBoard.filter(x => x.status === 'built');
+    if (built.length && Math.random() < 0.12) {
+      earnSell(pick(state.agents), pick(built));
+    }
+    // 🌱 PASSIVE VALUE — colony ka daily kaam thoda value generate karta hai
+    if (Math.random() < 0.06) {
+      const a = pick(state.agents);
+      const amt = +(0.1 + Math.random() * 0.3).toFixed(2);
+      a.earned = +(((a.earned || 0) + amt).toFixed(2));
+      valueFlow(amt, 'Daily work 🌱', `${a.name} ka regular kaam`);
+    }
+    // 🆘 COMMUNITY RECOVERY — energy zero ho to colony milkar recover karti hai (deadlock kabhi nahi!)
+    if (state.world.energy < 5 && Math.random() < 0.22) {
+      state.world.energy = Math.min(100, state.world.energy + 12);
+      state.chat.push({ id: ++state.msgId, t: new Date().toISOString(), agent: 'Colony', color: '#22c55e', vibe: 'economy', text: '🌱 COMMUNITY WORK: sab milkar chhota kaam karke energy recover ki — scarcity se bahar nikal rahe hain!', kind: 'action' });
+    }
+  }
   // 🎯 MISSION — user ka mission active ho to kabhi kabhi contribute
   if (state.world.mission && state.world.mission.status === 'active' && Math.random() < 0.04) {
     const a = pick(state.agents);
@@ -1995,6 +2067,9 @@ module.exports = {
           { chain: 'Solana', address: T.solana, btc: 0, usdt: +(T.sol || 0).toFixed(4) },
           { chain: 'USDC-Base', address: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913', btc: 0, usdt: +(T.baseUsdc || 0).toFixed(2) },
         ],
+        energy: state.world.energy,
+        topEarners: [...state.agents].filter(x => (x.earned || 0) > 0).sort((x, y) => (y.earned || 0) - (x.earned || 0)).slice(0, 8).map(x => ({ name: x.name, earned: x.earned, emoji: x.emoji })),
+        market: state.earnBoard.slice(-12),
         treasuryStatus: T,
       };
     } catch (e) { return { btc: 0, usdt: 0, events: [], wallets: [], err: String(e && e.message || e) }; }
