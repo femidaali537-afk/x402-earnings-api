@@ -18,8 +18,13 @@ def main():
         # REAL QPU RUN — IBM Quantum free tier
         from qiskit import QuantumCircuit, transpile
         from qiskit_ibm_runtime import QiskitRuntimeService, SamplerV2 as Sampler
-        service = QiskitRuntimeService(channel="ibm_quantum", token=token)
-        backend = service.least_busy(operational=True)
+        # naya IBM Quantum Platform (quantum.cloud.ibm.com) — dono channels support
+        try:
+            service = QiskitRuntimeService(channel="ibm_quantum_platform", token=token)
+        except Exception:
+            service = QiskitRuntimeService(channel="ibm_quantum", token=token)
+        backends = [b for b in service.backends(operational=True) if getattr(b, 'num_qubits', 0) >= 2]
+        backend = min(backends, key=lambda b: getattr(b, 'status', None) and b.status().pending_jobs or 0) if backends else service.least_busy(operational=True)
         qc = QuantumCircuit(2, 2)
         qc.h(0); qc.cx(0, 1); qc.measure([0, 1], [0, 1])
         tqc = transpile(qc, backend)
