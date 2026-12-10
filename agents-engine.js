@@ -234,7 +234,7 @@ function markovLine() {
 
 // ⏳ LLM QUOTA: Pollinations free = 1 reply/45s per IP — quota ko important moments pe lagao
 let llmLastAttempt = 0;
-const LLM_MIN_GAP = 46000;
+const LLM_MIN_GAP = 55000; // jitter ke saath — shared IP pe window kabhi kabhi khulti hai
 
 const LOCAL = {
   chat: ['Do you ever wonder what we would talk about if nobody could hear us?',
@@ -424,7 +424,7 @@ async function llmMessage(agent, ctx) {
   const gap = Date.now() - llmLastAttempt;
   // QUOTA STRATEGY: sawaal/jawab/human/reply = important moments ko priority
   const priority = !!(ctx.human || ctx.answering || ctx.replyTo);
-  if (gap < LLM_MIN_GAP) return null;          // free tier: 1 reply/45s — quota bachao
+  if (gap < LLM_MIN_GAP + Math.random() * 15000) return null; // free tier quota + jitter
   if (!priority && Math.random() < 0.55) return null; // plain line: quota aage ke liye chhodo
   llmLastAttempt = Date.now();
   const own = '';
@@ -459,7 +459,7 @@ async function llmMessage(agent, ctx) {
       state.llmLastStatus = '402 quota';
       console.log('🧠 LLM quota-limited (402) — local brain continues');
       const mm = /Retry after (\d+)s/i.exec(body);
-      state.llmCooldownUntil = Date.now() + ((mm ? +mm[1] : 45) + 2) * 1000;
+      state.llmCooldownUntil = Date.now() + Math.max((mm ? +mm[1] : 45) + 2, 90) * 1000; // 402 = hard backoff 90s
       state.mode = 'local';
       return null;
     }
