@@ -2,6 +2,8 @@ name: quantum-qpu
 # 🖥️ FREE quantum hardware bridge — manually trigger (Actions tab → Run workflow)
 on:
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   qpu:
     runs-on: ubuntu-latest
