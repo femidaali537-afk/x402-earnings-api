@@ -188,13 +188,15 @@ app.get('/ready', (req, res) => res.status(200).json({ ready: true }));
 // ====================================================================
 // ROOT INFO
 // ====================================================================
-app.get('/', (req, res) => {
+app.get('/', (req, res) => res.redirect('/app.html')); // 📱 SUPER-APP (sab features ek jagah)
+app.get('/api', (req, res) => {
   res.json({
     name: 'x402-earnings-api',
     version: '1.0.0',
     uptime: formatUptime(Math.floor((Date.now() - CONFIG.START_TIME) / 1000)),
     mongo: mongo.getStatus(),
     endpoints: {
+      app: '/app.html',
       health: '/health',
       ready: '/ready',
       dashboard: '/dashboard',
