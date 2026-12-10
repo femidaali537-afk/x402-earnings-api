@@ -17,9 +17,9 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Step 6: Install Node.js Dependencies (YEH MISSING THA ✅)
+# Step 6: Install Node.js Dependencies (locked = reproducible forever)
 COPY package*.json ./
-RUN npm install
+RUN npm ci
 
 # Step 7: Copy Source Code
 COPY . .
