@@ -309,6 +309,8 @@ app.post('/api/agent/:id/chat', async (req, res) => {
     res.status(500).json({ error: 'dm hiccup', reply: '🔧 Technical thoda — dobara bhejo, main yahin hoon.' });
   }
 });
+app.get('/app.html', (req, res) => res.sendFile(require('path').join(__dirname, 'app.html'))); // 📱 SUPER-APP
+app.get('/app', (req, res) => res.sendFile(require('path').join(__dirname, 'app.html')));
 app.get('/earn', (req, res) => res.sendFile(require('path').join(__dirname, 'earn.html')));
 app.get('/agents', (req, res) => res.sendFile(require('path').join(__dirname, 'agents.html')));
 app.get('/agents.js', (req, res) => res.type('application/javascript').sendFile(require('path').join(__dirname, 'agents.js')));
