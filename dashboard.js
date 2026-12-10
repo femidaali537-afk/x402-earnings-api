@@ -166,6 +166,10 @@
       var q = data.field || {};
       setVal('qCoherence', 'coh ' + Math.round((q.coherence || 0) * 100) + '% · wave ' + (q.wave || 0).toFixed(2));
       setVal('qFieldDetail', '👁️ ' + (q.measurements || 0) + ' measurements · 🌀 decoherence ' + ((q.decoherence || 0) * 100) + '% · ⚛️ ' + ((data.entangled || []).length) + ' entangled pairs');
+      fetch('/api/quantum?bench=1').then(function(r) { return r.json(); }).then(function(bq) {
+        var b = bq.bench || {};
+        setVal('qFieldDetail', (document.getElementById('qFieldDetail') ? document.getElementById('qFieldDetail').textContent : '') + ' · ⚡ ' + (b.perSec || '?') + ' circuits/sec');
+      }).catch(function() {});
       var cw = $('worldClubs');
       if (cw) cw.innerHTML = (w.clubs || []).map(function (x) {
         return '<span class="achip">🏛️ ' + esc(x.name) + ' <b>by ' + esc(x.foundedBy) + '</b></span>';

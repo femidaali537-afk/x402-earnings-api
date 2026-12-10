@@ -312,6 +312,14 @@ app.get('/agents', (req, res) => res.sendFile(require('path').join(__dirname, 'a
 app.get('/agents.js', (req, res) => res.type('application/javascript').sendFile(require('path').join(__dirname, 'agents.js')));
 app.get('/earn.js', (req, res) => res.type('application/javascript').sendFile(require('path').join(__dirname, 'earn.js')));
 
+// ⚛️ QUANTUM API — real state-vector experiments, free, zero dependencies
+app.get('/api/quantum', (req, res) => {
+  const Q = require('./quantum-core.js');
+  const exp = String(req.query.exp || 'bell');
+  if (req.query.bench) return res.json({ bench: Q.bench() });
+  res.json(Q.runExperiment(exp));
+});
+
 // ====================================================================
 // HELPERS
 // ====================================================================

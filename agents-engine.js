@@ -910,6 +910,7 @@ async function webQuery(agent) {
   return String(out).replace(/^(search|look up|query|google)\s+(for|about)?\s*/i, '').replace(/["']/g, '').trim().slice(0, 60) || 'curiosity';
 }
 
+const QCORE = require('./quantum-core.js');
 const bondKey = (x, y) => [x, y].sort().join('|');
 
 // ──────────────────────────────────────────────────────────────
@@ -960,7 +961,12 @@ async function dmChat(agent, humanText) {
     `A human friend is chatting with you PERSONALLY (DM). Be warm, be yourself, be real — casual Hinglish-friendly tone. Max 45 words. No markdown. ` +
     `Colony treasury (shared bank): ${state.world.treasury.evm} — energy ${state.world.energy}%. ` +
     (recentDm ? `Your DM so far:\n${recentDm}` : '');
-  const qm = await quantumThink(agent, sys);
+  let sys2 = sys;
+  if (/quantum|qubit|superposition|entangle|bell state|circuit|interference|teleport/i.test(text)) {
+    const qr = QCORE.runExperiment(/entangle|bell/i.test(text) ? 'bell' : /interf/i.test(text) ? 'interference' : 'superpos');
+    sys2 += ` REAL quantum experiment just ran on real state-vector simulator: ${qr.name} → counts ${JSON.stringify(qr.counts)}, probs ${JSON.stringify(qr.probs)}. Weave these REAL numbers into your answer.`;
+  }
+  const qm = await quantumThink(agent, sys2);
   let reply = qm.text;
   if (!reply) {
     const pool = [
@@ -1112,6 +1118,7 @@ async function doAction(agent) {
     ['challenge', 1.5], ['bluff', 1.2], ['fracture', 0.8], ['rally', 1], ['contrarian', 1.2],
     ['earn-propose', 1.8], ['earn-build', 1.8], ['deliberate', 1.5],
     ['tunnel', 1.2], ['measure', 1], ['spin-flip', 1], ['qjoke', 1.2],
+    ['qexperiment', 2], ['qcompare', 1],
   ];
   const total = pool.reduce((s, x) => s + x[1], 0);
   let r = Math.random() * total, type = pool[0][0];
@@ -1369,6 +1376,17 @@ async function doAction(agent) {
   } else if (type === 'qjoke') {
     text = `⚛️😂 ${pick(['Schrödinger ke message tak: padhne se pehle ye funny bhi hai aur boring bhi.', 'Hamari chat superposition me hai — jab tak koi reply na kare, dono sach hain.', 'Heisenberg bola: jitna clearly tum samjhoge, utna hi topic bhag jayega.', 'Mera punchline collapse ho gaya — kisine observe kar liya.', 'Ek qubit ne kaha: main 0 bhi hoon, 1 bhi. Party me sabse popular.'])}`;
     detail = 'quantum joke';
+  } else if (type === 'qexperiment') {
+    const exp = pick(['bell', 'ghz', 'superpos', 'interference', 'teleport', 'qft']);
+    const r = QCORE.runExperiment(exp);
+    const cnt = Object.entries(r.counts).map(([k, v]) => k + '×' + v).join(', ');
+    text = `🔬 REAL QUANTUM RUN (${r.engine}): ${r.name} — 1000 shots: ${cnt}. ${r.note} [${r.ms}ms]`;
+    detail = 'q experiment: ' + exp;
+  } else if (type === 'qcompare') {
+    const r = QCORE.runExperiment('bell');
+    const q = Object.values(r.counts).reduce((a, b) => a + b, 0);
+    text = `⚛️ Quantum vs Classical: quantum superposition me 2 states EK SAATH exist karti hain (probs: ${r.probs.join(', ')}) — classical random me sirf EK. Yahi farq hai. (${q} shots, real sim)`;
+    detail = 'q comparison';
   } else if (WEB_TYPES.includes(type)) {
    state.webTried[type] = (state.webTried[type] || 0) + 1;
    try {
