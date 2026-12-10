@@ -730,6 +730,43 @@ async function loadHistory() {
   }
 }
 
+// 💾 SERVER-SIDE SNAPSHOT — app khud har 15 min GitHub pe save karti hai (cron-free!)
+const SNAP_REPO = 'femidaali537-afk/x402-earnings-api';
+let lastSavedId = -1;
+async function saveHistory() {
+  const token = process.env.GH_MODELS_TOKEN;
+  if (!token) return;
+  try {
+    const snap = JSON.stringify({
+      v: 1, savedAt: new Date().toISOString(), msgId: state.msgId,
+      agents: state.agents, messages: state.chat, knowledge: state.knowledge,
+      lessons: state.lessons, pendingHuman: state.pendingHuman,
+    });
+    let sha = null;
+    try {
+      const fr = await fetch(`https://api.github.com/repos/${SNAP_REPO}/contents/chat-history.json?ref=chat-history`, {
+        headers: { Authorization: `Bearer ${token}`, 'User-Agent': 'x402-snap', Accept: 'application/vnd.github+json' },
+      });
+      if (fr.ok) sha = (await fr.json()).sha;
+    } catch (e) { /* first save ya branch missing */ }
+    const body = {
+      message: `snapshot msgId=${state.msgId} (${state.chat.length} msgs) [auto]`,
+      content: Buffer.from(snap).toString('base64'),
+      branch: 'chat-history',
+    };
+    if (sha) body.sha = sha;
+    const r = await fetch(`https://api.github.com/repos/${SNAP_REPO}/contents/chat-history.json`, {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${token}`, 'User-Agent': 'x402-snap', 'Content-Type': 'application/json', Accept: 'application/vnd.github+json' },
+      body: JSON.stringify(body),
+    });
+    if (r.ok) { lastSavedId = state.msgId; console.log(`💾 SNAPSHOT SAVED msgId=${state.msgId} (${state.chat.length} msgs)`); }
+    else console.log('💾 snapshot save http:', r.status);
+  } catch (e) {
+    console.log('💾 snapshot error:', e.message);
+  }
+}
+
 module.exports = {
   brainPending() {
     if (!brain.pending) return { needed: false };
@@ -752,6 +789,9 @@ module.exports = {
         : `💾 No snapshot yet (${res.err}) — starting fresh world`);
       if (!state.agents.length) state.agents = OWNER.spawn(16);
       schedule();
+      // snapshot cycle: boot pe 60s baad, phir har 15 min (sirf jab naye msgs ho)
+      setTimeout(() => saveHistory(), 60000);
+      setInterval(() => { if (state.msgId !== lastSavedId) saveHistory(); }, 15 * 60 * 1000);
     });
   },
   list() {
