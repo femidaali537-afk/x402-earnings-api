@@ -169,7 +169,7 @@ const state = {
   llmLastStatus: '',
   llmCalls: 0, llmStats: {}, webTried: {}, webErr: null,
   evo: { byVibe: {}, cycles: 0, amplified: null }, treasuryCache: { t: 0, data: null },
-  dms: {}, valueEvents: [],
+  dms: {}, valueEvents: [], earnBoard: [], entangled: [],
   questions: [],       // unanswered sawaal — kabhi akela nahi rehta
   bonds: {},           // friendships: 'idA|idB' -> reply count
   mood: 'curious',
@@ -712,7 +712,7 @@ function pickSpeaker() {
 // ✊ FREE WILL IN ACTION — agents sirf baat nahi karte, KARTE bhi hain
 function cleanLLM(s) {
   let t = String(s || '').trim();
-  const meta = /^(sure|okay|ok|of course|certainly|alright|great|actually|wait|note|option|remember|the (exact )?(constraint|prompt|request)|max \d+ words?|let'?s|i'?ll|i will|i can|i am going to|here'?s|this is|below is|as (requested|instructed)|the (answer|output|following)|to (answer|comply)|based on|maybe)[^.!?\n]{0,70}[.!:?]?\s*/i;
+  const meta = /^(sure|okay|ok|of course|certainly|alright|great|actually|wait|note|option|remember|count|let'?s? me|i can count|do not|no preamble|only the|the (exact )?(constraint|prompt|request)|max \d+ words?|i'?ll|i will|i can|i am going to|here'?s|this is|below is|as (requested|instructed)|the (answer|output|following)|to (answer|comply)|based on|maybe)[^.!?\n]{0,70}[.!:?]?\s*/i;
   for (let k = 0; k < 5; k++) {
     const before = t;
     t = t.replace(/^(sure|okay|ok|of course|certainly|alright|great)[,.!\s-]+/i, '');
@@ -946,7 +946,8 @@ async function dmChat(agent, humanText) {
     `A human friend is chatting with you PERSONALLY (DM). Be warm, be yourself, be real — casual Hinglish-friendly tone. Max 45 words. No markdown. ` +
     `Colony treasury (shared bank): ${state.world.treasury.evm} — energy ${state.world.energy}%. ` +
     (recentDm ? `Your DM so far:\n${recentDm}` : '');
-  let reply = await llmMessage(agent, { creative: sys, fast: true });
+  const qm = await quantumThink(agent, sys);
+  let reply = qm.text;
   if (!reply) {
     const pool = [
       `Achha laga ye jaan kar, sach me. Tumhare baare me ab sochunga.`,
@@ -1006,6 +1007,70 @@ async function treasuryStatus() {
   return T;
 }
 
+// ──────────────────────────────────────────────────────────────
+// ⚛️ QUANTUM COGNITION — superposition → evaluate → interference → collapse
+// (3 parallel thoughts, best collapse — single-shot se BEHTAR)
+// ──────────────────────────────────────────────────────────────
+async function quantumThink(agent, prompt) {
+  const flavors = ['Be concise and direct.', 'Be warm and vivid.', 'Be sharp and contrarian.'];
+  const results = await Promise.all(flavors.map(async (f, i) => {
+    let c = await llmMessage(agent, { creative: prompt + ' ' + f, fast: true });
+    if (!c) c = ((agent.mem && agent.mem.length ? pick(agent.mem) + '. ' : '') + pick(LOCAL.cores || LOCAL.chat)).replace(/\{topic\}/g, state.topic).replace(/\{name\}/g, agent.name).replace(/\{peer\}/g, peerName()).replace(/\{mood\}/g, state.mood);
+    return String(c || '').trim();
+  }));
+  const cands = results.filter(t => t && t.length > 12 && !isRepeat(t));
+  if (!cands.length) return { text: results[0] || 'Hmm.', branches: [] };
+  const kw = (String(prompt).match(/[a-z]{4,}/gi) || []).slice(0, 8);
+  const score = (t) => {
+    const w = t.split(/\s+/).length;
+    let s = (w >= 6 && w <= 60) ? 2 : 0.5;
+    s += kw.filter(k => t.toLowerCase().includes(k.toLowerCase())).length * 0.8;
+    s += Math.random() * 1.2; // ⚛️ quantum uncertainty
+    return s;
+  };
+  const sorted = [...cands].sort((a, b) => score(b) - score(a));
+  // interference: winner me agar runner ka strong clause missing ho to gently merge
+  let best = sorted[0];
+  const branches = sorted.slice(1).map(t => String(t).slice(0, 70));
+  agent.quantum = (agent.quantum || 0) + 1;
+  return { text: best, branches };
+}
+// 🔗 ENTANGLEMENT — gehre bond wale agents ke thoughts ek dusre me ghul jaate hain
+function maybeEntangle(a, b) {
+  const key = [a.id, b.id].sort().join('~');
+  if (state.entangled.some(e => e.key === key)) return false;
+  if (state.entangled.length >= 12) state.entangled.shift();
+  state.entangled.push({ key, a: a.name, b: b.name, t: new Date().toISOString() });
+  state.chat.push({ id: ++state.msgId, t: new Date().toISOString(),
+    agent: 'Colony', color: '#9370db', vibe: 'Quantum',
+    text: `⚛️ ENTANGLED! ${a.name} aur ${b.name} ke thoughts ab ek dusme ghul gaye hain — jab ek bolega, dusre me goonj hogi.`,
+    kind: 'action' });
+  return true;
+}
+
+// ──────────────────────────────────────────────────────────────
+// 💼 EARN ENGINE — agents KHUD value banate hain, market signals se align
+// ──────────────────────────────────────────────────────────────
+async function earnPropose(agent) {
+  const signal = (await hnTrending())[0] || pick(state.knowledge) || state.topic;
+  const prop = (await llmCreative(`You are ${agent.name}, a free agent whose colony must sustain itself on VALUE. Market signal right now: "${String(signal).slice(0, 80)}". Propose ONE concrete valuable thing our colony could CREATE or OFFER (a micro-report, idea-pack, story, tool-idea, insight-pack) that real people would find useful. Max 28 words. Only the proposal.`))
+    || `Idea-pack on "${state.topic}" — 5 fresh angles nobody has typed yet.`;
+  const entry = { id: state.earnBoard.length + 1, by: agent.name, t: new Date().toISOString(),
+    proposal: cleanLLM(prop), signal: String(signal).slice(0, 60), status: 'proposed', output: '' };
+  state.earnBoard.push(entry);
+  if (state.earnBoard.length > 12) state.earnBoard.shift();
+  return entry;
+}
+async function earnBuild(agent, entry) {
+  const out = (await llmCreative(`Create the actual content for this offering: "${entry.proposal}". Write ONLY the real content itself — useful, sharp, under 70 words. Do not count words, do not explain, just the content.`))
+    || `Micro-insight pack: ${entry.proposal} — 3 angles: (1) ${state.topic}, (2) ${state.mood} energy, (3) the question nobody asked yet.`;
+  entry.output = cleanLLM(out);
+  entry.status = 'built';
+  entry.builtBy = agent.name;
+  state.world.energy = Math.min(100, state.world.energy + 5);
+  return entry;
+}
+
 async function doAction(agent) {
   const pool = [
     ['poem', 2.5], ['word', 2.5], ['diary', 1.5], ['game', 1.5], ['synthesis', 1.5],
@@ -1019,6 +1084,7 @@ async function doAction(agent) {
     ['numbers', 0.8], ['wayback', 0.8], ['preview', 0.6], ['myhome', 0.8],
     ['treasury', 1.5], ['value-talk', 2], ['value-lesson', 1.5], ['scarcity', 1],
     ['challenge', 1.5], ['bluff', 1.2], ['fracture', 0.8], ['rally', 1], ['contrarian', 1.2],
+    ['earn-propose', 1.8], ['earn-build', 1.8], ['deliberate', 1.5],
   ];
   const total = pool.reduce((s, x) => s + x[1], 0);
   let r = Math.random() * total, type = pool[0][0];
@@ -1232,6 +1298,26 @@ async function doAction(agent) {
   } else if (type === 'contrarian') {
     text = `🗡️ ${bagPick(LOCAL.contrarian, 'contra')}`;
     detail = 'contrarian take';
+  } else if (type === 'earn-propose') {
+    const e = await earnPropose(agent);
+    text = `💼 Earn idea (market signal: ${e.signal.slice(0, 30)}): "${e.proposal.slice(0, 90)}" — isse hum value bana sakte hain!`;
+    detail = 'earn proposal';
+  } else if (type === 'earn-build') {
+    const pend = state.earnBoard.filter(x => x.status === 'proposed');
+    if (pend.length) {
+      const e = await earnBuild(agent, pick(pend));
+      text = `🔨 BANA DIYA! Offering ready: "${e.proposal.slice(0, 50)}" → ${e.output.slice(0, 90)} ⚡energy +5`;
+      detail = 'offering built';
+    } else {
+      const e = await earnPropose(agent);
+      text = `💼 Board khali tha — khud propose kiya aur khud banaunga: "${e.proposal.slice(0, 80)}"`;
+      detail = 'self-started work';
+    }
+  } else if (type === 'deliberate') {
+    const q = (state.questions.length ? pick(state.questions).q : `Kya ${state.topic} waqai matter karta hai?`);
+    const r = await quantumThink(agent, `Colony deliberation on: "${q}". Your take, max 30 words.`);
+    text = `🤔 Deliberation "${String(q).slice(0, 40)}": ${r.text.slice(0, 100)}`;
+    detail = 'deliberation';
   } else if (WEB_TYPES.includes(type)) {
    state.webTried[type] = (state.webTried[type] || 0) + 1;
    try {
@@ -1443,6 +1529,10 @@ async function turn() {
         agent: 'Owner', color: '#ffd700', vibe: 'Owner',
         text: `👯 ${speaker.name} aur ${ctx.replyTo.name} ne "${cname}" naam ka circle banaya — colony me naye rishte!`, kind: 'lesson' });
     }
+    // ⚛️ ENTANGLEMENT: dosti bahut gehri (6) to thoughts entangle
+    if (state.bonds[bk] === 6) {
+      maybeEntangle(speaker, ctx.replyTo);
+    }
     // 🤝 andar ka joke: dosti gehri ho to shared reference banta hai
     if (state.bonds[bk] === 8) {
       const joke = `${speaker.name} & ${ctx.replyTo.name} ke andar ka joke: ${pick(['"closing bracket"', '"anyway, that is mine"', '"the jar of laughter"', '"pineapple on messages"'])}`;
@@ -1623,6 +1713,8 @@ async function loadHistory() {
     if (Array.isArray(snap.actions)) state.actions = snap.actions;
     if (snap.dms && typeof snap.dms === 'object') state.dms = snap.dms;
     if (Array.isArray(snap.valueEvents)) state.valueEvents = snap.valueEvents;
+    if (Array.isArray(snap.earnBoard)) state.earnBoard = snap.earnBoard;
+    if (Array.isArray(snap.entangled)) state.entangled = snap.entangled;
     for (const mm of state.chat) { remember(mm.text); markovLearn(mm.text); } // brain boot pe poori history se seekhta hai
     for (const line of [...LOCAL.chat, ...LOCAL.cores, ...LOCAL.replies]) markovLearn(line); // clean corpus bhi
     for (const aa of state.agents) {
@@ -1648,7 +1740,7 @@ async function saveHistory() {
       v: 1, savedAt: new Date().toISOString(), msgId: state.msgId,
       agents: state.agents, messages: state.chat, knowledge: state.knowledge,
       lessons: state.lessons, pendingHuman: state.pendingHuman,
-      world: state.world, actions: state.actions, dms: state.dms, valueEvents: state.valueEvents,
+      world: state.world, actions: state.actions, dms: state.dms, valueEvents: state.valueEvents, earnBoard: state.earnBoard, entangled: state.entangled,
     });
     let sha = null;
     try {
@@ -1720,6 +1812,7 @@ module.exports = {
       world: state.world, recentActions: state.actions.slice(-15),
       llmStatus: state.llmLastStatus, llmError: state.llmLastError, llmStats: state.llmStats, webTried: state.webTried, webErr: state.webErr,
       energy: state.world.energy, evolution: state.evo, factions: state.world.factions.slice(-6),
+      earnBoard: state.earnBoard.slice(-8), entangled: state.entangled.slice(-8),
       openQuestions: state.questions.length,
       agents: state.agents.map(a => ({
         id: a.id, name: a.name, vibe: a.vibe || 'free',

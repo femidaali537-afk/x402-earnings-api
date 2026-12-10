@@ -310,6 +310,7 @@ app.post('/api/agent/:id/chat', async (req, res) => {
 app.get('/earn', (req, res) => res.sendFile(require('path').join(__dirname, 'earn.html')));
 app.get('/agents', (req, res) => res.sendFile(require('path').join(__dirname, 'agents.html')));
 app.get('/agents.js', (req, res) => res.type('application/javascript').sendFile(require('path').join(__dirname, 'agents.js')));
+app.get('/earn.js', (req, res) => res.type('application/javascript').sendFile(require('path').join(__dirname, 'earn.js')));
 
 // ====================================================================
 // HELPERS
