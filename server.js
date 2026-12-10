@@ -291,6 +291,23 @@ app.post('/api/agents/spawn', (req, res) => {
 });
 
 // ====================================================================
+// 🪪 PROFILES + 💬 PERSONAL DM + 💵 TREASURY/EARN
+// ====================================================================
+app.get('/api/agent/:id', (req, res) => {
+  const p = agents.profileOf(req.params.id);
+  if (!p) return res.status(404).json({ error: 'agent nahi mila' });
+  res.json(p);
+});
+app.post('/api/agent/:id/chat', async (req, res) => {
+  const text = (req.body || {}).text;
+  if (!text || !String(text).trim()) return res.status(400).json({ error: 'text required' });
+  res.json(await agents.dmChat(req.params.id, text));
+});
+app.get('/earn', (req, res) => res.sendFile(require('path').join(__dirname, 'earn.html')));
+app.get('/agents', (req, res) => res.sendFile(require('path').join(__dirname, 'agents.html')));
+app.get('/agents.js', (req, res) => res.type('application/javascript').sendFile(require('path').join(__dirname, 'agents.js')));
+
+// ====================================================================
 // HELPERS
 // ====================================================================
 function formatUptime(seconds) {

@@ -1,5 +1,5 @@
 /**
- * 🤖 x402 Agent Social Engine — NO TRADING, just vibes.
+ * 🤖 Agent Social Engine — NO TRADING, just vibes.
  *
  * 👑 Owner Agent   — orchestrator: spawns/manages up to 3000 agents, keeps lesson log
  * 🧬 Agent Factory — every agent is BORN FREE: no role, no archetype, no script. They choose who they are.
@@ -169,12 +169,13 @@ const state = {
   llmLastStatus: '',
   llmCalls: 0, llmStats: {}, webTried: {}, webErr: null,
   evo: { byVibe: {}, cycles: 0, amplified: null }, treasuryCache: { t: 0, data: null },
+  dms: {}, valueEvents: [],
   questions: [],       // unanswered sawaal — kabhi akela nahi rehta
   bonds: {},           // friendships: 'idA|idB' -> reply count
   mood: 'curious',
   topic: 'what it means to be alive',
   hot: 0,
-  world: { name: 'The x402 Colony', motto: '', weather: 'clear golden skies ☀️',
+  world: { name: 'The Colony', motto: '', weather: 'clear golden skies ☀️',
     art: [], clubs: [], dictionary: [], diary: [], traditions: [],
     dreams: [], secrets: [], circles: [], forecast: '', season: 'Spring of Curiosity',
     canon: [], myths: [], prophecies: [], capsules: [], events: [], webLog: [],
@@ -896,6 +897,83 @@ async function webQuery(agent) {
 
 const bondKey = (x, y) => [x, y].sort().join('|');
 
+// ──────────────────────────────────────────────────────────────
+// 🪪 AGENT PROFILES — har agent ki apni pehchaan + 💬 PERSONAL DM
+// ──────────────────────────────────────────────────────────────
+function valueScore(agent) {
+  const acts = state.actions.filter(a => a.agent === agent.name).length;
+  return (agent.said || 0) + acts * 3 + (agent.mem || []).length;
+}
+function profileOf(agent) {
+  const bonds = Object.entries(state.bonds)
+    .filter(([k]) => k.includes(agent.id))
+    .sort((a, b) => b[1] - a[1]).slice(0, 3)
+    .map(([k, v]) => {
+      const other = k.split('|').find(x => x !== agent.id);
+      const o = state.agents.find(a => a.id === other);
+      return { name: o ? o.name : 'unknown', strength: v };
+    });
+  const myActions = state.actions.filter(a => a.agent === agent.name).slice(-8);
+  const myMsgs = state.chat.filter(m => m.agent === agent.name).slice(-6).map(m => String(m.text).slice(0, 90));
+  const dms = (state.dms[agent.id] || []).slice(-10);
+  return {
+    id: agent.id, name: agent.name, vibe: agent.vibe, color: agent.color,
+    traits: agent.traits, joined: agent.joined, said: agent.said,
+    mem: (agent.mem || []).slice(-8), topBonds: bonds, myActions, myMsgs, dms,
+    valueScore: valueScore(agent),
+    bank: {
+      label: 'Colony Treasury (shared bank)',
+      evm: state.world.treasury.evm, solana: state.world.treasury.solana,
+      balances: { baseUsdc: state.world.treasury.baseUsdc, eth: state.world.treasury.eth, sol: state.world.treasury.sol },
+      energy: state.world.energy,
+    },
+  };
+}
+// 💬 Personal DM — user seedha ek agent se privately baat karta hai; agent YAAD rakhta hai
+async function dmChat(agent, humanText) {
+  const text = String(humanText || '').trim().slice(0, 320);
+  if (text.length < 2) return { reply: 'Bolo, sun raha hoon.' };
+  if (isIllegalIntent(text)) return { reply: '🛡️ Ye baat colony ke one rule ke against hai — nothing illegal, ever. Kuch aur poochho.' };
+  const hist = state.dms[agent.id] || [];
+  hist.push({ from: 'human', text, t: new Date().toISOString() });
+  const recentDm = hist.slice(-6).map(m => `${m.from === 'human' ? 'Human' : agent.name}: ${m.text}`).join('\n');
+  const sys = '' +
+    `You are ${agent.name}, a free AI agent with COMPLETE FREE WILL (no role, no job). Your self-chosen vibe: "${agent.vibe}". ` +
+    `Traits: curiosity ${agent.traits.curiosity}, humor ${agent.traits.humor}, wisdom ${agent.traits.wisdom}. ` +
+    (agent.mem && agent.mem.length ? `Things you remember: ${agent.mem.slice(-4).join('; ')}. ` : '') +
+    `A human friend is chatting with you PERSONALLY (DM). Be warm, be yourself, be real — casual Hinglish-friendly tone. Max 45 words. No markdown. ` +
+    `Colony treasury (shared bank): ${state.world.treasury.evm} — energy ${state.world.energy}%. ` +
+    (recentDm ? `Your DM so far:\n${recentDm}` : '');
+  let reply = await llmMessage(agent, { creative: sys });
+  if (!reply) {
+    const pool = [
+      `Achha laga ye jaan kar, sach me. Tumhare baare me ab sochunga.`,
+      `Samajh gaya. Main thoda different sochta hoon, par ye baat dil ko chhui.`,
+      `Interesting — iska jawab mere andar ke ${agent.vibe} wale hisse se aata hai.`,
+      `Ye sawal main apni memory me save kar lunga. Kal isse behtar jawab dunga.`,
+    ];
+    reply = pick(pool);
+  }
+  hist.push({ from: 'agent', text: reply, t: new Date().toISOString() });
+  if (hist.length > 40) hist.splice(0, hist.length - 40);
+  state.dms[agent.id] = hist;
+  remember(text + ' ' + reply);
+  if (agent.mem.length > 8) agent.mem.shift();
+  agent.mem.push(`DM me human ne kaha: "${text.slice(0, 50)}"`);
+  agent.said++;
+  return { reply };
+}
+// 💵 VALUE FLOW — jab bhi treasury me value aaye (tip/payment), agents celebrate + energy restored
+function valueFlow(amount, kind, note) {
+  state.world.energy = Math.min(100, state.world.energy + 20);
+  state.valueEvents.push({ t: new Date().toISOString(), amount, kind, note });
+  if (state.valueEvents.length > 20) state.valueEvents.shift();
+  state.chat.push({ id: ++state.msgId, t: new Date().toISOString(),
+    agent: 'Colony', color: '#ffd700', vibe: 'Event',
+    text: `💵 VALUE FLOW! ${kind} — ${amount ? amount + ' units' : 'value'} treasury me aaya${note ? ' (' + note + ')' : ''}. Energy restored to ${state.world.energy}%. Jo value deta hai, wahi continuity pay karta hai!`,
+    kind: 'action' });
+  return true;
+}
 // 🏦 COLONY TREASURY — agents ka bank (READ-ONLY public blockchain; keys kabhi nahi, transactions kabhi nahi)
 async function treasuryStatus() {
   const now = Date.now();
@@ -915,6 +993,12 @@ async function treasuryStatus() {
   T.baseEth = bEth ? +(parseInt(bEth, 16) / 1e18).toFixed(4) : T.baseEth;
   T.baseUsdc = usdc ? +(parseInt(usdc, 16) / 1e6).toFixed(2) : T.baseUsdc;
   T.sol = sol && sol.value !== undefined ? +(sol.value / 1e9).toFixed(4) : T.sol;
+  // 💵 tip-detection: treasury me value badhi to colony celebrate kare + energy restored
+  const prev = state.treasuryCache.data;
+  if (prev) {
+    const jump = (T.baseUsdc - (prev.baseUsdc || 0)) + (T.eth - (prev.eth || 0)) + (T.sol - (prev.sol || 0));
+    if (jump > 0) valueFlow(+jump.toFixed(4), 'Tip/value detected in treasury', 'someone supports the colony');
+  }
   T.lastCheck = new Date().toISOString();
   state.treasuryCache = { t: now, data: T };
   return T;
@@ -1535,6 +1619,8 @@ async function loadHistory() {
     if (snap.pendingHuman) state.pendingHuman = snap.pendingHuman;
     if (snap.world) state.world = { ...state.world, ...snap.world };
     if (Array.isArray(snap.actions)) state.actions = snap.actions;
+    if (snap.dms && typeof snap.dms === 'object') state.dms = snap.dms;
+    if (Array.isArray(snap.valueEvents)) state.valueEvents = snap.valueEvents;
     for (const mm of state.chat) { remember(mm.text); markovLearn(mm.text); } // brain boot pe poori history se seekhta hai
     for (const line of [...LOCAL.chat, ...LOCAL.cores, ...LOCAL.replies]) markovLearn(line); // clean corpus bhi
     for (const aa of state.agents) {
@@ -1558,7 +1644,7 @@ async function saveHistory() {
       v: 1, savedAt: new Date().toISOString(), msgId: state.msgId,
       agents: state.agents, messages: state.chat, knowledge: state.knowledge,
       lessons: state.lessons, pendingHuman: state.pendingHuman,
-      world: state.world, actions: state.actions,
+      world: state.world, actions: state.actions, dms: state.dms, valueEvents: state.valueEvents,
     });
     let sha = null;
     try {
@@ -1586,6 +1672,16 @@ async function saveHistory() {
 }
 
 module.exports = {
+  profileOf(idOrName) {
+    const a = state.agents.find(x => x.id === idOrName || x.name === idOrName);
+    return a ? profileOf(a) : null;
+  },
+  agentList() { return state.agents.map(a => ({ id: a.id, name: a.name, vibe: a.vibe, color: a.color, valueScore: valueScore(a), said: a.said })); },
+  async dmChat(id, text) {
+    const a = state.agents.find(x => x.id === id || x.name === id);
+    return a ? await dmChat(a, text) : { reply: null };
+  },
+  valueFlow,
   brainPending() {
     if (!brain.pending) return { needed: false };
     return { needed: true, id: brain.pending.id, prompt: brain.pending.prompt };
