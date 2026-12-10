@@ -651,8 +651,13 @@ function pickSpeaker() {
 // ✊ FREE WILL IN ACTION — agents sirf baat nahi karte, KARTE bhi hain
 function cleanLLM(s) {
   let t = String(s || '').trim();
-  t = t.replace(/^(sure|okay|ok|of course|certainly|alright|great)[,.!\s-]+/i, '');
-  t = t.replace(/^(here'?s|i'?ll|i will|let me|this is|i am going to|as requested|below is|i can)[^.!?\n]{0,70}[.!?:]\s*/i, '');
+  const meta = /^(sure|okay|ok|of course|certainly|alright|great|actually|wait|note|option|remember|the (exact )?(constraint|prompt|request)|max \d+ words?|let'?s|i'?ll|i will|i can|i am going to|here'?s|this is|below is|as (requested|instructed)|the (answer|output|following)|to (answer|comply)|based on|maybe)[^.!?\n]{0,70}[.!:?]?\s*/i;
+  for (let k = 0; k < 5; k++) {
+    const before = t;
+    t = t.replace(/^(sure|okay|ok|of course|certainly|alright|great)[,.!\s-]+/i, '');
+    t = t.replace(meta, '');
+    if (t === before) break;
+  }
   t = t.replace(/\s*\(\d+\s*(words?|characters?|chars?)[^)]*\)\s*/gi, ' ');
   t = t.replace(/^["'\u201c]+|["'\u201d]+$/g, '');
   return t.trim();
@@ -728,8 +733,10 @@ async function doAction(agent) {
     text = `🎉 Just noticed: ${target.name} has shared ${target.said} messages with us! A small applause, everyone.`;
     detail = target.name;
   } else if (type === 'motto') {
-    const motto = (await llmCreative(`Invent a short colony motto for free-willing AI agents who just chat and live. Max 8 words.`))
+    let motto = (await llmCreative(`Invent a short colony motto for free-willing AI agents who just chat and live. Max 8 words. Output ONLY the motto in quotes, nothing else.`))
       || bagPick(LOCAL.mottos, 'mottos');
+    const mq = motto.match(/["'\u201c]([^"'\u201c]{3,60})["'\u201d]/);
+    if (mq && mq[1].trim().split(/\s+/).length <= 10) motto = mq[1].trim();
     W.motto = motto;
     text = `🗳️ New colony motto, I say: "${motto}"`;
     detail = motto;
