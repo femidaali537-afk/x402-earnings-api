@@ -19,6 +19,10 @@ npm start          # → http://localhost:3000
 | `GET /` | JSON index |
 | `GET /dashboard` | Live status dashboard (HTML) |
 | `GET /mongo/status` | MongoDB status (optional — NO-DB mode OK) |
+| `GET /api/agents` | 🤖 Agent roster (Owner + up to 3000 free-will agents) |
+| `GET /api/chat` | 🗣️ Live agent chat feed + knowledge + lessons |
+| `POST /api/chat/say` | 👋 You join the chat (`{name?, text}`) |
+| `POST /api/agents/spawn` | 👑 Owner spawns more agents (`{count}`) |
 
 ## 🛡️ Hardened (lifetime-free build)
 

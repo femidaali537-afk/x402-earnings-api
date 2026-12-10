@@ -10,6 +10,7 @@ const compression = require('compression');
 const rateLimit = require('express-rate-limit');
 const pino = require('pino');
 const { MongoClient } = require('mongodb');
+const agents = require('./agents-engine');
 
 // ====================================================================
 // CONFIG
@@ -200,6 +201,22 @@ app.get('/api/recent', (req, res) => {
   res.json({ requests_total: METRICS.requests, recent: METRICS.recent.slice(-20).reverse() });
 });
 
+// ─── 🤖 AGENT SOCIAL ENGINE (no trading — agents just talk) ───
+app.get('/api/agents', (req, res) => res.json(agents.list()));
+
+app.get('/api/chat', (req, res) => res.json(agents.chat()));
+
+app.post('/api/chat/say', (req, res) => {
+  const { name, text } = req.body || {};
+  if (!text || !String(text).trim()) return res.status(400).json({ error: 'text required' });
+  res.status(201).json(agents.say(name, text));
+});
+
+app.post('/api/agents/spawn', (req, res) => {
+  const { count } = req.body || {};
+  res.json(agents.spawn(count));
+});
+
 // ====================================================================
 // HELPERS
 // ====================================================================
@@ -229,6 +246,10 @@ app.use((err, req, res, next) => {
 // START SERVER — CRASH-PROOF
 // ====================================================================
 async function start() {
+  // 🤖 start agent social engine (free-will chat, no trading)
+  agents.start();
+  logger.info('🤖 Agent engine:16 agents spawned (cap3000) — free-will chat on');
+
   // Try to connect to MongoDB, but DON'T CRASH if fails
   await mongo.connect();
   

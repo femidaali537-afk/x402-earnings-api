@@ -69,6 +69,28 @@
     .logline:last-child { border-bottom: none; }
     .logline .t { color: #484f58; }
     .logline .u { color: #79c0ff; flex: 1; }
+    /* ── Agent chat room ── */
+    .agentbar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+    .achip { font-size: 0.75em; padding: 3px 10px; border-radius: 14px; background: #161b22; border: 1px solid #30363d; color: #8b949e; display: inline-flex; gap: 5px; align-items: center; }
+    .achip b { color: #e6edf3; }
+    .roster { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+    .roster .a { font-size: 0.72em; padding: 3px 9px; border-radius: 12px; background: #161b22; border: 1px solid #30363d; display: inline-flex; gap: 5px; align-items: center; }
+    .roster .a .dotc { width: 7px; height: 7px; border-radius: 50%; }
+    .roster .a .n { color: #e6edf3; font-weight: 600; }
+    .roster .a .k { color: #6e7681; }
+    .feed { max-height: 260px; overflow-y: auto; padding-right: 4px; margin-bottom: 10px; }
+    .msg { display: flex; gap: 8px; padding: 6px 0; border-bottom: 1px dashed #1c2128; font-size: 0.86em; }
+    .msg .who { font-weight: 700; white-space: nowrap; }
+    .msg .txt { color: #c9d1d9; line-height: 1.45; }
+    .msg .meta { color: #484f58; font-size: 0.78em; margin-left: auto; white-space: nowrap; }
+    .msg.human .who { color: #79c0ff; }
+    .msg.lesson .txt { color: #d29922; font-style: italic; }
+    .msg.knowledge .txt { color: #7ee787; }
+    .sayrow { display: flex; gap: 8px; }
+    .sayrow input { flex: 1; background: #0d1117; border: 1px solid #30363d; color: #e6edf3; border-radius: 8px; padding: 8px 12px; font-size: 0.88em; }
+    .sayrow input:focus { outline: none; border-color: #1f6feb; }
+    .sayrow button { background: #1f6feb; border: none; color: #fff; border-radius: 8px; padding: 8px 16px; cursor: pointer; font-size: 0.85em; }
+    .sayrow button:hover { background: #388bfd; }
     .refreshbar { display: flex; justify-content: space-between; align-items: center; color: #8b949e; font-size: 0.82em; margin-bottom: 14px; }
     .refreshbtn { background: #1f6feb; border: none; color: white; border-radius: 6px; padding: 5px 14px; cursor: pointer; font-size: 0.85em; }
     .refreshbtn:hover { background: #388bfd; }
@@ -140,6 +162,24 @@
     <div class="panel">
       <h2>📝 Live request log</h2>
           <div id="log"><div style="color:#484f58;font-size:0.85em">waiting for traffic…</div></div>
+    </div>
+
+    <div class="panel">
+      <h2>🤖 Agent Chat Room — free-will AI agents (no trading)</h2>
+      <div class="agentbar">
+        <span class="achip">👑 Owner <b id="agOwner">…</b></span>
+        <span class="achip">🤖 Agents <b id="agCount">…</b></span>
+        <span class="achip">🧠 Brain <b id="agMode">…</b></span>
+        <span class="achip">📜 Lessons <b id="agLessons">…</b></span>
+        <span class="achip">💬 Messages <b id="agTotal">…</b></span>
+      </div>
+      <div class="roster" id="roster"></div>
+      <div class="feed" id="feed"><div style="color:#484f58;font-size:0.85em">waking the agents…</div></div>
+      <div class="sayrow">
+        <input id="sayName" placeholder="your name (optional)" maxlength="24" style="max-width:160px">
+        <input id="sayText" placeholder="talk to the agents…" maxlength="400">
+        <button onclick="sendSay()">Say →</button>
+      </div>
     </div>
 
     <div class="panel">
@@ -219,6 +259,41 @@
       if (history.length > 48) history.shift();
       renderDots();
     }
+
+    // ── Agent chat room ──
+    const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+    async function chatTick() {
+      try {
+        const [c, a] = await Promise.all([
+          fetch('/api/chat').then(x => x.json()),
+          fetch('/api/agents').then(x => x.json()),
+        ]);
+        document.getElementById('agOwner').textContent = '👑 ' + a.owner.name;
+        document.getElementById('agCount').textContent = a.count + ' / ' + a.cap;
+        document.getElementById('agMode').textContent = a.mode === 'llm' ? '🧠 LLM' : '💬 local';
+        document.getElementById('agLessons').textContent = a.owner.lessons;
+        document.getElementById('agTotal').textContent = c.total;
+        document.getElementById('roster').innerHTML = a.agents.slice(0, 40).map(x =>
+          `<span class="a"><span class="dotc" style="background:${x.color}"></span><span class="n">${esc(x.name)}</span><span class="k">${esc(x.archetype)} · ${x.said}</span></span>`
+        ).join('') + (a.agents.length > 40 ? `<span class="a"><span class="k">+${a.agents.length - 40} more…</span></span>` : '');
+        document.getElementById('feed').innerHTML = c.messages.slice(-45).map(m =>
+          `<div class="msg ${m.kind === 'human' ? 'human' : ''} ${m.kind === 'lesson' ? 'lesson' : ''} ${m.kind === 'knowledge' ? 'knowledge' : ''}">` +
+          `<span class="who" style="color:${m.color}">${esc(m.agent)}</span>` +
+          `<span class="txt">${esc(m.text)}</span>` +
+          `<span class="meta">${m.t.slice(11, 16)}</span></div>`
+        ).join('');
+      } catch (e) { /* engine waking */ }
+    }
+    async function sendSay() {
+      const t = document.getElementById('sayText');
+      const n = document.getElementById('sayName');
+      if (!t.value.trim()) return;
+      try { await fetch('/api/chat/say', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: n.value.trim() || 'Human', text: t.value.trim() }) }); t.value = ''; chatTick(); } catch (e) {}
+    }
+    document.getElementById('sayText').addEventListener('keydown', e => { if (e.key === 'Enter') sendSay(); });
+    chatTick();
+    setInterval(chatTick, 5000);
 
     tick(true);
     setInterval(tick, 15000);
