@@ -1,0 +1,26 @@
+# 🤖 Keep Agents Alive — pings Render every5 min so the free instance
+# never sleeps (15-min idle timeout) → AI agents stay active for lifetime.
+# Public repo → GitHub Actions runs are FREE & unlimited.
+name: 🤖 Keep Agents Alive
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ping Render /health (prevent sleep)
+        run: |
+          for i in 1 2 3; do
+            if curl -fsS -m 20 https://x402-earnings-api.onrender.com/health > /tmp/h.json; then
+              echo "OK ping #$i at $(date -u +%H:%M:%S) — $(head -c 140 /tmp/h.json)"
+              exit 0
+            fi
+            echo "retry $i after10s..."; sleep10
+          done
+          echo "Render unreachable after3 tries" >&2
+          exit1
