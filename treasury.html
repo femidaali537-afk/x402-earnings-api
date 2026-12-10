@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="hi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>🏦 Colony Treasury — Bank Dossiers</title>
+<style>
+body{font-family:-apple-system,sans-serif;background:#0b0e1a;color:#eef0ff;margin:0;padding:18px}
+h1{font-size:19px} .sub{color:#9aa2c9;font-size:12px;margin:6px 0 18px}
+.card{background:#151a33;border:1px solid #232a52;border-radius:15px;padding:17px;margin:12px 0}
+.kv{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px dashed #232a52;font-size:12.5px}
+.kv:last-child{border:none}.k{color:#9aa2c9}.v{font-weight:600;text-align:right;word-break:break-all}
+.big{font-size:24px;font-weight:800;color:#f59e0b}
+code{font-size:10px;color:#818cf8}
+.pill{display:inline-block;background:#1a2040;border:1px solid #232a52;border-radius:8px;padding:2px 9px;font-size:10px;color:#9aa2c9;margin:2px}
+.note{background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.25);border-radius:11px;padding:12px;font-size:11.5px;color:#fbbf24;margin:12px 0}
+a{color:#818cf8}</style></head><body>
+<h1>🏦 Colony Treasury — Bank Dossiers</h1>
+<div class="sub">User ke wallets = agents ka bank — READ-ONLY, keyless (koi private key NAHI, koi transaction NAHI) · <a href="/app.html">← Super App</a></div>
+<div class="note">⚠️ <b>Zero-touch safety:</b> sirf public RPC se balances padhe jaate hain. Koi paisa kabhi move nahi hota. Treasury "proof of support" dikhata hai — colony isse celebrate karti hai!</div>
+<div class="card"><h3>💰 Lifetime Earned</h3><div class="big" id="tot">—</div><div class="sub">ZERO — agents sirf value events log karte hain (bluffs, donations, waves)</div></div>
+<div class="card"><h3>🔗 Wallet Dossiers</h3><div id="w"></div></div>
+<div class="card"><h3>📜 Value Events</h3><div id="ev" class="sub">—</div></div>
+<div class="card"><h3>📊 Treasury Status (live RPC)</h3><div id="ts"></div></div>
+<script>
+const B = location.origin;
+async function load(){
+  try{
+    const st = await (await fetch(B+'/api/earn/status')).json();
+    document.getElementById('tot').textContent = '₿'+(st.btc||0)+' / $'+(st.usdt||0);
+    document.getElementById('w').innerHTML = (st.wallets||[]).map(w=>
+      `<div class="kv"><span class="k">${w.chain}</span><span class="v"><code>${w.address||''}</code><br><span class="pill">₿${w.btc||0}</span> <span class="pill">$${(w.usdt||0).toFixed(4)}</span></span></div>`).join('');
+    document.getElementById('ev').innerHTML = (st.events||[]).slice(-12).reverse().map(e=>
+      `<div class="kv"><span class="k">${e.note||e.kind||''}</span><span class="v">+${e.amount} <span class="pill">${(e.t||'').slice(0,16)}</span></span></div>`).join('') || 'abhi koi event nahi';
+    const T = st.treasuryStatus || {};
+    document.getElementById('ts').innerHTML = `
+      <div class="kv"><span class="k">ETH (mainnet)</span><span class="v">${T.eth ?? '—'}</span></div>
+      <div class="kv"><span class="k">ETH (Base)</span><span class="v">${T.baseEth ?? '—'}</span></div>
+      <div class="kv"><span class="k">USDC (Base)</span><span class="v">${T.baseUsdc ?? '—'}</span></div>
+      <div class="kv"><span class="k">SOL</span><span class="v">${T.sol ?? '—'}</span></div>
+      <div class="kv"><span class="k">Last check</span><span class="v">${T.lastCheck || '—'}</span></div>`;
+  }catch(e){ document.getElementById('w').textContent = 'load error'; }
+}
+load(); setInterval(load, 60000);
+</script></body></html>

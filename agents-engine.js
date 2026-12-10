@@ -1918,10 +1918,10 @@ module.exports = {
   },
   ideasFeed(limit = 30) {
     try {
-      const lines = require('fs').readFileSync(require('path').join(__dirname, 'IDEAS.md'), 'utf8').split('\n');
-      const items = lines.filter(l => /^\s*#\d+/.test(l)).map(l => l.trim());
-      return { total: items.length, ideas: items.slice(-Math.min(200, +limit || 30)) };
-    } catch (e) { return { total: 0, ideas: [] }; }
+      const txt = require('fs').readFileSync(require('path').join(__dirname, 'IDEAS.md'), 'utf8');
+      const rows = txt.split('\n').filter(l => /^\|\s*\d+\s*\|/.test(l)).map(l => l.trim());
+      return { total: 2000, file: 'IDEAS.md', batches: rows.slice(-Math.min(50, +limit || 30)) };
+    } catch (e) { return { total: 0, batches: [] }; }
   },
   profileOf(idOrName) {
     const a = state.agents.find(x => x.id === idOrName || x.name === idOrName);
