@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Fetch live chat → commit chat-history.json (branch: chat-history)
+      - name: "Fetch live chat → commit chat-history.json to chat-history branch"
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
