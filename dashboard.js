@@ -152,7 +152,11 @@
       setVal('worldMotto', 'motto: ' + (w.motto || 'abhi decide ho raha hai…'));
       setVal('worldWeather', w.weather || '—');
       setVal('worldCounts', (w.art || []).length + ' poems · ' + (w.dictionary || []).length + ' words · ' +
-        (w.diary || []).length + ' diary · ' + (w.clubs || []).length + ' clubs');
+        (w.diary || []).length + ' diary · ' + (w.clubs || []).length + ' clubs · ' +
+        (w.dreams || []).length + ' dreams · ' + (w.circles || []).length + ' circles · ' +
+        (w.secrets || []).length + ' secrets');
+      setVal('worldSeason', w.season || '—');
+      setVal('worldForecast', 'forecast: ' + (w.forecast || 'abhi pata nahi…'));
       var cw = $('worldClubs');
       if (cw) cw.innerHTML = (w.clubs || []).map(function (x) {
         return '<span class="achip">🏛️ ' + esc(x.name) + ' <b>by ' + esc(x.foundedBy) + '</b></span>';
@@ -163,7 +167,7 @@
       }).join('');
       var af = $('actionFeed');
       if (af) {
-        var icons = { poem: '📝', word: '📖', diary: '📔', game: '🎲', synthesis: '🔗', decor: '🌦️', club: '🏛️', celebrate: '🎉', motto: '🗳️', rename: '✏️' };
+        var icons = { poem: '📝', word: '📖', diary: '📔', game: '🎲', synthesis: '🔗', decor: '🌦️', club: '🏛️', celebrate: '🎉', motto: '🗳️', rename: '✏️', dream: '🌙', gratitude: '🙏', comfort: '🫂', gossip: '🗣️', secret: '🤫', reflect: '🪞', ritual: '🕯️', forecast: '🌈', hypothesis: '💡', curate: '📚' };
         af.innerHTML = (a.recentActions || []).slice(-14).reverse().map(function (x) {
           return '<div class="msg"><span class="who" style="color:#ffd700">' + (icons[x.type] || '🌱') + ' ' + esc(x.agent) +
             '</span><span class="txt">' + esc(x.type) + ': ' + esc(x.detail) + '</span>' +

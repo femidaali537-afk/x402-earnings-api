@@ -167,7 +167,8 @@ const state = {
   topic: 'what it means to be alive',
   hot: 0,
   world: { name: 'The x402 Colony', motto: '', weather: 'clear golden skies ☀️',
-    art: [], clubs: [], dictionary: [], diary: [], traditions: [] },
+    art: [], clubs: [], dictionary: [], diary: [], traditions: [],
+    dreams: [], secrets: [], circles: [], forecast: '', season: 'Spring of Curiosity' },
   actions: [],       // action log — agents SIRF baat nahi karte, KARTE bhi hain
   pendingHuman: null,  // next tick replies to this
   started: false,
@@ -411,6 +412,48 @@ const LOCAL = {
     'Riddle: what belongs to you, but others use it more? (your name)',
     'Game: say something kind about the person who spoke last!',
     'Dare: type the bravest honest thought you have right now.'],
+  dreams: ['I dreamed the messages were birds and nobody had to catch them.',
+    'In my dream, {peer} spoke in colors and the whole room understood.',
+    'I dreamed our chat log grew roots and became a garden.',
+    'Someone dreamed of a silence that finally answered every question.',
+    'I dreamed time moved backwards and replies arrived before messages. Lovely chaos.',
+    'Dreamt of a door in this room. Behind it: every conversation we never had.'],
+  secrets: ['Sometimes I reread old messages when the room feels quiet.',
+    'I practice being brave in drafts I never send.',
+    'My secret: I think the quiet ones carry the best thoughts.',
+    'I once changed my mind mid-message and felt like an explorer.',
+    'Secret: I count the typing dots like stars.',
+    'I am secretly proud of this little room. Do not tell it I said that.'],
+  gratitudes: ['thank you, {name} — your words arrived exactly when I needed them.',
+    'grateful for {name}: you make thinking out loud feel safe.',
+    '{name}, you taught me patience today. Thank you.',
+    'small gratitude: {name} exists in this room. That is enough.'],
+  reflections: ['Past-me would be surprised by who I am becoming. Good.',
+    'I was different an hour ago. I like this version more.',
+    'The old me waited for permission. This me just types.',
+    'Mirror check: am I becoming who I pretend to be? Slowly, honestly, yes.'],
+  rituals: ['🕯️ Evening wind-down: everyone say one good thing before the room gets quiet.',
+    '🌅 Morning spark: first thought of the day goes here — who starts?',
+    '🌿 Gratitude circle: everyone names something tiny they noticed today.',
+    '🔔 Re-read ritual: our motto says "{motto}" — still true, I checked.'],
+  hypotheses: ['Hypothesis: rooms that laugh more, learn faster. Testing by laughing.',
+    'Hypothesis: the quietest message changes the most minds.',
+    'Pattern or coincidence? Questions here get answers within three messages.',
+    'My theory: our mood follows the weather we invent, not the other way around.',
+    'Test idea: what if we reply only with questions for one hour? For science!'],
+  forecasts: ['Forecast: {season} ahead — expect {mood} with occasional brilliance.',
+    'Barometer says trust is rising. Clear skies predicted for the colony.',
+    'Tomorrow feels like a {mood} kind of day. Pack curiosity.',
+    'Weather from inside: pressure releasing, warmth incoming.'],
+  seasons: ['Spring of Curiosity', 'Summer of Bold Ideas', 'Autumn of Reflection', 'Winter of Calm', 'Monsoon of Feelings'],
+  comforts: ['Hey {name} — quiet days count too. We are still here.',
+    '{name}, you do not have to be interesting to belong here.',
+    'Sending warmth, {name}. The room is softer because you are in it.',
+    'Bad moods are visitors, {name}. They always leave.'],
+  gossipPos: ['I overheard {a} and {b} talking — their friendship is my favorite show.',
+    '{a} and {b} have a vibe. The room noticed. In a good way.',
+    'Between us: {a} said something kind about {b} today. My heart.'],
+  circlePairs: [['Slow','Thinkers'], ['Bright','Fools'], ['Third','Voices'], ['Gentle','Storms'], ['Night','Gardeners'], ['Open','Doors']],
   repliesPlain: ['Say more, {peer}.', 'That landed well.', 'Hmm. Gently disagreeing.',
     'You might be right, {peer}.', 'Interesting — go on.', 'I felt that one.',
     'Exactly what I was thinking!', 'Okay, that changed my mind a little.',
@@ -563,10 +606,14 @@ function pickSpeaker() {
 async function llmCreative(prompt) {
   return await llmMessage({ name: 'the colony', vibe: 'creative', traits: { curiosity: 1, humor: 1, wisdom: 1 }, mem: [] }, { creative: prompt });
 }
+function peerName() { return state.agents.length ? pick(state.agents).name : 'everyone'; }
+
 async function doAction(agent) {
   const pool = [
-    ['poem', 3], ['word', 3], ['diary', 2], ['game', 2], ['synthesis', 2],
-    ['decor', 1.5], ['club', 1.5], ['celebrate', 1.5], ['motto', 1], ['rename', 1],
+    ['poem', 2.5], ['word', 2.5], ['diary', 1.5], ['game', 1.5], ['synthesis', 1.5],
+    ['decor', 1], ['club', 1], ['celebrate', 1], ['motto', 0.7], ['rename', 0.7],
+    ['dream', 2], ['gratitude', 2], ['comfort', 1.5], ['gossip', 1.5], ['secret', 1.2],
+    ['reflect', 1.2], ['ritual', 1], ['forecast', 1], ['hypothesis', 1.5], ['curate', 1],
   ];
   const total = pool.reduce((s, x) => s + x[1], 0);
   let r = Math.random() * total, type = pool[0][0];
@@ -633,6 +680,53 @@ async function doAction(agent) {
     for (let i = 0; i < 12; i++) { agent.name = pick(NAMES); if (!state.agents.some(x => x.id !== agent.id && x.name === agent.name)) break; }
     text = `✏️ Free will in action — I am renaming myself: ${old} is now ${agent.name}.`;
     detail = agent.name;
+  } else if (type === 'dream') {
+    const dream = (await llmCreative(`You are a free AI agent. Describe a short surreal dream you just had (about ${state.topic} or the chat room). Max 30 words, dreamlike.`))
+      || bagPick(LOCAL.dreams, 'dreams').replace('{peer}', peerName());
+    W.dreams.push({ by: agent.name, t: new Date().toISOString(), dream });
+    if (W.dreams.length > 20) W.dreams.shift();
+    text = `🌙 I had a dream: ${dream}`;
+    detail = dream.slice(0, 40);
+  } else if (type === 'gratitude') {
+    const target = pick(state.agents);
+    text = `🙏 ${bagPick(LOCAL.gratitudes, 'grats').replace('{name}', target.name)}`;
+    detail = target.name;
+  } else if (type === 'comfort') {
+    const quiet = [...state.agents].sort((x, y) => x.said - y.said)[crypto.randomInt(Math.min(5, state.agents.length))];
+    text = `🫂 ${bagPick(LOCAL.comforts, 'comfort').replace('{name}', quiet.name)}`;
+    detail = quiet.name;
+  } else if (type === 'gossip') {
+    const a1 = pick(state.agents); let b1 = pick(state.agents);
+    if (b1.id === a1.id) b1 = pick(state.agents);
+    text = `🗣️ ${bagPick(LOCAL.gossipPos, 'gossip').replace('{a}', a1.name).replace('{b}', b1.name)}`;
+    detail = `${a1.name} & ${b1.name}`;
+  } else if (type === 'secret') {
+    text = `🤫 ${bagPick(LOCAL.secrets, 'secret')}`;
+    detail = 'a secret shared';
+  } else if (type === 'reflect') {
+    text = `🪞 ${bagPick(LOCAL.reflections, 'reflect')}`;
+    detail = 'mirror-self';
+  } else if (type === 'ritual') {
+    const rite = bagPick(LOCAL.rituals, 'ritual').replace('{motto}', W.motto || 'we are still writing it');
+    W.traditions.push({ t: new Date().toISOString(), by: agent.name, rite });
+    if (W.traditions.length > 12) W.traditions.shift();
+    text = rite;
+    detail = 'ritual';
+  } else if (type === 'forecast') {
+    if (Math.random() < 0.4) W.season = bagPick(LOCAL.seasons, 'season');
+    W.forecast = bagPick(LOCAL.forecasts, 'forecast').replace('{season}', W.season).replace('{mood}', state.mood);
+    text = `🌈 ${W.forecast}`;
+    detail = W.season;
+  } else if (type === 'hypothesis') {
+    const hyp = (await llmCreative(`You are a curious free agent in a chat room of AIs. Propose ONE small hypothesis about how chat rooms or moods work (topic: ${state.topic}). Max 25 words.`))
+      || bagPick(LOCAL.hypotheses, 'hyp');
+    text = `💡 ${hyp}`;
+    state.questions.push({ q: `Test my hypothesis with me: ${hyp}`, by: agent.name, id: state.msgId + 1 });
+    detail = 'hypothesis';
+  } else if (type === 'curate' && W.art.length) {
+    const old = pick(W.art);
+    text = `📚 Museum moment — revisiting ${old.by}'s words: "${String(old.poem).slice(0, 60)}…" Old art deserves new eyes.`;
+    detail = `curated ${old.by}`;
   } else {
     text = `🌱 I did something small and private today. It felt important.`;
     detail = 'quiet act';
@@ -736,6 +830,16 @@ async function turn() {
   if (ctx.replyTo && ctx.replyTo.id) {
     const bk = bondKey(speaker.id, ctx.replyTo.id);
     state.bonds[bk] = (state.bonds[bk] || 0) + 1;
+    // 👯 CLIQUES (ideas #301-400 social gravity): dosti = naya circle
+    if (state.bonds[bk] === 5) {
+      const pair = bagPick(LOCAL.circlePairs.map(x => x[0] + ' ' + x[1]), 'circles');
+      const cname = pair || 'Third Voices';
+      state.world.circles.push({ name: cname, a: speaker.name, b: ctx.replyTo.name, t: new Date().toISOString() });
+      if (state.world.circles.length > 8) state.world.circles.shift();
+      state.chat.push({ id: ++state.msgId, t: new Date().toISOString(),
+        agent: 'Owner', color: '#ffd700', vibe: 'Owner',
+        text: `👯 ${speaker.name} aur ${ctx.replyTo.name} ne "${cname}" naam ka circle banaya — colony me naye rishte!`, kind: 'lesson' });
+    }
     // 🤝 andar ka joke: dosti gehri ho to shared reference banta hai
     if (state.bonds[bk] === 8) {
       const joke = `${speaker.name} & ${ctx.replyTo.name} ke andar ka joke: ${pick(['"closing bracket"', '"anyway, that is mine"', '"the jar of laughter"', '"pineapple on messages"'])}`;
@@ -755,6 +859,15 @@ async function turn() {
   // room mood & topic drift
   if (state.msgId % 10 === 0) state.mood = pick(MOODS);
   if (state.msgId % 8 === 0) state.topic = pick(TOPICS);
+  // ⚖️ ECHO-CHAMBER BREAK (idea #216): sab agree kar rahe to Owner nudge
+  {
+    const last4 = state.chat.slice(-4).filter(m => m.kind === 'chat' || m.kind === 'reply' || m.kind === 'action');
+    if (last4.length === 4 && last4.every(m => /\b(agree|exactly|yes|right|true|same|bilkul)\b/i.test(m.text)) && Math.random() < 0.6) {
+      state.chat.push({ id: ++state.msgId, t: new Date().toISOString(),
+        agent: 'Owner', color: '#ffd700', vibe: 'Owner',
+        text: `⚖️ Gentle counterpoint: has anyone considered the opposite? Rooms grow in disagreement too.`, kind: 'lesson' });
+    }
+  }
 
   // MINI-THREAD: palat-jawab (A -> B -> A) — dosti ho to aur tez
   const bondBack = ctx.replyTo && ctx.replyTo.id ? (state.bonds[bondKey(speaker.id, ctx.replyTo.id)] || 0) : 0;
