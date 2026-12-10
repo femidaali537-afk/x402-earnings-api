@@ -350,6 +350,31 @@ app.get('/api/ideas', (req, res) => {
   if (e.n > 20) { res.set('Retry-After', '10'); return res.status(429).json({ error: 'Ideas fuse — 10 sec ruk jao', retry: 10 }); }
   res.json(agents.ideasFeed(+req.query.limit || 30));
 });
+// ═══ ✨ GENESIS+ ROUTES (#2001+) ═══
+app.get('/api/stats', (req, res) => {
+  const a = agents.list();
+  res.json({
+    agents: a.count, messages: (a.recentActions || []).length, mode: a.mode,
+    mood: a.mood, topic: a.topic, weather: a.world && a.world.weather,
+    events: (a.world && a.world.events) || [], daily: (a.world && a.world.daily) || [],
+    collab: (a.world && a.world.collab) || null, mission: (a.world && a.world.mission) || null,
+    field: a.field, llmStats: a.llmStats, uptime: Math.floor(process.uptime()),
+  });
+});
+app.get('/api/colony-daily', (req, res) => {
+  const a = agents.list();
+  res.json({ papers: ((a.world && a.world.daily) || []).slice(-5).reverse() });
+});
+app.get('/api/mission', (req, res) => {
+  const a = agents.list();
+  res.json((a.world && a.world.mission) || { status: 'none' });
+});
+app.post('/api/mission', (req, res) => {
+  const { text, by } = req.body || {};
+  if (!text || !String(text).trim()) return res.status(400).json({ error: 'text chahiye' });
+  const r = agents.setMission(String(text).slice(0, 200), by || 'User');
+  res.status(201).json(r);
+});
 app.get('/app.html', (req, res) => res.sendFile(require('path').join(__dirname, 'app.html'))); // 📱 SUPER-APP
 app.get('/app.js', (req, res) => res.type('application/javascript').sendFile(require('path').join(__dirname, 'app.js')));
 app.get('/treasury.js', (req, res) => res.type('application/javascript').sendFile(require('path').join(__dirname, 'treasury.js')));
@@ -373,6 +398,15 @@ app.get('/api/quantum', (req, res) => {
   }
   const exp = String(req.query.exp || 'bell');
   if (req.query.bench) return res.json({ bench: Q.bench() });
+  if (exp === 'dice' || exp === 'random') {
+    const r = Q.runExperiment('superpos');
+    return res.json({ game: 'quantum-dice', roll: ((r.counts['1'] || 0) % 6) + 1, engine: r.engine, note: 'Quantum randomness se asli dice roll!' });
+  }
+  if (exp === '8ball') {
+    const r = Q.runExperiment('bell');
+    const answers = ['Haan bilkul!', 'Nahi.', 'Superposition me hai — baad me poochho.', 'Quantum keh raha hai: SHAYAD.', 'Collapse hua: YES!', 'Entangled with success!', 'Dobara measure karo...', 'Heisenberg ne kaha: sure nahi.'];
+    return res.json({ game: 'quantum-8ball', answer: answers[((r.counts['11'] || 0) + (r.counts['00'] || 0)) % answers.length], engine: r.engine });
+  }
   res.json(Q.runExperiment(exp));
 });
 

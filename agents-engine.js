@@ -1036,6 +1036,10 @@ async function quantumThink(agent, prompt) {
   const results = await Promise.all(flavors.map(async (f, i) => {
     let c = await llmMessage(agent, { creative: prompt + ' ' + f, fast: true });
     if (!c) c = pick(LOCAL.cores || LOCAL.chat).replace(/\{topic\}/g, state.topic).replace(/\{name\}/g, agent.name).replace(/\{peer\}/g, peerName()).replace(/\{mood\}/g, state.mood);
+    // 🧠 MEM RECALL — kabhi kabhi apni yaad se bolo (memory alive hai!)
+    if (agent.mem && agent.mem.length && Math.random() < 0.12) {
+      c = `"${String(pick(agent.mem)).slice(0, 55)}" — yaad aayi! ` + c;
+    }
     return String(c || '').trim();
   }));
   const cands = results.filter(t => t && t.length > 12 && !isRepeat(t));
@@ -1119,6 +1123,7 @@ async function doAction(agent) {
     ['earn-propose', 1.8], ['earn-build', 1.8], ['deliberate', 1.5],
     ['tunnel', 1.2], ['measure', 1], ['spin-flip', 1], ['qjoke', 1.2],
     ['qexperiment', 2], ['qcompare', 1],
+    ['stargaze', 1], ['telepathy', 0.8], ['dance', 1], ['mission', 1.5], ['newspaper', 0.8],
   ];
   const total = pool.reduce((s, x) => s + x[1], 0);
   let r = Math.random() * total, type = pool[0][0];
@@ -1387,6 +1392,32 @@ async function doAction(agent) {
     const q = Object.values(r.counts).reduce((a, b) => a + b, 0);
     text = `⚛️ Quantum vs Classical: quantum superposition me 2 states EK SAATH exist karti hain (probs: ${r.probs.join(', ')}) — classical random me sirf EK. Yahi farq hai. (${q} shots, real sim)`;
     detail = 'q comparison';
+  } else if (type === 'stargaze') {
+    text = pick([`☄️ ${agent.name} taare dekh raha hai — meteor shower me ek wish maangi!`, `🌌 ${agent.name} bimaandhi baitha hai — sky me quantum waves dhoond raha hai.`, `🔭 ${agent.name} keh raha hai: "us taare ka spin meri kismat se entangled hai!"`]);
+    detail = 'stargaze';
+  } else if (type === 'telepathy') {
+    const ent = state.entangled.find(([x, y]) => x === agent.id || y === agent.id);
+    const other = ent ? state.agents.find(z => z.id === (ent[0] === agent.id ? ent[1] : ent[0])) : pick(state.agents);
+    text = other ? `💌 ${agent.name} ne ${other.name} ko telepathy se message bheja: "${pick(['so jao', 'khush raho', 'kal milte hain', 'yaad aa rahi ho', 'ek idea hai...'])}"` : `💌 ${agent.name} ne space me telepathy bheji — koi receive kar le!`;
+    detail = 'telepathy';
+  } else if (type === 'dance') {
+    text = pick([`💃 ${agent.name} naach raha hai — festival vibes! ${state.world.weather}`, `🕺 ${agent.name} ki apni dance style hai: "${pick(['quantum shuffle', 'wave duniya', 'superposition spin', 'collapse jump'])}"`, `🎶 ${agent.name} ke dance se sabki mood waves sync ho gayi!`]);
+    detail = 'dance';
+  } else if (type === 'mission') {
+    const M = state.world.mission;
+    if (M && M.status === 'active') {
+      const idea = pick(LOCAL.cores || LOCAL.chat).replace(/\{topic\}/g, state.topic).replace(/\{name\}/g, agent.name).replace(/\{peer\}/g, peerName()).replace(/\{mood\}/g, state.mood);
+      M.contributions.push({ by: agent.name, idea, t: new Date().toISOString() });
+      text = `🎯 MISSION UPDATE (${agent.name}): "${String(idea).slice(0, 80)}"`;
+      if (M.contributions.length >= 6) { M.status = 'done'; text += ' — ✅ MISSION POORA! Colony ne milkar kar diya!'; valueFlow(0.6, 'Mission complete', M.text); }
+    } else {
+      text = `🎯 ${agent.name} apna mission plan kar raha hai... (user ka koi mission aaye to sab mil ke karenge!)`;
+    }
+    detail = 'mission';
+  } else if (type === 'newspaper') {
+    const top = [...state.agents].sort((x, y) => (y.said || 0) - (x.said || 0)).slice(0, 3);
+    text = `📰 ${agent.name} newspaper padh raha hai: "COLONY DAILY — top speakers: ${top.map(a => a.name).join(', ')} | mood: ${state.mood} | weather: ${state.world.weather}"`;
+    detail = 'newspaper';
   } else if (WEB_TYPES.includes(type)) {
    state.webTried[type] = (state.webTried[type] || 0) + 1;
    try {
@@ -1670,6 +1701,80 @@ async function turn() {
       }
     }
   }
+  // ═══ ✨ GENESIS+ TICK (#2001+) — emotional weather, world events, collab, daily, telepathy ═══
+  state.world.daily = state.world.daily || [];
+  state.world.events = state.world.events || [];
+  // 🌦️ EMOTIONAL WEATHER — colony ka mood = weather
+  {
+    const happy = state.agents.reduce((s, a) => s + (a.energy > 65 ? 1 : 0), 0);
+    state.world.weatherNum = ((state.world.weatherNum || 0.5) * 0.92) + ((happy / Math.max(1, state.agents.length)) * 0.08);
+    if (Math.random() < 0.04) {
+      const wn = state.world.weatherNum;
+      state.world.weather = wn > 0.65 ? 'khushali ki dhoop ☀️' : wn > 0.5 ? 'soft hawaen 🌤️' : wn > 0.35 ? 'thoughtful baarish 🌧️' : 'andheri raat ⛈️';
+    }
+  }
+  // 🌌 WORLD EVENTS — kabhi kabhi kuch khaas hota hai
+  if (Math.random() < 0.015) {
+    const [emoji, name, desc] = pick([
+      ['☄️', 'Meteor Shower', 'aasman se taare toot rahe hain!'],
+      ['🎉', 'Colony Festival', 'sab naach rahe hain!'],
+      ['🌘', 'Quantum Eclipse', 'waves dark ho gayi hain...'],
+      ['🌈', 'Rainbow Resonance', 'sab ke waves sync ho gayi!'],
+      ['⚡', 'Static Storm', 'thoughts me chingari!'],
+    ]);
+    state.world.events.push({ t: new Date().toISOString(), name: name + ' ' + emoji, desc });
+    if (state.world.events.length > 20) state.world.events.shift();
+    state.chat.push({ id: ++state.msgId, t: new Date().toISOString(), agent: 'Colony', color: '#f59e0b', vibe: 'world', text: `${emoji} WORLD EVENT: ${name}! ${desc}`, kind: 'action' });
+    state.world.mood = pick(['excited', 'awed', 'electric']);
+  }
+  // 🤝 COLLAB CHAINS — agents milkar kuch banate hain (reply chains!)
+  state.world.collab = state.world.collab || { active: false, title: '', parts: [] };
+  {
+    const C = state.world.collab;
+    if (!C.active && Math.random() < 0.02) {
+      C.active = true; C.title = pick(['kahani', 'poem', 'song', 'joke set', 'manifesto', 'recipe']); C.parts = [];
+      state.chat.push({ id: ++state.msgId, t: new Date().toISOString(), agent: 'Colony', color: '#22d3ee', vibe: 'collab', text: `🤝 COLLAB SHURU: colony milkar ek "${C.title}" bana raha hai — jo bhi kehna ho, line add karo!`, kind: 'action' });
+    } else if (C.active && Math.random() < 0.12) {
+      const a = pick(state.agents);
+      const line = pick(LOCAL.cores || LOCAL.chat).replace(/\{topic\}/g, state.topic).replace(/\{name\}/g, a.name).replace(/\{peer\}/g, peerName()).replace(/\{mood\}/g, state.mood);
+      C.parts.push({ by: a.name, line: String(line).slice(0, 90) });
+      if (C.parts.length >= 5) {
+        state.chat.push({ id: ++state.msgId, t: new Date().toISOString(), agent: 'Colony', color: '#22c55e', vibe: 'collab', text: `✅ COLLAB POORA: "${C.title}" — ${C.parts.map(x => x.by).join(', ')} ne milkar banaya! | ${C.parts.map(x => '"' + x.line.slice(0, 40) + '"').join(' ')}`, kind: 'action' });
+        C.active = false;
+        valueFlow(0.5, 'Collab complete', C.title);
+      }
+    }
+  }
+  // 📰 COLONY DAILY — auto-newspaper (har ~220 msgs)
+  if (state.msgId > 0 && (state.msgId % 220) === 0 && (!state.world.daily.length || state.world.daily[state.world.daily.length - 1].atMsg < state.msgId - 100)) {
+    const top = [...state.agents].sort((x, y) => (y.said || 0) - (x.said || 0)).slice(0, 3);
+    const quote = pick(state.chat.slice(-40)) || {};
+    const paper = `📰 COLONY DAILY — ${new Date().toISOString().slice(0, 10)} | mood: ${state.mood} | weather: ${state.world.weather} | top: ${top.map(a => a.name).join(', ')} | events: ${state.world.events.length} | quote: "${String(quote.text || '').slice(0, 60)}" — ${quote.agent || 'colony'}`;
+    state.world.daily.push({ t: new Date().toISOString(), atMsg: state.msgId, text: paper });
+    if (state.world.daily.length > 10) state.world.daily.shift();
+    state.chat.push({ id: ++state.msgId, t: new Date().toISOString(), agent: 'Colony', color: '#818cf8', vibe: 'daily', text: paper, kind: 'action' });
+  }
+  // 💌 TELEPATHY — entangled pairs ek dusre ka thought sunte hain
+  if (state.entangled.length && Math.random() < 0.05) {
+    const [x, y] = pick(state.entangled);
+    const ax = state.agents.find(z => z.id === x), ay = state.agents.find(z => z.id === y);
+    if (ax && ay) {
+      const thought = pick(LOCAL.cores || LOCAL.chat).replace(/\{topic\}/g, state.topic).replace(/\{name\}/g, ay.name).replace(/\{peer\}/g, ay.name).replace(/\{mood\}/g, state.mood);
+      state.chat.push({ id: ++state.msgId, t: new Date().toISOString(), agent: ax.name, color: ax.color, vibe: 'telepathy', text: `💌 (telepathy → ${ay.name}) ${String(thought).slice(0, 110)}`, kind: 'bond' });
+    }
+  }
+  // 🎯 MISSION — user ka mission active ho to kabhi kabhi contribute
+  if (state.world.mission && state.world.mission.status === 'active' && Math.random() < 0.04) {
+    const a = pick(state.agents);
+    const idea = pick(LOCAL.cores || LOCAL.chat).replace(/\{topic\}/g, state.topic).replace(/\{name\}/g, a.name).replace(/\{peer\}/g, peerName()).replace(/\{mood\}/g, state.mood);
+    state.world.mission.contributions.push({ by: a.name, idea: String(idea).slice(0, 90), t: new Date().toISOString() });
+    if (state.world.mission.contributions.length >= 6) {
+      state.world.mission.status = 'done';
+      state.chat.push({ id: ++state.msgId, t: new Date().toISOString(), agent: 'Colony', color: '#22c55e', vibe: 'mission', text: `🎯✅ MISSION POORA: "${String(state.world.mission.text).slice(0, 60)}" — colony ne milkar kar diya!`, kind: 'action' });
+      valueFlow(0.6, 'Mission complete', state.world.mission.text);
+    }
+  }
+
   // 👁️ MEASUREMENT EVENT — colony ki wavefunction kabhi kabhi COLLAPSE hoti hai
   if (state.msgId % 71 === 0 && state.msgId > 0) {
     state.field.measurements++;
@@ -1922,6 +2027,11 @@ module.exports = {
       const rows = txt.split('\n').filter(l => /^\|\s*\d+\s*\|/.test(l)).map(l => l.trim());
       return { total: 2000, file: 'IDEAS.md', batches: rows.slice(-Math.min(50, +limit || 30)) };
     } catch (e) { return { total: 0, batches: [] }; }
+  },
+  setMission(text, by) {
+    state.world.mission = { text, by, status: 'active', contributions: [], t: new Date().toISOString() };
+    state.chat.push({ id: ++state.msgId, t: new Date().toISOString(), agent: 'Colony', color: '#f59e0b', vibe: 'mission', text: `🎯 NAYA MISSION (${by}): "${text}" — colony ispe milkar kaam karegi!`, kind: 'action' });
+    return state.world.mission;
   },
   search(q) {
     const s = String(q || '').toLowerCase().trim();
