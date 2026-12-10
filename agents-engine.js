@@ -241,6 +241,11 @@ const LLM_PROVIDERS = [
   { name: 'kilo-auto',      url: 'https://ai-gateway.kilo.ai/api/v1/chat/completions', model: 'kilo-auto/free', gap: 21000 },
   { name: 'ovh-gpt-oss-20b', url: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions', model: 'gpt-oss-20b', gap: 32000 },
   { name: 'ovh-gpt-oss-120b', url: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions', model: 'gpt-oss-120b', gap: 32000 },
+  { name: 'ovh-qwen-3.8',    url: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions', model: 'Qwen3.8-27B', gap: 32000 },
+  { name: 'ovh-qwen-397b',   url: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions', model: 'Qwen3.5-397B-A17B', gap: 32000 },
+  { name: 'ovh-qwen-3.6',    url: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions', model: 'Qwen3.6-27B', gap: 32000 },
+  { name: 'kilo-vl',         url: 'https://ai-gateway.kilo.ai/api/v1/chat/completions', model: 'nvidia/nemotron-3.5-super-vl:free', gap: 24000 },
+  { name: 'kilo-lightning',  url: 'https://ai-gateway.kilo.ai/api/v1/chat/completions', model: 'nvidia/nemotron-3.5-lightning:free', gap: 24000 },
   { name: 'pollinations',   url: 'https://text.pollinations.ai/openai', model: 'openai', gap: 56000 },
   { name: 'github-models',  url: 'https://models.inference.ai.azure.com/chat/completions', model: 'gpt-4o-mini', gap: 12000, envKey: 'GH_MODELS_TOKEN' },
 ];
