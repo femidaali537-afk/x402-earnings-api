@@ -339,6 +339,8 @@ app.get('/api/ideas', (req, res) => {
   res.json(agents.ideasFeed(+req.query.limit || 30));
 });
 app.get('/app.html', (req, res) => res.sendFile(require('path').join(__dirname, 'app.html'))); // 📱 SUPER-APP
+app.get('/app.js', (req, res) => res.type('application/javascript').sendFile(require('path').join(__dirname, 'app.js')));
+app.get('/treasury.js', (req, res) => res.type('application/javascript').sendFile(require('path').join(__dirname, 'treasury.js')));
 app.get('/index.html', (req, res) => res.redirect('/app.html')); // alias
 app.get('/agents.html', (req, res) => res.sendFile(require('path').join(__dirname, 'agents.html'))); // alias
 app.get('/earn.html', (req, res) => res.sendFile(require('path').join(__dirname, 'earn.html'))); // alias
