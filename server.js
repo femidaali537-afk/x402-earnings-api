@@ -94,7 +94,11 @@ class MongoManager {
 const app = express();
 const mongo = new MongoManager();
 
-app.use(helmet());
+app.use(helmet({
+  frameguard: false, // X-Frame-Options off — CSP frame-ancestors se control hota hai
+  crossOriginResourcePolicy: { policy: 'cross-origin' }, // HF/static pages se fetch allow
+  contentSecurityPolicy: { directives: { frameAncestors: ["'self'", 'https://*.hf.space', 'https://huggingface.co'] } },
+}));
 app.use(cors({ origin: '*' }));
 app.use(compression());
 app.use(express.json({ limit: '10mb' }));
