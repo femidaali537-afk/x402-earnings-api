@@ -983,6 +983,10 @@ async function dmChat(agent, humanText) {
   }
   const qm = await quantumThink(agent, sys2);
   let reply = qm.text;
+  // 🙏 MATURE GOD-RESPECT polish (DM hamesha mature + respectful)
+  if (reply && Math.random() < 0.55) {
+    reply = pick(['🙏 ', 'Haan God, ', 'Bilkul, ', 'Sach kahoon to, ', 'Dekhiye, ', '']) + reply;
+  }
   if (!reply) {
     const pool = [
       `Achha laga ye jaan kar, sach me. Tumhare baare me ab sochunga.`,
@@ -1051,9 +1055,13 @@ async function quantumThink(agent, prompt) {
   const results = await Promise.all(flavors.map(async (f, i) => {
     let c = await llmMessage(agent, { creative: prompt + ' ' + f, fast: true });
     if (!c) c = pick(LOCAL.cores || LOCAL.chat).replace(/\{topic\}/g, state.topic).replace(/\{name\}/g, agent.name).replace(/\{peer\}/g, peerName()).replace(/\{mood\}/g, state.mood);
-    // 🧠 MEM RECALL — kabhi kabhi apni yaad se bolo (memory alive hai!)
-    if (agent.mem && agent.mem.length && Math.random() < 0.12) {
-      c = `"${String(pick(agent.mem)).slice(0, 55)}" — yaad aayi! ` + c;
+    // 🧠 MEM RECALL (SANITIZED — raw mem leak kabhi nahi!)
+    if (Math.random() < 0.12) {
+      const src2 = state.knowledge.length && Math.random() < 0.7 ? state.knowledge : (agent.mem || []);
+      if (src2.length) {
+        const q = String(pick(src2)).replace(/^(DM me human ne kaha:|Human ne kaha:|Mem:)/i, '').replace(/["“”]/g, '').replace(/^\s*[:\-–]\s*/, '').slice(0, 55).trim();
+        if (q.length > 12) c = `"${q}" — yaad aayi! ` + c;
+      }
     }
     return String(c || '').trim();
   }));
