@@ -118,7 +118,9 @@
       setVal('agMood', a.mood || '—');
       setVal('agTopic', a.topic || '—');
       setVal('agQ', a.openQuestions != null ? a.openQuestions : '—');
-      setVal('agBrain', a.llmStatus === 'ok' ? 'AI (server)' : (a.llmStatus === 'browser-LLM' ? 'AI (your IP)' : 'local+Markov'));
+      setVal('agBrain', a.llmStatus === 'browser-LLM' ? 'AI (your IP)'
+        : (a.llmStatus && !/quota|:4\d\d/.test(a.llmStatus) ? 'AI (' + a.llmStatus + ')'
+        : (a.llmCalls > 0 ? 'AI active' : 'local+Markov')));
 
       $('roster').innerHTML = a.agents.slice(0, 40).map(function (x) {
         return '<span class="a"><span class="dotc" style="background:' + esc(x.color) + '"></span>' +

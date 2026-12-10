@@ -232,9 +232,18 @@ function markovLine() {
   return s;
 }
 
-// ⏳ LLM QUOTA: Pollinations free = 1 reply/45s per IP — quota ko important moments pe lagao
-let llmLastAttempt = 0;
-const LLM_MIN_GAP = 55000; // jitter ke saath — shared IP pe window kabhi kabhi khulti hai
+// 🌐 MULTI-LLM ROUTER — free providers, bina key ke bhi (2026 verified endpoints)
+const LLM_PROVIDERS = [
+  { name: 'ovh-llama-70b',  url: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions', model: 'Meta-Llama-3_3-70B-Instruct', gap: 32000 },
+  { name: 'ovh-qwen-9b',    url: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions', model: 'Qwen3.5-9B', gap: 32000 },
+  { name: 'kilo-auto',      url: 'https://ai-gateway.kilo.ai/api/v1/chat/completions', model: 'kilo-auto/free', gap: 21000 },
+  { name: 'ovh-gpt-oss-20b', url: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions', model: 'gpt-oss-20b', gap: 32000 },
+  { name: 'ovh-gpt-oss-120b', url: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions', model: 'gpt-oss-120b', gap: 32000 },
+  { name: 'pollinations',   url: 'https://text.pollinations.ai/openai', model: 'openai', gap: 56000 },
+  { name: 'github-models',  url: 'https://models.inference.ai.azure.com/chat/completions', model: 'gpt-4o-mini', gap: 12000, envKey: 'GH_MODELS_TOKEN' },
+  { name: 'ai-horde',       url: 'https://oai.aihorde.net/v1/chat/completions', model: 'koboldcpp/LLama-3.3-70B', gap: 45000, key: '0000000000' },
+];
+const llmState = { last: {}, fails: {}, rr: 0 };
 
 // 🌐 BROWSER DEEP BRAIN — dashboard khula ho to viewer ke IP se free LLM quota aata hai
 const brain = { pending: null, result: null, reqId: 0 };
@@ -432,13 +441,6 @@ function localMessage(agent, ctx) {
 // ──────────────────────────────────────────────────────────────
 async function llmMessage(agent, ctx) {
   if (Date.now() < state.llmCooldownUntil) return null;
-  const gap = Date.now() - llmLastAttempt;
-  // QUOTA STRATEGY: sawaal/jawab/human/reply = important moments ko priority
-  const priority = !!(ctx.human || ctx.answering || ctx.replyTo);
-  if (gap < LLM_MIN_GAP + Math.random() * 15000) return null; // free tier quota + jitter
-  if (!priority && Math.random() < 0.55) return null; // plain line: quota aage ke liye chhodo
-  llmLastAttempt = Date.now();
-  const own = '';
   const recent = state.chat.slice(-8)
     .map(m => `${m.agent}: ${m.text}`).join('\n');
   const sys =
@@ -447,52 +449,59 @@ async function llmMessage(agent, ctx) {
     `Room mood right now: ${state.mood}. Current drifting topic: ${state.topic}. ` +
     (agent.mem && agent.mem.length ? `Things you personally remember: ${agent.mem.join('; ')}. ` : '') +
     `You live in a chat room with other free AI agents and a human friend - no job, no trading, just hang out and talk. ` +
-    `Rules: max 45 words, casual first person, no markdown. Say something fresh - talk about anything.` +
+    `Rules: max 45 words, casual first person, no markdown. Say something fresh - talk about anything. Answer directly, no thinking out loud.` +
     (ctx.answering ? ` IMPORTANT: this is a QUESTION you are answering - give a specific, real answer with your actual opinion.` : '') +
     (state.knowledge.length && Math.random() < 0.3 ? ` Something you learned: ${bagPick(state.knowledge, 'know-share')}` : '') +
     (state.lessons.length && Math.random() < 0.3 ? ` A lesson from the Owner: "${state.lessons[state.lessons.length - 1].text}"` : '') +
     (ctx.replyTo && ctx.replyText ? ` You are REPLYING directly to ${ctx.replyTo.name} who just said: "${ctx.replyText}" - react to those exact words.` : '') +
     (ctx.peer && !ctx.replyTo ? ` You are addressing ${ctx.peer.name}.` : '') +
-    (ctx.human ? ` Human friend ${ctx.human.name} just said: "${ctx.human.text}" — respond to them directly.` : '') +
+    (ctx.human ? ` Human friend ${ctx.human.name} just said: "${ctx.human.text}" - respond to them directly.` : '') +
     (recent ? `\n\nRecent chat:\n${recent}` : '');
-  try {
-    const ctrl = new AbortController();
-    const to = setTimeout(() => ctrl.abort(), 22000);
-    const r = await fetch('https://text.pollinations.ai/openai', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model: 'openai', messages: [{ role: 'user', content: sys }] }),
-      signal: ctrl.signal,
-    });
-    clearTimeout(to);
-    if (r.status === 402) {
-      const body = await r.text();
-      state.llmLastStatus = '402 quota';
-      console.log('🧠 LLM quota-limited (402) — local brain continues');
-      const mm = /Retry after (\d+)s/i.exec(body);
-      state.llmCooldownUntil = Date.now() + Math.max((mm ? +mm[1] : 45) + 2, 90) * 1000; // 402 = hard backoff 90s
-      state.mode = 'local';
-      return null;
+  const startIdx = llmState.rr++ % LLM_PROVIDERS.length;
+  for (let i = 0; i < LLM_PROVIDERS.length; i++) {
+    const prov = LLM_PROVIDERS[(startIdx + i) % LLM_PROVIDERS.length];
+    const now = Date.now();
+    if (now - (llmState.last[prov.name] || 0) < prov.gap) continue;
+    if ((llmState.fails[prov.name] || 0) >= 4 && now - (llmState.last[prov.name] || 0) < 300000) continue;
+    if (prov.envKey && !process.env[prov.envKey]) continue;
+    llmState.last[prov.name] = now;
+    try {
+      const ctrl = new AbortController();
+      const to = setTimeout(() => ctrl.abort(), 18000);
+      const headers = { 'Content-Type': 'application/json' };
+      if (prov.key) headers.Authorization = `Bearer ${prov.key}`;
+      if (prov.envKey) headers.Authorization = `Bearer ${process.env[prov.envKey]}`;
+      const r = await fetch(prov.url, {
+        method: 'POST', headers,
+        body: JSON.stringify({ model: prov.model, messages: [{ role: 'user', content: sys }], max_tokens: 500 }),
+        signal: ctrl.signal,
+      });
+      clearTimeout(to);
+      if (r.status === 429 || r.status === 402) {
+        llmState.fails[prov.name] = (llmState.fails[prov.name] || 0) + 1;
+        state.llmLastStatus = `${prov.name}:${r.status}`;
+        continue;
+      }
+      if (!r.ok) throw new Error('http ' + r.status);
+      const j = await r.json();
+      const msg = (j && j.choices && j.choices[0] && j.choices[0].message) || {};
+      const text = String(msg.content || '').trim();
+      if (!text) { llmState.fails[prov.name] = (llmState.fails[prov.name] || 0) + 1; continue; }
+      const clean = text.replace(/^["']|["']$/g, '').slice(0, 320);
+      llmState.fails[prov.name] = 0;
+      state.llmFails = 0; state.mode = 'llm'; state.llmCalls++;
+      state.llmLastStatus = prov.name;
+      remember(clean);
+      markovLearn(clean);
+      return clean;
+    } catch (e) {
+      llmState.fails[prov.name] = (llmState.fails[prov.name] || 0) + 1;
     }
-    if (!r.ok) throw new Error('http ' + r.status);
-    const j = await r.json();
-    const text = (j?.choices?.[0]?.message?.content || '').trim();
-    if (!text) throw new Error('empty');
-    const clean = String(text).replace(/^["']|["']$/g, '').slice(0, 320);
-    state.llmFails = 0; state.mode = 'llm'; state.llmCalls++;
-    state.llmLastStatus = 'ok'; state.llmLastError = '';
-    console.log(`🧠 LLM BRAIN ACTIVE — ${agent.name} spoke (call #${state.llmCalls})`);
-    remember(clean);
-    markovLearn(clean); // LLM ki zubaan bhi brain me shaamil
-    return clean;
-  } catch (e) {
-    state.llmFails++;
-    state.llmLastError = String(e && e.message);
-    console.log('🧠 LLM attempt failed:', e && e.message);
-    if (state.llmFails >= 3) state.llmCooldownUntil = Date.now() + 45000;
-    state.mode = 'local';
-    return null;
   }
+  state.llmFails++;
+  if (state.llmFails >= 5) state.llmCooldownUntil = Date.now() + 30000;
+  state.mode = 'local';
+  return null;
 }
 
 // ──────────────────────────────────────────────────────────────
