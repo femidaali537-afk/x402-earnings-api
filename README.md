@@ -53,3 +53,14 @@ Research/educational project. Trading involves significant risk.
 ## 📜 License
 
 MIT
+
+## ☁️ Live Deployments (synced)
+
+| Platform | URL / Button |
+|---|---|
+| **Hugging Face Space** | https://huggingface.co/spaces/Sahil87777/x402-earnings-api |
+| **Render (one-click)** | [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/femidaali537-afk/x402-earnings-api) |
+
+- Source of truth: this GitHub repo → push se Render **auto re-deploys**
+- HF space: same code (Docker, port 7860) — `PORT` env dono platforms pe kaam karta hai
+- Health check: `GET /health` · API proxy: `GET /api/empire/*` (FastAPI engine localhost:8000 pe)

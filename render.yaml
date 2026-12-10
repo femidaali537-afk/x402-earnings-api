@@ -1,0 +1,12 @@
+# Render.com blueprint — deploy with one click:
+# https://render.com/deploy?repo=https://github.com/femidaali537-afk/x402-earnings-api
+services:
+  - type: web
+    name: x402-earnings-api
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    envVars:
+      - key: NODE_ENV
+        value: production
+      # PORT is injected by Render automatically; server.js reads process.env.PORT

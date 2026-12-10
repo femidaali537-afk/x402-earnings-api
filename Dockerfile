@@ -26,7 +26,10 @@ COPY . .
 
 # Step 8: Permissions & Ports
 RUN chmod +x start.sh
-EXPOSE 3000
+
+# Hugging Face Spaces requires port 7860; Render injects its own PORT at runtime.
+ENV PORT=7860
+EXPOSE 7860
 EXPOSE 8000
 
 CMD ["bash", "start.sh"]
