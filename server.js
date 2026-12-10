@@ -275,6 +275,7 @@ app.get('/api/recent', (req, res) => {
 
 // ─── 🤖 AGENT SOCIAL ENGINE (no trading — agents just talk) ───
 app.get('/api/agents', (req, res) => res.json(agents.list()));
+app.get('/api/agents/search', (req, res) => res.json(agents.search(req.query.q)));
 
 app.get('/api/chat', (req, res) => {
   if (req.query.full === '1' || req.query.full === 'true') return res.json(agents.chatFull());

@@ -1923,6 +1923,17 @@ module.exports = {
       return { total: 2000, file: 'IDEAS.md', batches: rows.slice(-Math.min(50, +limit || 30)) };
     } catch (e) { return { total: 0, batches: [] }; }
   },
+  search(q) {
+    const s = String(q || '').toLowerCase().trim();
+    if (s.length < 2) return { results: [] };
+    const hits = state.agents.filter(a =>
+      (a.name || '').toLowerCase().includes(s) ||
+      (a.vibe || '').toLowerCase().includes(s) ||
+      (a.mood || '').toLowerCase().includes(s) ||
+      (a.traits || []).some(t => String(t).toLowerCase().includes(s))
+    ).slice(0, 12);
+    return { results: hits.map(a => ({ id: a.id, name: a.name, vibe: a.vibe, emoji: a.emoji, mood: a.mood, traits: a.traits, said: a.said })) };
+  },
   profileOf(idOrName) {
     const a = state.agents.find(x => x.id === idOrName || x.name === idOrName);
     return a ? profileOf(a) : null;
