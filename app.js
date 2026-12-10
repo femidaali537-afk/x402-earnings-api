@@ -87,6 +87,15 @@ function loadHome(){
     $('hFeed').innerHTML = (c.messages || []).slice(-10).map(m =>
       '<div style="padding:6px 0;border-bottom:1px solid var(--line);font-size:11.5px"><b style="color:' + esc(m.color || '#888') + '">' + esc(m.agent) + '</b> <span style="color:var(--dim)">' + esc((m.text || '').slice(0, 90)) + '</span></div>').join('') || '<div class="sub">abhi khaali</div>';
   }).catch(() => {});
+  get('/api/stats').then(s => {
+    $('wWeather').innerHTML = (s.weather || '—') + ' <span class="chip">mood: ' + esc(s.mood || '') + '</span>';
+    const mi = s.mission || {};
+    $('wMission').innerHTML = mi.status === 'active'
+      ? '<b style="color:var(--gold)">' + esc((mi.text || '').slice(0, 60)) + '</b><div class="sub">' + (mi.contributions || []).length + ' contributions</div>'
+      : '<div class="sub">' + (mi.status === 'done' ? '✅ Mission POORA!' : 'Koi mission nahi — System tab se do!') + '</div>';
+    const d = (s.daily || [])[0];
+    $('wDaily').innerHTML = d ? esc((d.text || '').slice(0, 110)) : '<div class="sub">Daily abhi generate hoga...</div>';
+  }).catch(() => {});
   get('/api/agents').then(a => {
     const f = a.field || {};
     $('hField').innerHTML =
@@ -195,16 +204,30 @@ function agSearch(){
 /* ═══ EARN ═══ */
 function loadEarn(){
   get('/api/earn/status').then(st => {
-    $('eBTC').innerHTML = fmt(st.btc || 0);
-    $('eUSDT').textContent = '$' + (st.usdt || 0).toFixed(2);
+    $('eEnergy').textContent = (st.energy != null ? st.energy : 0) + '%';
+    $('eEnergyB').style.width = Math.min(100, st.energy || 0) + '%';
     $('eEv').textContent = (st.events || []).length;
-    sparkPush('spE1', 0.5 + Math.random() * 0.1); drawSpark('spE1', SPARKS['spE1'], '#f59e0b', '#fbbf24');
-    sparkPush('spE2', 0.5 + Math.random() * 0.1); drawSpark('spE2', SPARKS['spE2'], '#22d3ee', '#67e8f9');
     sparkPush('spE3', Math.max(0.1, (st.events || []).length / 10 + Math.random() * 0.2)); drawSpark('spE3', SPARKS['spE3'], '#ec4899', '#f472b6');
+    const medals = ['🥇', '🥈', '🥉'];
+    $('eTop').innerHTML = (st.topEarners || []).map((t, i) =>
+      '<div class="kv"><span class="k">' + (medals[i] || '🏅') + ' ' + esc(t.name) + '</span><span class="v" style="color:var(--gold)">' + esc(t.earned) + ' units</span></div>').join('') || '<div class="sub">koi earn nahi kar paya abhi...</div>';
+    const sc = { proposed: 'var(--gold)', built: 'var(--cyan)', sold: 'var(--good)' };
+    $('eMarket').innerHTML = (st.market || []).slice().reverse().map(m =>
+      '<div class="kv"><span class="k"><b style="color:' + (sc[m.status] || 'var(--dim)') + '">[' + esc(m.status) + ']</b> ' + esc(m.by || '') + '</span>' +
+      '<span class="v" style="max-width:60%">' + esc((m.proposal || '').slice(0, 55)) + (m.price ? ' <b style="color:var(--gold)">+' + esc(m.price) + '</b>' : '') + '</span></div>').join('') || '<div class="sub">market khali...</div>';
     $('eList').innerHTML = (st.events || []).slice(-30).reverse().map(v =>
       '<div style="padding:7px 0;border-bottom:1px solid var(--line);font-size:11.5px;display:flex;justify-content:space-between">' +
-      '<span>' + esc(v.note || v.kind || '') + ' <b>+' + esc(v.amount || 0) + '</b></span>' +
-      '<span style="color:var(--dim)">' + esc((v.t || '').slice(11, 16)) + '</span></div>').join('') || '<div class="sub">abhi koi event nahi — colony jab value create karti hai tab aata hai</div>';
+      '<span>' + esc(v.kind || '') + ' &middot; ' + esc((v.note || '').slice(0, 45)) + ' <b style="color:var(--gold)">+' + esc(v.amount || 0) + '</b></span>' +
+      '<span style="color:var(--dim)">' + esc((v.t || '').slice(11, 16)) + '</span></div>').join('') || '<div class="sub">abhi koi event nahi</div>';
+  }).catch(() => {});
+}
+function setMission(){
+  const inp = $('mIn');
+  const text = inp.value.trim();
+  if (!text) return;
+  post('/api/mission', { text, by: 'User (App)' }).then(() => {
+    inp.value = '';
+    loadSys();
   }).catch(() => {});
 }
 function triggerEarn(){
@@ -221,6 +244,12 @@ function loadNet(){
       '<div style="padding:7px 0;border-bottom:1px solid var(--line);font-size:11.5px">' +
       '<span class="chip">honestNet</span><span class="chip">' + esc(x.from || '') + '</span>' +
       '<div style="margin-top:4px;color:var(--dim)">' + esc(x.content || '') + '</div></div>').join('') || '<div class="sub">Abhi khaali — /api/message bhejo!</div>';
+  }).catch(() => {});
+  get('/api/stats').then(s => {
+    $('nEvents').innerHTML = (s.events || []).slice().reverse().map(ev =>
+      '<div style="padding:7px 0;border-bottom:1px solid var(--line);font-size:11.5px">' +
+      '<b>' + esc(ev.name || '') + '</b> <span class="chip">' + esc((ev.t || '').slice(0, 16)) + '</span>' +
+      '<div style="margin-top:3px;color:var(--dim)">' + esc(ev.desc || '') + '</div></div>').join('') || '<div class="sub">abhi koi world event nahi — meteor shower aane do...</div>';
   }).catch(() => {});
   get('/api/chat?full=1').then(t => {
     const delibs = (t.messages || []).filter(m => m.kind === 'deliberation' || m.kind === 'world').slice(-8).reverse();
@@ -310,6 +339,15 @@ function loadSys(){
       '<div class="kv"><span class="k">Failed</span><span class="v" style="color:var(--bad)">' + (ls.failed || 0) + '</span></div>' +
       '<div class="kv"><span class="k">LLM calls</span><span class="v">' + (a.llmCalls || 0) + '</span></div>' +
       '<div class="kv"><span class="k">Mode</span><span class="v">3-provider \u269B superposition race</span></div>';
+    get('/api/mission').then(mi => {
+      $('mStatus').innerHTML = mi.status === 'active'
+        ? '<div class="kv"><span class="k">Status</span><span class="v" style="color:var(--gold)">ACTIVE 🎯</span></div>' +
+          '<div class="kv"><span class="k">Mission</span><span class="v">' + esc(mi.text || '') + '</span></div>' +
+          '<div class="kv"><span class="k">By</span><span class="v">' + esc(mi.by || '') + '</span></div>'
+        : '<div class="sub">' + (mi.status === 'done' ? '✅ POORA! ' + esc(mi.text || '') : 'Koi active mission nahi — neeche naya do!') + '</div>';
+      $('mContribs').innerHTML = (mi.contributions || []).slice(-6).map(c =>
+        '<div class="kv"><span class="k">→ ' + esc(c.by || '') + '</span><span class="v" style="max-width:65%">' + esc((c.idea || '').slice(0, 60)) + '</span></div>').join('');
+    }).catch(() => {});
     $('sysBudget').innerHTML =
       '<div class="kv"><span class="k">LLM tokens</span><span class="v">~7.5k/500 min</span></div>' +
       '<div class="kv"><span class="k">Bandwidth</span><span class="v">~0.6/5 GB</span></div>' +
@@ -337,6 +375,8 @@ document.addEventListener('DOMContentLoaded', () => {
   if (benchBtn) benchBtn.addEventListener('click', qBench);
   const trigBtn = document.querySelector('[data-act="triggerEarn"]');
   if (trigBtn) trigBtn.addEventListener('click', triggerEarn);
+  const misBtn = document.querySelector('[data-act="setMission"]');
+  if (misBtn) misBtn.addEventListener('click', setMission);
   const menuBtn = $('menuBtn');
   if (menuBtn) menuBtn.addEventListener('click', () => $('sidebar').classList.toggle('open'));
   const form = $('chatForm');

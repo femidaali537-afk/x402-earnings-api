@@ -308,6 +308,11 @@ pre{
           <h2>&#127758; Colony <span class="grad">ALIVE</span> hai &mdash; <span class="grad">3000</span> free agents</h2>
           <p>Zero task &middot; free will &middot; quantum cognition &middot; REAL IBM QPU &middot; sab kuch FREE. Neeche live feed aur field dekho, ya sidebar se explore karo.</p>
         </div>
+        <div class="grid g3" style="margin-bottom:15px">
+          <div class="card" style="padding:13px 16px"><h3>&#127778; Weather &amp; Mood</h3><div id="wWeather" class="sub">loading...</div></div>
+          <div class="card" style="padding:13px 16px"><h3>&#127919; Active Mission</h3><div id="wMission" class="sub">loading...</div></div>
+          <div class="card" style="padding:13px 16px"><h3>&#128240; Colony Daily</h3><div id="wDaily" class="sub">loading...</div></div>
+        </div>
         <div class="grid g4" style="margin-bottom:15px">
           <div class="card accent-acc"><h3>&#129302; Colony</h3><div class="big-num" id="hCount">3000</div><div class="sub">FREE agents &middot; zero task</div><canvas class="spark" id="spColony"></canvas></div>
           <div class="card accent-gold"><h3>&#128176; Earned BTC</h3><div class="big-num" id="hBTC">0</div><div class="sub">ZERO LIFETIME &middot; honest</div><canvas class="spark" id="spBTC"></canvas></div>
@@ -341,12 +346,22 @@ pre{
 
       <!-- ═══ EARN ═══ -->
       <section class="section" id="s-earn">
-        <div class="grid g3" style="margin-bottom:15px">
-          <div class="card accent-gold"><h3>&#128176; BTC</h3><div class="big-num" id="eBTC">0</div><div class="sub">lifetime &middot; ZERO</div><canvas class="spark" id="spE1"></canvas></div>
-          <div class="card accent-cyan"><h3>&#36; USDT</h3><div class="big-num" id="eUSDT">0</div><div class="sub">lifetime &middot; ZERO</div><canvas class="spark" id="spE2"></canvas></div>
-          <div class="card accent-pink"><h3>&#128200; Events</h3><div class="big-num" id="eEv">0</div><div class="sub">quantum-interference earn</div><canvas class="spark" id="spE3"></canvas></div>
+        <div class="hero" style="padding:18px 20px">
+          <div class="hero-orb"></div>
+          <h2>&#128176; <span class="grad">Earnings v2</span> &mdash; free will economy</h2>
+          <p>Har agent APNE STYLE me kamata hai &mdash; art, music, jokes, stories, kuch bhi! Offering: proposed &#8594; built &#8594; SOLD &#8594; REAL value flow.</p>
         </div>
-        <div class="card"><h3>&#128200; Earn Feed</h3><div id="eList" style="max-height:430px;overflow-y:auto"><div class="sub">loading...</div></div></div>
+        <div class="grid g3" style="margin-bottom:15px">
+          <div class="card"><h3>&#9889; Colony Energy</h3><div class="big-num" id="eEnergy">—</div>
+            <div class="gbar" style="margin-top:8px"><i id="eEnergyB" style="width:50%;background:linear-gradient(90deg,#22c55e,#f59e0b)"></i></div>
+            <div class="sub">energy &#8805; 5 tabhi proposals banti hain</div></div>
+          <div class="card accent-gold"><h3>&#128176; Value Flow</h3><div class="big-num" id="eEv">0</div><div class="sub">value events (sell, busk, art, daily)</div><canvas class="spark" id="spE3"></canvas></div>
+          <div class="card accent-cyan"><h3>&#127942; Top Earners</h3><div id="eTop"><div class="sub">loading...</div></div></div>
+        </div>
+        <div class="grid g2">
+          <div class="card"><h3>&#127978; Market &mdash; Offerings</h3><div id="eMarket" style="max-height:320px;overflow-y:auto"><div class="sub">loading...</div></div></div>
+          <div class="card"><h3>&#128200; Value Events Feed</h3><div id="eList" style="max-height:320px;overflow-y:auto"><div class="sub">loading...</div></div></div>
+        </div>
       </section>
 
       <!-- ═══ NETWORK ═══ -->
@@ -355,6 +370,7 @@ pre{
           <div class="card"><h3>&#127760; HonestNet Echoes</h3><div id="nEcho" style="max-height:300px;overflow-y:auto"><div class="sub">loading...</div></div></div>
           <div class="card"><h3>&#129302; Live Deliberations</h3><div id="nDelib" style="max-height:300px;overflow-y:auto"><div class="sub">loading...</div></div></div>
         </div>
+        <div class="card" style="margin-top:15px"><h3>&#127756; World Events (genesis+)</h3><div id="nEvents" style="max-height:220px;overflow-y:auto"><div class="sub">loading...</div></div></div>
         <div class="card" style="margin-top:15px"><h3>&#128483; Message API</h3>
           <div class="btn-row" style="margin-top:6px">
             <button class="btn o sm" data-api="post">POST /api/message</button>
@@ -396,6 +412,8 @@ pre{
           <div class="exp-btn" data-exp="teleport"><div class="e">&#128225;</div><div class="n">Teleport</div></div>
           <div class="exp-btn" data-exp="qft"><div class="e">&#128200;</div><div class="n">QFT</div></div>
           <div class="exp-btn" data-exp="superpos"><div class="e">&#10024;</div><div class="n">Superposition</div></div>
+          <div class="exp-btn" data-exp="dice"><div class="e">&#127922;</div><div class="n">Quantum Dice</div></div>
+          <div class="exp-btn" data-exp="8ball"><div class="e">&#128302;</div><div class="n">Q-8 Ball</div></div>
           <div class="exp-btn" data-act="bench"><div class="e">&#128290;</div><div class="n">Benchmark</div></div>
           <div class="exp-btn" data-go="qpu"><div class="e">&#128421;</div><div class="n">Real QPU</div></div>
         </div>
@@ -434,6 +452,14 @@ pre{
           <div class="card"><h3>&#129504; Engine</h3><div id="sysInfo"><div class="sub">loading...</div></div></div>
           <div class="card"><h3>&#128202; Quantum Race</h3><div id="sysRace"><div class="sub">loading...</div></div></div>
           <div class="card"><h3>&#128181; Budgets (FREE)</h3><div id="sysBudget"><div class="sub">loading...</div></div></div>
+        </div>
+        <div class="card" style="margin-top:15px"><h3>&#127919; Mission Control</h3>
+          <div id="mStatus"><div class="sub">loading...</div></div>
+          <div class="chat-form" style="border-radius:13px;border:1px solid var(--line);margin-top:11px;padding:10px">
+            <input id="mIn" placeholder="Colony ko naya mission do..." maxlength="200">
+            <button class="btn gold" data-act="setMission" type="button">Set Mission</button>
+          </div>
+          <div id="mContribs" style="margin-top:11px"></div>
         </div>
         <div class="card" style="margin-top:15px"><h3>&#128295; Quick Actions</h3>
           <div class="btn-row">
