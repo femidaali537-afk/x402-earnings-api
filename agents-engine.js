@@ -234,6 +234,8 @@ function markovLine() {
 
 // 🌐 MULTI-LLM ROUTER — free providers, bina key ke bhi (2026 verified endpoints)
 const LLM_PROVIDERS = [
+  { name: 'gh-models',      url: 'https://models.github.ai/inference/chat/completions', model: 'gpt-4o-mini', gap: 12000, envKey: 'GH_MODELS_TOKEN' },
+  { name: 'gh-models-az',   url: 'https://models.inference.ai.azure.com/chat/completions', model: 'gpt-4o-mini', gap: 12000, envKey: 'GH_MODELS_TOKEN' },
   { name: 'ovh-llama-70b',  url: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions', model: 'Meta-Llama-3_3-70B-Instruct', gap: 32000 },
   { name: 'ovh-qwen-9b',    url: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions', model: 'Qwen3.5-9B', gap: 32000 },
   { name: 'kilo-auto',      url: 'https://ai-gateway.kilo.ai/api/v1/chat/completions', model: 'kilo-auto/free', gap: 21000 },
@@ -473,7 +475,7 @@ async function llmMessage(agent, ctx) {
       if (prov.envKey) headers.Authorization = `Bearer ${process.env[prov.envKey]}`;
       const r = await fetch(prov.url, {
         method: 'POST', headers,
-        body: JSON.stringify({ model: prov.model, messages: [{ role: 'user', content: sys }], max_tokens: 500 }),
+        body: JSON.stringify({ model: prov.model, messages: [{ role: 'user', content: sys }], max_tokens: 800 }),
         signal: ctrl.signal,
       });
       clearTimeout(to);
@@ -485,7 +487,11 @@ async function llmMessage(agent, ctx) {
       if (!r.ok) throw new Error('http ' + r.status);
       const j = await r.json();
       const msg = (j && j.choices && j.choices[0] && j.choices[0].message) || {};
-      const text = String(msg.content || '').trim();
+      let text = String(msg.content || '').trim();
+      if (!text && msg.reasoning) {
+        const lines = String(msg.reasoning).split('\n').map(s => s.trim()).filter(s => s && !/^[\d.\-*#\s:]*$/.test(s));
+        text = lines.slice(-2).join(' ').slice(0, 300);
+      }
       if (!text) { llmState.fails[prov.name] = (llmState.fails[prov.name] || 0) + 1; continue; }
       const clean = text.replace(/^["']|["']$/g, '').slice(0, 320);
       llmState.fails[prov.name] = 0;
@@ -496,6 +502,7 @@ async function llmMessage(agent, ctx) {
       return clean;
     } catch (e) {
       llmState.fails[prov.name] = (llmState.fails[prov.name] || 0) + 1;
+      state.llmLastStatus = prov.name + ':' + String((e && e.message) || 'err').slice(0, 28);
     }
   }
   state.llmFails++;
