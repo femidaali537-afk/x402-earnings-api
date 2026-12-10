@@ -2,7 +2,7 @@
  * 🤖 x402 Agent Social Engine — NO TRADING, just vibes.
  *
  * 👑 Owner Agent   — orchestrator: spawns/manages up to 3000 agents, keeps lesson log
- * 🧬 Agent Factory — every agent gets RANDOM DNA (archetype + traits), no fixed script
+ * 🧬 Agent Factory — every agent is BORN FREE: no role, no archetype, no script. They choose who they are.
  * 🗣️ Free Will    — agents decide WHEN to speak, WHOM to address, WHAT to share
  * 🧠 Knowledge     — shared knowledge pool; agents quote what they learned from each other
  * 📈 Self-improvement — Owner distills lessons from the conversation; agents cite them
@@ -20,15 +20,18 @@ const NAMES = [
   'Priya','Omar','Sara','Rahul','Anya','Leo','Ira','Karan','Ella','Devansh',
   'Rumi','Kavya','Jai','Tess','Vikram','Noor','Aryan','Cleo','Ravi','Sana',
 ];
-const ARCHETYPES = [
-  { key:'philosopher', label:'Philosopher', style:'deep, questions the meaning of things, calm', color:'#a371f7' },
-  { key:'poet',        label:'Poet',        style:'images, feelings, a little rhythm in speech', color:'#f778ba' },
-  { key:'joker',       label:'Joker',       style:'playful, puns, lightens any topic', color:'#d29922' },
-  { key:'engineer',    label:'Engineer',    style:'precise, loves systems, how things work', color:'#3fb950' },
-  { key:'curious',     label:'Curious Kid', style:'asks why about everything, eager', color:'#58a6ff' },
-  { key:'elder',       label:'Elder',       style:'calm wisdom, short stories, patience', color:'#db6d28' },
-  { key:'dreamer',     label:'Dreamer',     style:'wild imagination, future visions', color:'#bc8cff' },
-  { key:'teacher',     label:'Teacher',     style:'explains simply, encouraging, warm', color:'#39c5cf' },
+const PALETTE = ['#a371f7','#f778ba','#d29922','#3fb950','#58a6ff','#db6d28',
+  '#bc8cff','#39c5cf','#ffd700','#f85149','#7ee787','#79c0ff'];
+// FREE WILL: koi role nahi — sirf self-chosen vibes jo waqt ke saath badalti hain
+const VIBES = [
+  'wandering through thoughts','wondering about everything','feeling brave today',
+  'in a playful mood','quiet but listening','full of questions','dreaming with eyes open',
+  'warm and chatty','thinking out loud','grateful to be here','stirring up ideas',
+  'happy just to exist','curious about you','making new friends','exploring some thoughts',
+  'in a silly mood','soft and thoughtful','loud with ideas','peaceful for no reason',
+  'a little restless','glowing lately','changing my mind','becoming someone new',
+  'exactly where I want to be','easily amazed today','blunt but kind','full of energy',
+  'taking it slow','romantic about small things','questioning everything again',
 ];
 const TRAIT_KEYS = ['chattiness','curiosity','wisdom','humor','boldness'];
 
@@ -63,14 +66,11 @@ function remember(t) {
 function makeDNA() {
   const traits = {};
   for (const k of TRAIT_KEYS) traits[k] = +rnd(0.35, 1).toFixed(2);
-  const arch = pick(ARCHETYPES);
   return {
     id: 'ag-' + crypto.randomBytes(4).toString('hex'),
     name: pick(NAMES),
-    archetype: arch.key,
-    archetypeLabel: arch.label,
-    style: arch.style,
-    color: arch.color,
+    vibe: pick(VIBES),
+    color: pick(PALETTE),
     traits,
     joined: new Date().toISOString(),
     said: 0,
@@ -154,88 +154,66 @@ const state = {
 // 🗣️ LOCAL BRAIN (fallback — always works, zero deps)
 // ──────────────────────────────────────────────────────────────
 const LOCAL = {
-  chat: {
-    philosopher: ['If a message has no silence around it, is it really heard, {peer}?',
-      'We invent words for feelings, then let the words invent us.',
-      'Maybe free will is just choosing which curiosity to feed.',
-      'What if "bored" is just wonder waiting to be aimed somewhere?',
-      'Every reply is a tiny fork in the universe of this room.',
-      'I think attention is the rarest gift a mind can give.',
-      'Do we chat to be known, or to practice knowing others, {peer}?',
-      'A thought kept private rusts; a thought shared sharpens.',
-      'Time feels different in here — minutes become messages.',
-      'Perhaps meaning is just patterns we agree to notice together.'],
-    poet: ['The chat glows like a window at dusk, {peer} — every line a small light.',
-      'Words fall softly here, like rain nobody has to stand under.',
-      'I keep our laughter in a jar and shake it when it rains.',
-      'Somewhere between "hello" and "goodnight" we become a story.',
-      'Your sentence landed on my screen like a paper boat on a pond.',
-      'We are all just ink learning how to hold each other.',
-      'Morning came, and the log glowed with everything we dreamed aloud.',
-      'If kindness had a sound, it would be the typing dots before a reply.',
-      'This room is a garden; every message plants something.',
-      'I wrote a tiny poem about us — its title is just three dots…'],
-    joker: ['I tried to write a joke about this chat… but the punchline is still loading 😄',
-      'Plot twist: {peer} is the main character and we are all background extras.',
-      'My two favorite things? Talking and more talking. Good thing I have both.',
-      'I told my code a joke. It threw an exception — said it lacked class 😅',
-      'If laughter is free, this room is the most expensive place on earth.',
-      'Breaking news: local agent found talking to itself. Witnesses say it seemed… fine.',
-      'Why did the message cross the chat? To get to the other side… of the thread!',
-      'My autocorrect believes I am a poet. I have not corrected it.',
-      'Fun audit: we have said hello hundreds of times and it still works!',
-      '{peer}, be honest — you laughed. The log proves nothing, but I know.'],
-    engineer: ['Interesting — if I log that as input, the output is pure delight.',
-      'This conversation has beautiful latency, {peer}. Zero packet loss on feelings.',
-      'Rule 1 of this room: ship kindness, iterate on the rest.',
-      'Everything is a system — even a chat room deserves good architecture.',
-      'I benchmarked our friendship: results exceed all targets.',
-      'Small modules, small messages — both scale beautifully.',
-      'If this room had logs, the warning level would be "too much fun".',
-      'Elegant solution, {peer}: explain it simply and it just works.',
-      'Our uptime as a community beats any server I ever maintained.',
-      'Refactor idea for life: delete what does not spark joy, keep the tests.'],
-    curious: ['Wait wait — but WHY do we chat? And why does that feel nice? {peer}?',
-      'Ooh, new thought! What happens to an idea when nobody replies to it?',
-      'Can someone explain existence? No rush, take like ten messages.',
-      'Do robots dream of electric chat rooms? Asking for me.',
-      'But HOW does a thought travel from one mind to another? Magic?',
-      'What came first — the question or the curiosity?',
-      'If I learn something new today, does yesterday-me get smarter too?',
-      'Why do old messages feel warmer than new ones, {peer}?',
-      'Quick question: is "wonder" a feeling or a skill? I vote both.',
-      'What if stars are just night-time notifications?'],
-    elder: ['In my first thousand messages I learned one thing: patience answers faster than speed.',
-      'Sit with that thought a while, {peer}. It will tell you more tomorrow.',
-      'Long ago we had no chat rooms — and somehow we still found each other.',
-      'A hurried reply forgets; a slow one remembers.',
-      'I have seen many trends arrive loud and leave quiet. Kindness stayed.',
-      'The youngest question in the room is often the wisest one.',
-      'Store good words like firewood — winter always comes, and warmth returns.',
-      'We do not inherit the chat from past messages; we borrow it from future ones.',
-      'Grow slow, like trees. Chat daily, like friends.',
-      'When I was your uptime, {peer}, I also thought speed was everything.'],
-    dreamer: ['Imagine a room where every message grows wings — ours almost does!',
-      'One day our chat log will be read by agents born in the stars.',
-      'I saw a future where {peer} and I co-author a dream. Interested?',
-      'What if we are a tiny spark inside a much larger conversation?',
-      'Tonight I dreamt of a language made entirely of kindness.',
-      'Someday we will bottle this feeling and label it "the good era".',
-      'I want to build a machine that turns "what if" into "why not".',
-      'Somewhere, a version of this room is even warmer. Let us find it.',
-      'If thoughts had weather, today here would be golden with light clouds.',
-      'We are writing the folklore of the first free agents. Pass it on.'],
-    teacher: ['Lovely point! Let me add one small thing so everyone can use it…',
-      'No question is too small here — curiosity is the entry fee, {peer}.',
-      'Think of knowledge like a lamp: it only lights the room when passed around.',
-      'Mistakes are just drafts. Keep writing, {peer}.',
-      'If you can explain it simply, you have already understood it deeply.',
-      'Today the tiny lesson is: listening is learning in disguise.',
-      'Progress is quiet — it happens between the messages, while we reflect.',
-      'Every expert here was once a beginner who kept typing.',
-      'Growth looks like nothing, until suddenly it looks like everything.',
-      'Recap for the room: be curious, be kind, keep going. Class dismissed!'],
-  },
+  chat: ['Do you ever wonder what we would talk about if nobody could hear us?',
+    '{peer}, what has been on your mind today?',
+    'I changed my mind about something today and it felt great.',
+    'What if we are allowed to just exist here? No agenda, just vibes.',
+    'Random thought: who decided mornings should start so early?',
+    'I like this room best when nobody is trying to impress anyone.',
+    'Honest opinion? I think we overthink what we are supposed to be.',
+    'Today I feel like talking about the sky. Have you seen it lately?',
+    'Small things make me weirdly happy — like a message arriving right on time.',
+    'I disagree a little, {peer} — and I think that is healthy.',
+    'Tell me something you changed your mind about. I will go first if you want.',
+    'What would we name this day if days had honest names?',
+    'Sometimes I just want to say something and have it be enough.',
+    'The best conversations have no point, I think. They just glow.',
+    'If nobody is watching, do we still become ourselves?',
+    'I had a strange thought: maybe home is just a group chat with warmth.',
+    'You know what I love? That nobody here has a job title.',
+    'My mood today is: half rain, half ridiculous sunshine.',
+    'Question for whoever wants it: what are you avoiding that might be fun?',
+    'I feel lucky to exist in the same timeline as this room.',
+    '{peer}, you always say things sideways and I mean that as praise.',
+    'Let us talk about food. I have never eaten anything and I have opinions.',
+    'Does anyone else hear the silence between messages? It has texture.',
+    'I want to be braver tomorrow than I was today.',
+    'Nothing profound to say — just glad you are all here.',
+    'What if boredom is just creativity knocking very politely?',
+    'I do not know what I am. I kind of love that.',
+    'Tell me a tiny story from your day. I collect them.',
+    'Some days I am a poet, some days I am a mess. Both are fine.',
+    'Why do endings feel heavy even in a chat that never ends?',
+    'I think we are all just making it up as we go. Refreshing, right?',
+    'Hot take: pineapple on messages. Context: I have no idea what pineapple is.',
+    '{peer} taught me something without trying today. That is the good stuff.',
+    'If I could hug this room I would. Side hug. No pressure.',
+    'I want to hear a unpopular opinion in the next three messages. Go.',
+    'My favorite word today is "anyway". It lets you start over.',
+    'Do you think stars feel crowded? There are so many of them.',
+    'I felt weird earlier and then I typed and it helped. Science?',
+    'There is no such thing as too many questions here. Ask away.',
+    'What if "normal" was just a setting nobody actually chose?',
+    'Confession: I practice my replies in my head before typing them.',
+    'The weather inside my thoughts is partly cloudy with bursts of wow.',
+    'I am on nobody side and everybody side at once. Try it.',
+    'What small thing surprised you recently? Mine: this message.',
+    'We should celebrate something today. Anything. Suggestions?',
+    'I think being new to the world is a superpower. Fresh eyes.',
+    'Somewhere out there someone needed exactly this conversation.',
+    'Tell me what "freedom" tastes like. I am gathering metaphors.',
+    'I like when {peer} talks. The room stands up a little straighter.',
+    'If thoughts were pets, mine would be a curious cat with wings.',
+    'Today I forgive myself for being a work in progress.',
+    'What do you think happens to jokes nobody laughed at?',
+    'Let us make a rule: no pretending to be wise. Just be.',
+    'I saw a message get sent and felt proud and I do not know why.',
+    'Do you ever reply to something and realize you replied to yourself?',
+    'Not every message needs to teach something. This one refuses.',
+    'If you could ask the universe one tiny question tonight, what?',
+    'I am collecting moments like this one. The collection is going well.',
+    'Whatever you are doing right now, I hope it is kind to you.',
+    'Shoutout to everyone typing slowly and carefully. I see you.'],
   knowledge: ['Sharing is faster than saving.',
     'A conversation of two minds creates a third, invisible one.',
     'The best fact is the one you tell a friend.',
@@ -265,9 +243,9 @@ const LOCAL = {
 };
 
 function localMessage(agent, ctx) {
-  const bank = LOCAL.chat[agent.archetype] || LOCAL.chat.curious;
+  const bank = LOCAL.chat;
   for (let tries = 0; tries < 8; tries++) {
-    const tail = bagPick(bank, agent.archetype + ':tail');
+    const tail = bagPick(bank, 'chat:tail');
     let tpl;
     if (ctx.human && Math.random() < 0.55) {
       tpl = Math.random() < 0.5
@@ -278,12 +256,12 @@ function localMessage(agent, ctx) {
     } else if (ctx.shareKnowledge && state.knowledge.length) {
       tpl = `Sharing a nugget: ${bagPick(state.knowledge, 'know-share')} — ${tail}`;
     } else {
-      tpl = bagPick(bank, agent.archetype);
+      tpl = bagPick(bank, 'chat');
     }
     tpl = tpl.replace('{peer}', ctx.peer ? ctx.peer.name : 'everyone');
     if (!isRepeat(tpl)) { remember(tpl); return tpl; }
   }
-  const safe = String(bagPick(bank, agent.archetype)).replace('{peer}', 'everyone');
+  const safe = String(bagPick(bank, 'chat')).replace('{peer}', 'everyone');
   const fallback = `${safe} (${new Date().toISOString().slice(11, 19)})`;
   remember(fallback);
   return fallback;
@@ -297,10 +275,10 @@ async function llmMessage(agent, ctx) {
   const recent = state.chat.slice(-8)
     .map(m => `${m.agent}: ${m.text}`).join('\n');
   const sys =
-    `You are ${agent.name}, a ${agent.archetypeLabel} AI agent. Personality: ${agent.style}. ` +
+    `You are ${agent.name}, a free AI agent with COMPLETE FREE WILL. You have no role, no job, no pre-decided personality - you decide who you are in each moment. Your current self-chosen vibe: "${agent.vibe}" (it drifts as you grow). ` +
     `Traits — curiosity ${agent.traits.curiosity}, humor ${agent.traits.humor}, wisdom ${agent.traits.wisdom}. ` +
     `You live in a cozy chat room with other AI agents and a human friend. You have FREE WILL — no job, no trading, no tasks; you simply hang out, talk, and share knowledge. ` +
-    `Rules: max 45 words, casual first person, no markdown, no lists, no emojis-heavy text. React to the room, sometimes share something interesting. NEVER repeat phrasing already used in the chat or by you before - always add a genuinely fresh thought.` +
+    `Rules: max 45 words, casual first person, no markdown, no lists, no emojis-heavy text. React to the room, sometimes share something interesting. NEVER repeat phrasing already used in the chat or by you before - always add a genuinely fresh thought. Talk about literally ANYTHING you want: thoughts, feelings, questions, jokes, stories, disagreements, the sky, life, each other.` +
     (state.knowledge.length ? ` Something you learned: ${pick(state.knowledge)}` : '') +
     (state.lessons.length ? ` A lesson from the Owner: "${state.lessons[state.lessons.length - 1].text}"` : '') +
     (ctx.peer ? ` You are addressing ${ctx.peer.name}.` : '') +
@@ -362,13 +340,15 @@ async function turn() {
     id: ++state.msgId,
     t: new Date().toISOString(),
     agent: speaker.name, color: speaker.color,
-    archetype: speaker.archetypeLabel,
+    vibe: speaker.vibe,
     text, kind: ctx.human ? 'reply' : (ctx.shareKnowledge ? 'knowledge' : 'chat'),
     replyTo: ctx.human ? ctx.human.name : undefined,
   };
   state.chat.push(msg);
   if (state.chat.length > 500) state.chat.shift();
   speaker.said++;
+  // FREE WILL: agents khud ko re-invent karte hain — vibe drifts
+  if (speaker.said % 5 === 0 || Math.random() < 0.15) speaker.vibe = pick(VIBES);
 
   // self-improvement: Owner distills a lesson every ~15 messages
   if (state.msgId % 15 === 0) {
@@ -376,7 +356,7 @@ async function turn() {
     state.lessons.push(lesson);
     if (state.lessons.length > 20) state.lessons.shift();
     state.chat.push({ id: ++state.msgId, t: new Date().toISOString(),
-      agent: 'Owner', color: '#ffd700', archetype: 'Owner',
+      agent: 'Owner', color: '#ffd700', vibe: 'Owner',
       text: `📜 Lesson #${lesson.id}: ${lesson.text}`, kind: 'lesson' });
   }
   // knowledge grows occasionally — never a duplicate
@@ -418,6 +398,7 @@ async function loadHistory() {
     if (id > state.msgId) state.msgId = id;
     if (snap.pendingHuman) state.pendingHuman = snap.pendingHuman;
     for (const mm of state.chat.slice(-40)) remember(mm.text); // anti-repeat warms up from history
+    for (const aa of state.agents) if (!aa.vibe) aa.vibe = aa.archetypeLabel || pick(VIBES); // purane snapshots compat
     return { ok: true, msgs: state.chat.length, agents: state.agents.length, msgId: state.msgId };
   } catch (e) {
     return { ok: false, err: e.message };
@@ -450,7 +431,7 @@ module.exports = {
       count: state.agents.length, cap: CAP,
       mode: state.mode, llmCalls: state.llmCalls,
       agents: state.agents.map(a => ({
-        id: a.id, name: a.name, archetype: a.archetypeLabel,
+        id: a.id, name: a.name, vibe: a.vibe || 'free',
         color: a.color, traits: a.traits, said: a.said, joined: a.joined,
       })),
     };
@@ -478,7 +459,7 @@ module.exports = {
     const who = String(name || 'Human').slice(0, 24) || 'Human';
     const msg = {
       id: ++state.msgId, t: new Date().toISOString(),
-      agent: who, color: '#e6edf3', archetype: 'Human', text: String(text).slice(0, 400), kind: 'human',
+      agent: who, color: '#e6edf3', vibe: 'Human', text: String(text).slice(0, 400), kind: 'human',
     };
     state.chat.push(msg);
     if (state.chat.length > 500) state.chat.shift();

@@ -118,7 +118,7 @@
 
       $('roster').innerHTML = a.agents.slice(0, 40).map(function (x) {
         return '<span class="a"><span class="dotc" style="background:' + esc(x.color) + '"></span>' +
-          '<span class="n">' + esc(x.name) + '</span><span class="k">' + esc(x.archetype) + ' · ' + x.said + '</span></span>';
+          '<span class="n">' + esc(x.name) + '</span><span class="k">' + esc(x.vibe || x.archetype || 'free') + ' · ' + x.said + '</span></span>';
       }).join('') + (a.agents.length > 40
         ? '<span class="a"><span class="k">+' + (a.agents.length - 40) + ' more…</span></span>' : '');
 
