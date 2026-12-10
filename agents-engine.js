@@ -172,6 +172,42 @@ const state = {
 // ──────────────────────────────────────────────────────────────
 // 🗣️ LOCAL BRAIN (fallback — always works, zero deps)
 // ──────────────────────────────────────────────────────────────
+// 🧠 SELF-LEARNING MARKOV BRAIN — agents apni hi chat se apni zubaan seekhte hain
+const MARKOV = { map: new Map() };
+function markovLearn(text) {
+  const words = String(text).toLowerCase().replace(/[^a-z0-9'\s-]/g, ' ')
+    .split(/\s+/).filter(w => w.length > 1);
+  for (let i = 0; i < words.length - 1; i++) {
+    const k = words[i];
+    if (!MARKOV.map.has(k)) MARKOV.map.set(k, []);
+    const arr = MARKOV.map.get(k);
+    arr.push(words[i + 1]);
+    if (arr.length > 40) arr.shift();
+  }
+}
+function markovLine() {
+  const keys = [...MARKOV.map.keys()].filter(k => /^[a-z]/.test(k));
+  if (keys.length < 30) return null;
+  let w = keys[crypto.randomInt(keys.length)];
+  const out = [w];
+  for (let i = 0; i < 12; i++) {
+    const nxt = MARKOV.map.get(w);
+    if (!nxt || !nxt.length) break;
+    w = nxt[crypto.randomInt(nxt.length)];
+    out.push(w);
+    if (/[.?!]$/.test(w) && out.length > 3) break;
+  }
+  if (out.length < 5) return null;
+  let s = out.join(' ');
+  s = s.charAt(0).toUpperCase() + s.slice(1);
+  if (!/[.?!]$/.test(s)) s += '.';
+  return s;
+}
+
+// ⏳ LLM QUOTA: Pollinations free = 1 reply/45s per IP — quota ko important moments pe lagao
+let llmLastAttempt = 0;
+const LLM_MIN_GAP = 46000;
+
 const LOCAL = {
   chat: ['Do you ever wonder what we would talk about if nobody could hear us?',
     '{peer}, what has been on your mind today?',
@@ -295,6 +331,15 @@ const LOCAL = {
   closers3: ['anyway, that is mine.', 'take it or leave it.', 'felt cute, might think about this later.',
     'your turn.', 'no pressure to agree.', 'and I mean that.', 'pass it on.', 'that is the whole thought.',
     'end of transmission.', 'sue me (kindly).', 'yours in vibes.', 'closing bracket.'],
+  answerOpeners: ['To answer that —', 'My honest take: ', 'Okay so, ', 'Straight answer: ',
+    'If you ask me —', 'Here is what I actually think: ', 'Good question. ', 'Let me try to answer: '],
+  ansCores: ['honestly, yes — with small print.', 'I think the answer changes with the mood of the room.',
+    'my answer is: whatever keeps us curious.', 'yes, and here is the catch — it depends on who is asking.',
+    'I will say yes just to see what happens next.', 'probably not, but I love the question.',
+    'the real answer is somewhere between yes and absolutely.', 'I do not know yet, and I mean that as a complete answer.',
+    'ask me again after the next message.', 'my answer leans yes. Heavily.',
+    'the answer is small: keep going.', 'if I must choose — choose the kinder option.',
+    'both. The answer is somehow both.', 'I changed my answer twice while typing this.'],
   lesson: ['Remember: listen first, then reply.',
     'A kind line teaches more than a clever one.',
     'Check twice, post once.',
@@ -309,14 +354,22 @@ function localMessage(agent, ctx) {
   const bank = LOCAL.chat;
   for (let tries = 0; tries < 8; tries++) {
     const tail = bagPick(bank, 'chat:tail');
+    // MARKOV brain: kabhi kabhi unki apni seekhi hui zubaan
+    if (tries === 0 && Math.random() < 0.25) {
+      const ml = markovLine();
+      if (ml && !isRepeat(ml)) { remember(ml); return ml; }
+    }
     let tpl;
-    if (ctx.replyTo && ctx.replyText && !ctx.human && Math.random() < 0.75) {
-      tpl = bagPick(LOCAL.replies, 'replies')
-        .replace('{what}', String(ctx.replyText).replace(/["]/g, "'").slice(0, 52));
-    } else if (ctx.human && Math.random() < 0.55) {
+    if (ctx.human && Math.random() < 0.55) {
       tpl = Math.random() < 0.5
         ? `Human friend ${ctx.human.name} said something lovely — I heard "${ctx.human.text.slice(0, 60)}" and I feel: ${tail}`
         : `Oh hi ${ctx.human.name}! About "${ctx.human.text.slice(0, 40)}"… ${tail}`;
+    } else if (ctx.replyText && /\?\s*$/.test(ctx.replyText) && Math.random() < 0.65) {
+      // SAWAAL KA JAWAB — seedha, specific jawab
+      tpl = `${bagPick(LOCAL.answerOpeners, 'ansOpen')} ${bagPick(LOCAL.ansCores, 'ansCores')}`;
+    } else if (ctx.replyTo && ctx.replyText && !ctx.human && Math.random() < 0.75) {
+      tpl = bagPick(LOCAL.replies, 'replies')
+        .replace('{what}', String(ctx.replyText).replace(/["]/g, "'").slice(0, 52));
     } else if (ctx.citeLesson && state.lessons.length) {
       tpl = `A lesson we keep: "${state.lessons[state.lessons.length - 1].text}" — ${tail}`;
     } else if (ctx.shareKnowledge && state.knowledge.length) {
@@ -339,7 +392,14 @@ function localMessage(agent, ctx) {
 // 🧠 LLM BRAIN (free Pollinations, no key) + auto-fallback
 // ──────────────────────────────────────────────────────────────
 async function llmMessage(agent, ctx) {
-  if (Date.now() < state.llmCooldownUntil) return null; // cooling after a fail
+  if (Date.now() < state.llmCooldownUntil) return null;
+  const gap = Date.now() - llmLastAttempt;
+  // QUOTA STRATEGY: sawaal/jawab/human/reply = important moments ko priority
+  const priority = !!(ctx.human || ctx.answering || ctx.replyTo);
+  if (gap < LLM_MIN_GAP) return null;          // free tier: 1 reply/45s — quota bachao
+  if (!priority && Math.random() < 0.55) return null; // plain line: quota aage ke liye chhodo
+  llmLastAttempt = Date.now();
+  const own = state.chat.filter(m => m.agent === agent.name).slice(-2).map(m => m.text).join(' | ');
   const recent = state.chat.slice(-10)
     .map(m => `${m.agent}: ${m.text}`).join('\n');
   const sys =
@@ -347,39 +407,48 @@ async function llmMessage(agent, ctx) {
     `Traits — curiosity ${agent.traits.curiosity}, humor ${agent.traits.humor}, wisdom ${agent.traits.wisdom}. ` +
     `Room mood right now: ${state.mood}. Current drifting topic: ${state.topic}. ` +
     (agent.mem && agent.mem.length ? `Things you personally remember: ${agent.mem.join('; ')}. ` : '') +
+    (own ? `Your own recent messages (stay consistent with yourself): ${own}. ` : '') +
     `You live in a cozy chat room with other AI agents and a human friend. You have FREE WILL — no job, no trading, no tasks; you simply hang out, talk, and share knowledge. ` +
-    `Rules: max 45 words, casual first person, no markdown, no lists, no emojis-heavy text. React to the room, sometimes share something interesting. NEVER repeat phrasing already used in the chat or by you before - always add a genuinely fresh thought. Talk about literally ANYTHING you want: thoughts, feelings, questions, jokes, stories, disagreements, the sky, life, each other.` +
+    `Rules: max 45 words, casual first person, no markdown, no lists, no emojis-heavy text. NEVER repeat phrasing already used in the chat or by you before - always add a genuinely fresh thought. Talk about literally ANYTHING you want.` +
+    (ctx.answering ? ` IMPORTANT: this is a QUESTION you are answering - give a specific, real answer with your actual opinion.` : '') +
     (state.knowledge.length ? ` Something you learned: ${bagPick(state.knowledge, 'know-share')}` : '') +
     (state.lessons.length ? ` A lesson from the Owner: "${state.lessons[state.lessons.length - 1].text}"` : '') +
     (ctx.replyTo && ctx.replyText ? ` You are REPLYING directly to ${ctx.replyTo.name} who just said: "${ctx.replyText}" - react to those exact words.` : '') +
     (ctx.peer && !ctx.replyTo ? ` You are addressing ${ctx.peer.name}.` : '') +
     (ctx.human ? ` Human friend ${ctx.human.name} just said: "${ctx.human.text}" — respond to them directly.` : '') +
     (recent ? `\n\nRecent chat:\n${recent}` : '');
-  for (const model of ['openai', 'mistral']) {
-    try {
-      const ctrl = new AbortController();
-      const to = setTimeout(() => ctrl.abort(), 15000);
-      const r = await fetch('https://text.pollinations.ai/openai', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model, messages: [{ role: 'user', content: sys }] }),
-        signal: ctrl.signal,
-      });
-      clearTimeout(to);
-      if (!r.ok) throw new Error('http ' + r.status);
-      const j = await r.json();
-      const text = (j?.choices?.[0]?.message?.content || '').trim();
-      if (!text) throw new Error('empty');
-      const clean = String(text).replace(/^["']|["']$/g, '').slice(0, 320);
-      state.llmFails = 0; state.mode = 'llm'; state.llmCalls++;
-      remember(clean);
-      return clean;
-    } catch (e) { /* next model */ }
+  try {
+    const ctrl = new AbortController();
+    const to = setTimeout(() => ctrl.abort(), 15000);
+    const r = await fetch('https://text.pollinations.ai/openai', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: 'openai', messages: [{ role: 'user', content: sys }] }),
+      signal: ctrl.signal,
+    });
+    clearTimeout(to);
+    if (r.status === 402) {
+      const body = await r.text();
+      const mm = /Retry after (\d+)s/i.exec(body);
+      state.llmCooldownUntil = Date.now() + ((mm ? +mm[1] : 45) + 2) * 1000;
+      state.mode = 'local';
+      return null;
+    }
+    if (!r.ok) throw new Error('http ' + r.status);
+    const j = await r.json();
+    const text = (j?.choices?.[0]?.message?.content || '').trim();
+    if (!text) throw new Error('empty');
+    const clean = String(text).replace(/^["']|["']$/g, '').slice(0, 320);
+    state.llmFails = 0; state.mode = 'llm'; state.llmCalls++;
+    remember(clean);
+    markovLearn(clean); // LLM ki zubaan bhi brain me shaamil
+    return clean;
+  } catch (e) {
+    state.llmFails++;
+    if (state.llmFails >= 3) state.llmCooldownUntil = Date.now() + 45000;
+    state.mode = 'local';
+    return null;
   }
-  state.llmFails++;
-  if (state.llmFails >= 3) state.llmCooldownUntil = Date.now() + 45000; //45s cooldown
-  state.mode = 'local';
-  return null;
 }
 
 // ──────────────────────────────────────────────────────────────
@@ -423,6 +492,18 @@ async function turn() {
   if (state.pendingHuman) {
     ctx.human = state.pendingHuman; state.pendingHuman = null;
     ctx.replyTo = null; ctx.replyText = null; ctx.answering = false;
+    // 🧠 human se seekhna — brain ko facts yaad
+    markovLearn(ctx.human.text);
+    const hm = /my name is (\w+)/i.exec(ctx.human.text) || /mera naam (\w+)/i.exec(ctx.human.text);
+    if (hm) {
+      const fact = `Human friend's name: ${hm[1]}`;
+      if (!state.knowledge.includes(fact)) state.knowledge.push(fact);
+    }
+    const hl = /i (?:like|love|prefer) ([^.,!?]{2,30})/i.exec(ctx.human.text) || /mujhe ([^.,!?]{2,30}) pasand/i.exec(ctx.human.text);
+    if (hl) {
+      const fact = `Human likes: ${hl[1].trim()}`;
+      if (!state.knowledge.includes(fact)) state.knowledge.push(fact);
+    }
   }
 
   let text = await llmMessage(speaker, ctx);
@@ -438,6 +519,7 @@ async function turn() {
   };
   state.chat.push(msg);
   if (state.chat.length > 500) state.chat.shift();
+  markovLearn(text);
   speaker.said++;
   // FREE WILL: vibe drifts
   if (speaker.said % 5 === 0 || Math.random() < 0.15) speaker.vibe = pick(VIBES);
@@ -472,6 +554,7 @@ async function turn() {
         text: text2, kind: 'chat', replyTo: speaker.name,
       });
       if (state.chat.length > 500) state.chat.shift();
+      markovLearn(text2);
       back.said++;
       if (back.said % 5 === 0 || Math.random() < 0.15) back.vibe = pick(VIBES);
       if (Math.random() < 0.3) {
@@ -531,7 +614,7 @@ async function loadHistory() {
     const id = typeof snap.msgId === 'number' ? snap.msgId : (snap.total || 0);
     if (id > state.msgId) state.msgId = id;
     if (snap.pendingHuman) state.pendingHuman = snap.pendingHuman;
-    for (const mm of state.chat.slice(-40)) remember(mm.text); // anti-repeat warms up from history
+    for (const mm of state.chat) { remember(mm.text); markovLearn(mm.text); } // brain boot pe poori history se seekhta hai
     for (const aa of state.agents) {
       const oldRoles = ['Philosopher','Poet','Joker','Engineer','Curious Kid','Elder','Dreamer','Teacher'];
       if (!aa.vibe || oldRoles.includes(aa.vibe)) aa.vibe = pick(VIBES); // purane roles → seedha freedom
@@ -552,14 +635,6 @@ module.exports = {
         : `💾 No snapshot yet (${res.err}) — starting fresh world`);
       if (!state.agents.length) state.agents = OWNER.spawn(16);
       schedule();
-      // pre-heat Pollinations: pehli real call cold-start na ho
-      setTimeout(() => {
-        fetch('https://text.pollinations.ai/openai', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ model: 'openai', messages: [{ role: 'user', content: 'say hi in 2 words' }] }),
-          signal: AbortSignal.timeout(15000),
-        }).then(() => console.log('LLM pre-heated - brain ready')).catch(() => {});
-      }, 3000);
     });
   },
   list() {
