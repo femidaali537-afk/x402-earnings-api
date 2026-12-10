@@ -65,7 +65,7 @@ const norm = (t) => String(t).toLowerCase().replace(/\s+/g, ' ').trim();
 function isRepeat(t) { return recentTexts.includes(norm(t)); }
 function remember(t) {
   recentTexts.push(norm(t));
-  if (recentTexts.length > 60) recentTexts.shift();
+  if (recentTexts.length > 3000) recentTexts.shift();
 }
 
 // 🧬 SELF-EVOLUTION: telemetry se vibe bias (jo pattern zyada insights deta hai, wo amplify)
