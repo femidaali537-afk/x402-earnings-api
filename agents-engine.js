@@ -174,16 +174,42 @@ const state = {
 // ──────────────────────────────────────────────────────────────
 // 🧠 SELF-LEARNING MARKOV BRAIN — agents apni hi chat se apni zubaan seekhte hain
 const MARKOV = { map: new Map() };
+// 2-word state Markov: phrases intact rehti hain, word-salad nahi banta
 function markovLearn(text) {
   const words = String(text).toLowerCase().replace(/[^a-z0-9'\s-]/g, ' ')
     .split(/\s+/).filter(w => w.length > 1);
-  for (let i = 0; i < words.length - 1; i++) {
-    const k = words[i];
+  for (let i = 0; i < words.length - 2; i++) {
+    const k = words[i] + ' ' + words[i + 1];
     if (!MARKOV.map.has(k)) MARKOV.map.set(k, []);
     const arr = MARKOV.map.get(k);
-    arr.push(words[i + 1]);
-    if (arr.length > 40) arr.shift();
+    arr.push(words[i + 2]);
+    if (arr.length > 30) arr.shift();
   }
+}
+function markovLine() {
+  const keys = [...MARKOV.map.keys()];
+  if (keys.length < 25) return null;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    let k = keys[crypto.randomInt(keys.length)];
+    const out = k.split(' ');
+    for (let i = 0; i < 14; i++) {
+      const nxt = MARKOV.map.get(k);
+      if (!nxt || !nxt.length) break;
+      const w = nxt[crypto.randomInt(nxt.length)];
+      if (w === out[out.length - 1]) break; // no immediate repeats
+      out.push(w);
+      k = out[out.length - 2] + ' ' + w;
+      if (/[.?!]$/.test(w) && out.length > 4) break;
+    }
+    if (out.length < 5 || out.length > 16) continue;
+    let s = out.join(' ');
+    if (!/[.?!]$/.test(s)) s += '.';
+    s = s.charAt(0).toUpperCase() + s.slice(1);
+    // quality gate: har line kam se kam ek content-word hona chahiye
+    if ((s.match(/[a-z]{4,}/g) || []).length < 3) continue;
+    return s;
+  }
+  return null;
 }
 function markovLine() {
   const keys = [...MARKOV.map.keys()].filter(k => /^[a-z]/.test(k));
@@ -355,7 +381,7 @@ function localMessage(agent, ctx) {
   for (let tries = 0; tries < 8; tries++) {
     const tail = bagPick(bank, 'chat:tail');
     // MARKOV brain: kabhi kabhi unki apni seekhi hui zubaan
-    if (tries === 0 && Math.random() < 0.25) {
+    if (tries === 0 && Math.random() < 0.18) {
       const ml = markovLine();
       if (ml && !isRepeat(ml)) { remember(ml); return ml; }
     }
@@ -429,6 +455,7 @@ async function llmMessage(agent, ctx) {
     clearTimeout(to);
     if (r.status === 402) {
       const body = await r.text();
+      console.log('🧠 LLM quota-limited (402) — local brain continues');
       const mm = /Retry after (\d+)s/i.exec(body);
       state.llmCooldownUntil = Date.now() + ((mm ? +mm[1] : 45) + 2) * 1000;
       state.mode = 'local';
@@ -440,11 +467,13 @@ async function llmMessage(agent, ctx) {
     if (!text) throw new Error('empty');
     const clean = String(text).replace(/^["']|["']$/g, '').slice(0, 320);
     state.llmFails = 0; state.mode = 'llm'; state.llmCalls++;
+    console.log(`🧠 LLM BRAIN ACTIVE — ${agent.name} spoke (call #${state.llmCalls})`);
     remember(clean);
     markovLearn(clean); // LLM ki zubaan bhi brain me shaamil
     return clean;
   } catch (e) {
     state.llmFails++;
+    console.log('🧠 LLM attempt failed:', e && e.message);
     if (state.llmFails >= 3) state.llmCooldownUntil = Date.now() + 45000;
     state.mode = 'local';
     return null;
@@ -615,6 +644,7 @@ async function loadHistory() {
     if (id > state.msgId) state.msgId = id;
     if (snap.pendingHuman) state.pendingHuman = snap.pendingHuman;
     for (const mm of state.chat) { remember(mm.text); markovLearn(mm.text); } // brain boot pe poori history se seekhta hai
+    for (const line of [...LOCAL.chat, ...LOCAL.cores, ...LOCAL.replies]) markovLearn(line); // clean corpus bhi
     for (const aa of state.agents) {
       const oldRoles = ['Philosopher','Poet','Joker','Engineer','Curious Kid','Elder','Dreamer','Teacher'];
       if (!aa.vibe || oldRoles.includes(aa.vibe)) aa.vibe = pick(VIBES); // purane roles → seedha freedom
