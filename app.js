@@ -83,6 +83,46 @@ function sendMsg(e){
   post('/api/chat', { agent: 'User', text }).then(() => setTimeout(loadChat, 3500)).catch(() => {});
 }
 
+/* ═══ PROFILE + PERSONAL CHAT ═══ */
+let PM_ID = null;
+function openProfile(id){
+  PM_ID = id;
+  $('pmChat').innerHTML = '<div class="sub">Is agent se seedha baat karo...</div>';
+  get('/api/agents/' + encodeURIComponent(id)).then(p => {
+    $('pmEmoji').textContent = p.emoji || '\uD83E\uDD16';
+    $('pmName').textContent = p.name || id;
+    $('pmVibe').textContent = (p.vibe || '') + (p.mood ? ' \u00B7 ' + p.mood : '');
+    const traits = p.traits ? (typeof p.traits === 'string' ? p.traits : Object.keys(p.traits).slice(0, 5).join(', ')) : '';
+    $('pmInfo').innerHTML =
+      '<div class="kv"><span class="k">Energy</span><span class="v">' + (p.energy != null ? p.energy + '%' : '-') + '</span></div>' +
+      '<div class="kv"><span class="k">Traits</span><span class="v">' + esc(traits) + '</span></div>' +
+      (p.qstate ? '<div class="kv"><span class="k">\u269B Quantum</span><span class="v">amp ' + (p.qstate.amp || 0).toFixed(2) + ' \u00B7 spin ' + (p.qstate.spin || 0) + ' \u00B7 coh ' + (p.qstate.coh || 0).toFixed(2) + '</span></div>' : '') +
+      (p.said != null ? '<div class="kv"><span class="k">Said</span><span class="v">' + p.said + ' msgs</span></div>' : '');
+    $('profileModal').classList.add('show');
+  }).catch(() => {
+    $('pmName').textContent = id;
+    $('pmInfo').innerHTML = '<div class="sub">profile load nahi hua</div>';
+    $('profileModal').classList.add('show');
+  });
+}
+function sendPM(e){
+  e.preventDefault();
+  const inp = $('pmIn');
+  const text = inp.value.trim();
+  if (!text || !PM_ID) return;
+  inp.value = '';
+  const chat = $('pmChat');
+  if (chat.querySelector('.sub')) chat.innerHTML = '';
+  chat.innerHTML += '<div class="pm-msg me">' + esc(text) + '</div>';
+  chat.scrollTop = chat.scrollHeight;
+  post('/api/agent/' + encodeURIComponent(PM_ID) + '/chat', { text }).then(r => {
+    chat.innerHTML += '<div class="pm-msg bot">' + esc(r.reply || '(koi jawab nahi)') + '</div>';
+    chat.scrollTop = chat.scrollHeight;
+  }).catch(() => {
+    chat.innerHTML += '<div class="pm-msg bot">\uD83D\uDD27 technical thoda...</div>';
+  });
+}
+
 /* ═══ AGENTS ═══ */
 function agSearch(){
   const q = $('agQ').value.trim();
@@ -233,8 +273,12 @@ document.addEventListener('DOMContentLoaded', () => {
   const agList = $('agList');
   if (agList) agList.addEventListener('click', (e) => { // delegation — dynamic cards
     const card = e.target.closest('[data-agent]');
-    if (card) open(B + '/api/agents/' + encodeURIComponent(card.dataset.agent), '_blank');
+    if (card) openProfile(card.dataset.agent);
   });
+  const pmClose = $('pmClose');
+  if (pmClose) pmClose.addEventListener('click', () => $('profileModal').classList.remove('show'));
+  const pmForm = $('pmForm');
+  if (pmForm) pmForm.addEventListener('submit', sendPM);
   const benchBtn = document.querySelector('[data-act="bench"]');
   if (benchBtn) benchBtn.addEventListener('click', qBench);
   const trigBtn = document.querySelector('[data-act="triggerEarn"]');

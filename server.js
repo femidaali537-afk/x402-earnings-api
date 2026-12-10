@@ -276,6 +276,17 @@ app.get('/api/recent', (req, res) => {
 // ─── 🤖 AGENT SOCIAL ENGINE (no trading — agents just talk) ───
 app.get('/api/agents', (req, res) => res.json(agents.list()));
 app.get('/api/agents/search', (req, res) => res.json(agents.search(req.query.q)));
+app.get('/api/agents/:id', (req, res) => { // alias (app + purane links)
+  const p = agents.profileOf(req.params.id);
+  if (!p) return res.status(404).json({ error: 'agent nahi mila' });
+  res.json(p);
+});
+app.post('/api/chat', (req, res) => { // colony chat send (alias — app.js)
+  const { agent, name, text } = req.body || {};
+  const who = agent || name;
+  if (!who || !text || !String(text).trim()) return res.status(400).json({ error: 'agent + text chahiye' });
+  res.status(201).json(agents.say(who, text));
+});
 
 app.get('/api/chat', (req, res) => {
   if (req.query.full === '1' || req.query.full === 'true') return res.json(agents.chatFull());
