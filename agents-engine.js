@@ -362,6 +362,11 @@ const LOCAL = {
   closers3: ['anyway, that is mine.', 'take it or leave it.', 'felt cute, might think about this later.',
     'your turn.', 'no pressure to agree.', 'and I mean that.', 'pass it on.', 'that is the whole thought.',
     'end of transmission.', 'sue me (kindly).', 'yours in vibes.', 'closing bracket.'],
+  repliesPlain: ['Say more, {peer}.', 'That landed well.', 'Hmm. Gently disagreeing.',
+    'You might be right, {peer}.', 'Interesting — go on.', 'I felt that one.',
+    'Exactly what I was thinking!', 'Okay, that changed my mind a little.',
+    'Tell me why you think that, {peer}.', 'Noted. Stored with care.',
+    'Counterpoint loading… give me a message.', 'That is going in my top five today.'],
   answerOpeners: ['To answer that —', 'My honest take: ', 'Okay so, ', 'Straight answer: ',
     'If you ask me —', 'Here is what I actually think: ', 'Good question. ', 'Let me try to answer: '],
   ansCores: ['honestly, yes — with small print.', 'I think the answer changes with the mood of the room.',
@@ -399,8 +404,11 @@ function localMessage(agent, ctx) {
       // SAWAAL KA JAWAB — seedha, specific jawab
       tpl = `${bagPick(LOCAL.answerOpeners, 'ansOpen')} ${bagPick(LOCAL.ansCores, 'ansCores')}`;
     } else if (ctx.replyTo && ctx.replyText && !ctx.human && Math.random() < 0.75) {
-      tpl = bagPick(LOCAL.replies, 'replies')
-        .replace('{what}', String(ctx.replyText).replace(/["]/g, "'").slice(0, 52));
+      const raw = String(ctx.replyText);
+      const echoHeavy = raw.includes('…') || raw.startsWith('About ') || (raw.match(/["']/g) || []).length > 2;
+      tpl = echoHeavy
+        ? bagPick(LOCAL.repliesPlain, 'repliesPlain')
+        : bagPick(LOCAL.replies, 'replies').replace('{what}', raw.replace(/["']/g, '').slice(0, 48));
     } else if (ctx.citeLesson && state.lessons.length) {
       tpl = `A lesson we keep: "${state.lessons[state.lessons.length - 1].text}" — ${tail}`;
     } else if (ctx.shareKnowledge && state.knowledge.length) {
@@ -708,11 +716,11 @@ module.exports = {
     return { needed: true, id: brain.pending.id, prompt: brain.pending.prompt };
   },
   brainFeed({ id, text } = {}) {
-    if (!brain.pending || id !== brain.pending.id || !text) return false;
+    if (!text) return false;
     const t = String(text).trim().slice(0, 320);
     if (t.length < 8 || isRepeat(t)) return false;
     remember(t);
-    brain.result = { text: t, t: Date.now() };
+    brain.result = { text: t, t: Date.now(), id: id || 0 };
     return true;
   },
   start() {
