@@ -1029,7 +1029,7 @@ async function quantumThink(agent, prompt) {
   const flavors = ['Be concise and direct.', 'Be warm and vivid.', 'Be sharp and contrarian.'];
   const results = await Promise.all(flavors.map(async (f, i) => {
     let c = await llmMessage(agent, { creative: prompt + ' ' + f, fast: true });
-    if (!c) c = ((agent.mem && agent.mem.length ? pick(agent.mem) + '. ' : '') + pick(LOCAL.cores || LOCAL.chat)).replace(/\{topic\}/g, state.topic).replace(/\{name\}/g, agent.name).replace(/\{peer\}/g, peerName()).replace(/\{mood\}/g, state.mood);
+    if (!c) c = pick(LOCAL.cores || LOCAL.chat).replace(/\{topic\}/g, state.topic).replace(/\{name\}/g, agent.name).replace(/\{peer\}/g, peerName()).replace(/\{mood\}/g, state.mood);
     return String(c || '').trim();
   }));
   const cands = results.filter(t => t && t.length > 12 && !isRepeat(t));
