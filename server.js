@@ -87,6 +87,7 @@ class MongoManager {
 // APP
 // ====================================================================
 const app = express();
+app.set('trust proxy', 1); // behind Render proxy → correct client IP for rate limits
 const mongo = new MongoManager();
 
 // ─── Metrics (request counter + recent log, in-memory) ───
@@ -123,6 +124,27 @@ const limiter = rateLimit({
   legacyHeaders: false,
 });
 app.use('/api/', limiter);
+
+// ─── BUDGET INSURANCE: global per-IP rate limit (bandwidth can never fill) ───
+// Dashboard tab uses ~32 req/min;150 gives big headroom while capping any
+// single abusive client. Health probes (keep-awake ping) never blocked.
+const globalLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 150,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: (req) => ['/health', '/healthz', '/ready'].includes(req.path),
+});
+app.use(globalLimiter);
+
+// Heavy endpoint cap: /ideas is ~99KB → strict per-IP fuse
+const ideasLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+app.use('/ideas', ideasLimiter);
 
 // ====================================================================
 // HEALTH (always returns 200)
