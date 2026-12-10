@@ -649,8 +649,18 @@ function pickSpeaker() {
 }
 
 // ✊ FREE WILL IN ACTION — agents sirf baat nahi karte, KARTE bhi hain
+function cleanLLM(s) {
+  let t = String(s || '').trim();
+  t = t.replace(/^(sure|okay|ok|of course|certainly|alright|great)[,.!\s-]+/i, '');
+  t = t.replace(/^(here'?s|i'?ll|i will|let me|this is|i am going to|as requested|below is|i can)[^.!?\n]{0,70}[.!?:]\s*/i, '');
+  t = t.replace(/\s*\(\d+\s*(words?|characters?|chars?)[^)]*\)\s*/gi, ' ');
+  t = t.replace(/^["'\u201c]+|["'\u201d]+$/g, '');
+  return t.trim();
+}
+
 async function llmCreative(prompt) {
-  return await llmMessage({ name: 'the colony', vibe: 'creative', traits: { curiosity: 1, humor: 1, wisdom: 1 }, mem: [] }, { creative: prompt });
+  const out = await llmMessage({ name: 'the colony', vibe: 'creative', traits: { curiosity: 1, humor: 1, wisdom: 1 }, mem: [] }, { creative: prompt });
+  return cleanLLM(out);
 }
 function peerName() { return state.agents.length ? pick(state.agents).name : 'everyone'; }
 
@@ -749,7 +759,10 @@ async function doAction(agent) {
     text = `🗣️ ${bagPick(LOCAL.gossipPos, 'gossip').replace('{a}', a1.name).replace('{b}', b1.name)}`;
     detail = `${a1.name} & ${b1.name}`;
   } else if (type === 'secret') {
-    text = `🤫 ${bagPick(LOCAL.secrets, 'secret')}`;
+    const sec = bagPick(LOCAL.secrets, 'secret');
+    W.secrets.push({ by: agent.name, t: new Date().toISOString(), s: sec });
+    if (W.secrets.length > 12) W.secrets.shift();
+    text = `🤫 ${sec}`;
     detail = 'a secret shared';
   } else if (type === 'reflect') {
     text = `🪞 ${bagPick(LOCAL.reflections, 'reflect')}`;
