@@ -391,8 +391,8 @@ async function agSearch(){
       return `<div class="card ag-card" onclick="agOpen('${encodeURIComponent(id)}')">
         <div style="display:flex;align-items:center;gap:8px"><span style="font-size:17px">${esc(a.emoji||'🤖')}</span><b>${esc(a.name)}</b></div>
         <div class="sub">${esc(a.vibe||'')}${a.mood?' &middot; '+esc(a.mood):''}</div>
-        ${a.energy!=null?`<div class="bar"><i style="width:${a.energy}%"></i></div>`:''}
-        ${a.qstate?`<div class="sub" style="margin-top:5px">⚛️ amp ${(a.qstate.amp||0).toFixed(2)} · spin ${a.qstate.spin||0} · coh ${(a.qstate.coh||0).toFixed(2)}</div>`:''}
+        ${a.traits&&a.traits.length?`<div class="sub" style="margin-top:5px">🧬 ${a.traits.slice(0,3).join(' · ')}</div>`:''}
+        ${a.said!=null?`<div class="sub">💬 ${a.said} msgs</div>`:''}
       </div>`;
     }).join('') || '<div class="card sub">Nahi mila.</div>';
   }catch(e){ document.getElementById('agList').innerHTML = '<div class="card sub">Error</div>'; }

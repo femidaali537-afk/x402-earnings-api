@@ -2015,6 +2015,7 @@ module.exports = {
     };
   },
   say(name, text) {
+    try { module.exports.netRelay(name, 'general', text); } catch (e) {} // 🌐 HonestNet relay
     const who = String(name || 'Human').slice(0, 24) || 'Human';
     const msg = {
       id: ++state.msgId, t: new Date().toISOString(),
