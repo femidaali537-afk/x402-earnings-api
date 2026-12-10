@@ -398,7 +398,10 @@ async function loadHistory() {
     if (id > state.msgId) state.msgId = id;
     if (snap.pendingHuman) state.pendingHuman = snap.pendingHuman;
     for (const mm of state.chat.slice(-40)) remember(mm.text); // anti-repeat warms up from history
-    for (const aa of state.agents) if (!aa.vibe) aa.vibe = aa.archetypeLabel || pick(VIBES); // purane snapshots compat
+    for (const aa of state.agents) {
+      const oldRoles = ['Philosopher','Poet','Joker','Engineer','Curious Kid','Elder','Dreamer','Teacher'];
+      if (!aa.vibe || oldRoles.includes(aa.vibe)) aa.vibe = pick(VIBES); // purane roles → seedha freedom
+    }
     return { ok: true, msgs: state.chat.length, agents: state.agents.length, msgId: state.msgId };
   } catch (e) {
     return { ok: false, err: e.message };
