@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>👑 x402-earnings-api — Live Dashboard</title>
+<style>
+  :root { --bg:#0b0f14; --panel:#121a22; --border:#1e2a36; --text:#e6edf3; --muted:#8b98a5; --green:#3fb950; --red:#f85149; --amber:#d29922; --blue:#58a6ff; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { background:var(--bg); color:var(--text); font-family:ui-sans-serif,system-ui,'Segoe UI',Roboto,sans-serif; min-height:100vh; padding:32px 18px; }
+  .wrap { max-width:860px; margin:0 auto; }
+  h1 { font-size:1.7rem; margin-bottom:4px; }
+  .sub { color:var(--muted); margin-bottom:26px; font-size:.95rem; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:14px; margin-bottom:22px; }
+  .card { background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:16px; }
+  .card .label { color:var(--muted); font-size:.78rem; text-transform:uppercase; letter-spacing:.06em; margin-bottom:8px; }
+  .card .val { font-size:1.15rem; font-weight:700; }
+  .ok { color:var(--green); } .bad { color:var(--red); } .wait { color:var(--amber); } .info { color:var(--blue); }
+  .dot { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:7px; background:currentColor; box-shadow:0 0 8px currentColor; }
+  table { width:100%; border-collapse:collapse; background:var(--panel); border:1px solid var(--border); border-radius:12px; overflow:hidden; margin-bottom:22px; }
+  th, td { text-align:left; padding:11px 14px; border-bottom:1px solid var(--border); font-size:.92rem; }
+  th { color:var(--muted); font-size:.75rem; text-transform:uppercase; letter-spacing:.05em; background:#0e151c; }
+  tr:last-child td { border-bottom:none; }
+  code, pre { font-family:ui-monospace,'Cascadia Code',Menlo,monospace; }
+  pre { background:#0e151c; border:1px solid var(--border); border-radius:10px; padding:14px; overflow-x:auto; font-size:.84rem; color:#9ecbff; margin-bottom:22px; }
+  .badge { display:inline-block; background:#12261a; color:var(--green); border:1px solid #1f6f37; border-radius:99px; padding:3px 11px; font-size:.76rem; font-weight:600; margin-left:8px; vertical-align:middle; }
+  .foot { color:var(--muted); font-size:.82rem; text-align:center; margin-top:8px; line-height:1.7; }
+  a { color:var(--blue); text-decoration:none; }
+  .retry { color:var(--amber); font-size:.85rem; margin-top:-10px; margin-bottom:16px; display:none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>👑 x402-earnings-api <span class="badge">LIVE</span></h1>
+  <div class="sub">AI Trading Empire — multi-agent engine · <strong>hosted free on Render</strong> · auto-deploy from GitHub</div>
+
+  <div class="grid">
+    <div class="card"><div class="label">API Health</div><div class="val" id="health"><span class="dot wait"></span>checking…</div></div>
+    <div class="card"><div class="label">Ready</div><div class="val" id="ready"><span class="dot wait"></span>checking…</div></div>
+    <div class="card"><div class="label">Uptime</div><div class="val info" id="uptime">—</div></div>
+    <div class="card"><div class="label">Database</div><div class="val" id="mongo">—</div></div>
+  </div>
+  <div class="retry" id="retry">⏳ Free plan sleeping hai — wake ho raha hai, dobara try ho raha hai…</div>
+
+  <table>
+    <thead><tr><th>Endpoint</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>GET /health</code></td><td>Full health status (node, mongo, uptime)</td></tr>
+      <tr><td><code>GET /ready</code></td><td>Readiness probe</td></tr>
+      <tr><td><code>GET /</code></td><td>JSON index</td></tr>
+      <tr><td><code>GET /mongo/status</code></td><td>DB status (works in NO-DB mode)</td></tr>
+      <tr><td><code>ALL /api/empire/*</code></td><td>Proxy → Python trading engine (FastAPI, port 8000)</td></tr>
+      <tr><td><code>GET /dashboard</code></td><td>This page</td></tr>
+    </tbody>
+  </table>
+
+  <pre>curl https://x402-earnings-api.onrender.com/health
+curl https://x402-earnings-api.onrender.com/ready
+curl https://x402-earnings-api.onrender.com/api/empire/status</pre>
+
+  <div class="foot">
+    🔁 <strong>Sync:</strong> GitHub push → Render auto re-deploys<br>
+    🆓 <strong>Cost:</strong> $0 forever (Render free plan) · 🛡 crash-proof (NO-DB mode OK)
+  </div>
+</div>
+<script>
+  const B = '';
+  function set(id, cls, html) { const el = document.getElementById(id); el.className = 'val ' + cls; el.innerHTML = html; }
+  async function tryFetch(path, timeoutMs) {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), timeoutMs);
+    try { const r = await fetch(path, { signal: ctl.signal }); clearTimeout(t); return r; }
+    catch (e) { clearTimeout(t); throw e; }
+  }
+  async function poll() {
+    const retry = document.getElementById('retry');
+    try {
+      const h = await tryFetch('/health', 12000);
+      const j = await h.json();
+      retry.style.display = 'none';
+      if (j.status === 'healthy') set('health', 'ok', '<span class="dot ok"></span>healthy');
+      else set('health', 'bad', '<span class="dot bad"></span>' + (j.status || 'unknown'));
+      set('uptime', 'info', (j.uptime_human || '—'));
+      const m = j.mongodb || {};
+      if (m.connected) set('mongo', 'ok', 'MongoDB connected');
+      else if (m.configured) set('mongo', 'wait', 'configured · not connected');
+      else set('mongo', 'info', 'NO-DB mode (by design)');
+    } catch (e) {
+      set('health', 'wait', '<span class="dot wait"></span>waking up…');
+      retry.style.display = 'block';
+    }
+    try {
+      const r = await tryFetch('/ready', 12000);
+      const j = await r.json();
+      if (j.ready) set('ready', 'ok', '<span class="dot ok"></span>ready');
+      else set('ready', 'wait', '<span class="dot wait"></span>not ready');
+    } catch (e) { set('ready', 'wait', '<span class="dot wait"></span>waking…'); }
+  }
+  poll();
+  setInterval(poll, 15000);
+</script>
+</body>
+</html>

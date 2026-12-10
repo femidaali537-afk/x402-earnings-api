@@ -145,6 +145,13 @@ app.get('/', (req, res) => {
 });
 
 // ====================================================================
+// LIVE DASHBOARD (static HTML — same-origin fetch, no CORS needed)
+// ====================================================================
+app.get('/dashboard', (req, res) => {
+  res.sendFile(require('path').join(__dirname, 'dashboard.html'));
+});
+
+// ====================================================================
 // MONGO STATUS (always works)
 // ====================================================================
 app.get('/mongo/status', (req, res) => {
