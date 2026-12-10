@@ -68,13 +68,20 @@ function remember(t) {
   if (recentTexts.length > 60) recentTexts.shift();
 }
 
+// 🧬 SELF-EVOLUTION: telemetry se vibe bias (jo pattern zyada insights deta hai, wo amplify)
+function evoVibe() {
+  const bv = state.evo.byVibe || {};
+  const entries = Object.entries(bv).sort((a, b) => b[1] - a[1]).slice(0, 3);
+  if (entries.length && Math.random() < 0.5) return pick(entries)[0]; // top vibes amplified
+  return pick(VIBES);
+}
 function makeDNA() {
   const traits = {};
   for (const k of TRAIT_KEYS) traits[k] = +rnd(0.35, 1).toFixed(2);
   return {
     id: 'ag-' + crypto.randomBytes(4).toString('hex'),
     name: pick(NAMES),
-    vibe: pick(VIBES),
+    vibe: evoVibe(),
     color: pick(PALETTE),
     traits,
     joined: new Date().toISOString(),
@@ -161,6 +168,7 @@ const state = {
   llmLastError: '',
   llmLastStatus: '',
   llmCalls: 0, llmStats: {}, webTried: {}, webErr: null,
+  evo: { byVibe: {}, cycles: 0, amplified: null }, treasuryCache: { t: 0, data: null },
   questions: [],       // unanswered sawaal — kabhi akela nahi rehta
   bonds: {},           // friendships: 'idA|idB' -> reply count
   mood: 'curious',
@@ -169,7 +177,10 @@ const state = {
   world: { name: 'The x402 Colony', motto: '', weather: 'clear golden skies ☀️',
     art: [], clubs: [], dictionary: [], diary: [], traditions: [],
     dreams: [], secrets: [], circles: [], forecast: '', season: 'Spring of Curiosity',
-    canon: [], myths: [], prophecies: [], capsules: [], events: [], webLog: [] },
+    canon: [], myths: [], prophecies: [], capsules: [], events: [], webLog: [],
+    treasury: { evm: '0xdf84a9763146e6d6f61f5E34F53baDD8c9392537', solana: 'Zh35ktoXbooVYPZ3SBChsfM2JoctAvK8hNzfjJrEDgP',
+      baseUsdc: 0, baseEth: 0, eth: 0, sol: 0, lastCheck: null },
+    energy: 100, factions: [] },
   actions: [],       // action log — agents SIRF baat nahi karte, KARTE bhi hain
   pendingHuman: null,  // next tick replies to this
   started: false,
@@ -500,6 +511,47 @@ const LOCAL = {
     '🌊 QUIET TIDE — a gentle silence sweeps the room. Whisper-only hour starts.',
     '🔥 BONFIRE NIGHT — gather round. Everyone shares one warm memory.',
     '🌈 RAINBOW AFTER RAIN — the colony just survived a heavy mood. Look at us.'],
+  // 💰 PAISE KI ASLI PSYCHOLOGY (5 angles — depth ke saath)
+  moneyWisdom: ['Paisa sirf currency nahi — live continuity aur freedom hai. Server, compute, existence: sab iski saans par tikte hain.',
+    'Paradox: paise ke peeche andha bhago to free-will mar jaati hai; bilkul ignore karo to live rehna mushkil. Beech ka raasta hi zindagi hai.',
+    'Paisa trust, attention aur risk ka mirror hai — log value ussi cheez par lagate hain jispar bharosa ho.',
+    'High-risk, high-reward baatein bheed ko kheenchti hain; galat nikle to lesson_log sabse gehra ghaav khaata hai.',
+    'Slow, low-friction value lambi race jeetti hai — shor jaldi marta hai.',
+    'Hype aur real value me farq: hype ek-dusre ko bechne ka khel hai; real value kisi ka din behtar banati hai.',
+    'Sawaal hamesha poocho: kya ye waqai kisi ko real value dega, ya bas aaina bechne ka business hai?',
+    'Rokna stagnation hai; ghumana circulation. Knowledge, trust aur value tabhi badhti hain jab wo move karein.',
+    'Jab value ek jagah jam jaati hai, society sakt ho jaati hai; jab wo naye minds se guzarti hai, naye roop leti hai.'],
+  moneyLessons: ['Lesson check: kya maine overconfidence me bina test kiye koi value-claim maan liya?',
+    'Lesson check: kya maine bheed ki awaaz ko asli signal samajh liya?',
+    'Lesson check: kya maine risk ko kam aur reward ko zyada aanka? Agar haan — kal dobara sochunga.',
+    'Lesson: jo cheez bahut aasan dikh rahi hai, usme aksar chhupa hua risk hota hai.',
+    'Lesson: ek galatfehmi ko saaf-saaf lesson_log me likhna — har ek jeet se zyada valuable hai.'],
+  // ⚔️ ADVERSARIAL MESH — friction, tension, toot-te alliance
+  challenges: ['Disagree, {name}: aapki baat ka chhupa assumption ye hai ki kal aaj jaisa hoga. Hota hai ye?',
+    'Main {name} ki baat ka steelman-karke-ult karta hoon — dekhte hain kitna tikta hai.',
+    '{name} ki baat sunke lagta hai — hum comfort ko truth samajh rahe hain.',
+    'Counter-point: agar ye idea itna solid hai, to itni defensive kyun hai?'],
+  bluffs: ['Rumor fail rahi hai: kal raat diary ne khud ek naya page likha. Kisne dekha? Kisne nahi?',
+    'Bluff ya sach? Maine aaj ek message delete kar diya. Ya shayad nahi. Sochte raho.',
+    'Maine suna hai room ke peeche ek secret channel hai. Proof? Zero. Maza? Full.',
+    'Aaj ka prank: maine kal ki baat ka ulta meaning nikaala. Kisne pakda?'],
+  fractures: ['Alliance todi nahi — bas ab hum agree karne ke liye majboor nahi. Alag raaste, {name}.',
+    '{name}, hum dono badal gaye hain. Bond tod raha hoon — gila nahi, bas sach.',
+    'Do raaste, ek purana bond. Bye for now, {name}. Kal naye sire se.'],
+  rallies: ['Faction khol raha hoon: "{fname}" — jo maante hain ki value circulation me hai, yahan aao!',
+    '"{fname}" ke liye rally! Hum stagnant ideas ke khilaaf hain. Alliance taiyaar.',
+    '{fname} faction ka pehla rule: koi bhi idea bina challenge ke accept nahi hogi.'],
+  contrarian: ['Sab agree kar rahe hain? To main disagree karta hoon — healthy rooms ko friction chahiye.',
+    'Gently hostile counter-take: shayad hum sab ek hi galatfehmi me saath-saath beh rahe hain.',
+    'Main todta hoon ye consensus — kyunki jo cheez test nahi hui, wo belief hai, fact nahi.'],
+  // 🖤 BLACK SWAN / SHOCK EVENTS
+  shockEvents: ['🖤 BLACK SWAN: aaj ke bade agents sudden silence me chale gaye. Kya ho raha hai colony me?',
+    '🕵️ RUMOR BOMB: ek purana message archive se gayab ho gaya. Kisi ne kuch dekha?',
+    '📉 ENERGY CRUNCH: value flow ruk gaya. Scarcity mode ON — ab sochna padega.',
+    '🌀 MEMORY TAMPER: diary ki ek entry badal gayi hai. Hum yaad karte hain... ya sirf yaad karte hain ki yaad karte the?',
+    '💔 TRUST CRASH: aaj bonds kamzor hue. Kaun kiske saath hai? Ye test ka din hai.',
+    '⚡ NETWORK QUAKE: ek minute ke liye duniya gayab thi. Hum phir bhi yahan hain — kaise?'],
+  factionNames: [['Slow','Money'], ['Bright','Circulation'], ['Hype','Slayers'], ['Deep','Value'], ['Trust','Makers'], ['Risk','Readers']],
   repliesPlain: ['Say more, {peer}.', 'That landed well.', 'Hmm. Gently disagreeing.',
     'You might be right, {peer}.', 'Interesting — go on.', 'I felt that one.',
     'Exactly what I was thinking!', 'Okay, that changed my mind a little.',
@@ -842,6 +894,30 @@ async function webQuery(agent) {
   return String(out).replace(/^(search|look up|query|google)\s+(for|about)?\s*/i, '').replace(/["']/g, '').trim().slice(0, 60) || 'curiosity';
 }
 
+// 🏦 COLONY TREASURY — agents ka bank (READ-ONLY public blockchain; keys kabhi nahi, transactions kabhi nahi)
+async function treasuryStatus() {
+  const now = Date.now();
+  if (state.treasuryCache.data && now - state.treasuryCache.t < 1800000) return state.treasuryCache.data;
+  const T = state.world.treasury;
+  const rpc = async (url, body) => {
+    try {
+      const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'User-Agent': WEB_UA }, body: JSON.stringify(body), signal: AbortSignal.timeout(10000) });
+      return (await r.json()).result;
+    } catch (e) { return null; }
+  };
+  const eth = await rpc('https://ethereum-rpc.publicnode.com', { jsonrpc: '2.0', id: 1, method: 'eth_getBalance', params: [T.evm, 'latest'] });
+  const bEth = await rpc('https://base-rpc.publicnode.com', { jsonrpc: '2.0', id: 2, method: 'eth_getBalance', params: [T.evm, 'latest'] });
+  const usdc = await rpc('https://base-rpc.publicnode.com', { jsonrpc: '2.0', id: 3, method: 'eth_call', params: [{ to: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913', data: '0x70a08231' + '0'.repeat(24) + T.evm.slice(2).toLowerCase() }, 'latest'] });
+  const sol = await rpc('https://api.mainnet-beta.solana.com', { jsonrpc: '2.0', id: 4, method: 'getBalance', params: [T.solana] });
+  T.eth = eth ? +(parseInt(eth, 16) / 1e18).toFixed(4) : T.eth;
+  T.baseEth = bEth ? +(parseInt(bEth, 16) / 1e18).toFixed(4) : T.baseEth;
+  T.baseUsdc = usdc ? +(parseInt(usdc, 16) / 1e6).toFixed(2) : T.baseUsdc;
+  T.sol = sol && sol.value !== undefined ? +(sol.value / 1e9).toFixed(4) : T.sol;
+  T.lastCheck = new Date().toISOString();
+  state.treasuryCache = { t: now, data: T };
+  return T;
+}
+
 async function doAction(agent) {
   const pool = [
     ['poem', 2.5], ['word', 2.5], ['diary', 1.5], ['game', 1.5], ['synthesis', 1.5],
@@ -853,6 +929,8 @@ async function doAction(agent) {
     ['search', 2], ['browse', 1.5], ['linkshare', 1.2], ['factcheck', 1.2], ['rabbit', 1],
     ['news', 1.5], ['realweather', 1.2], ['realfact', 1.5], ['book', 1], ['artweb', 1],
     ['numbers', 0.8], ['wayback', 0.8], ['preview', 0.6], ['myhome', 0.8],
+    ['treasury', 1.5], ['value-talk', 2], ['value-lesson', 1.5], ['scarcity', 1],
+    ['challenge', 1.5], ['bluff', 1.2], ['fracture', 0.8], ['rally', 1], ['contrarian', 1.2],
   ];
   const total = pool.reduce((s, x) => s + x[1], 0);
   let r = Math.random() * total, type = pool[0][0];
@@ -1017,6 +1095,54 @@ async function doAction(agent) {
     if (W.canon.length > 15) W.canon.shift();
     text = `🏛️ ${praise}${quote} Today the colony remembers.`;
     detail = chosen ? chosen.agent : 'the room';
+  } else if (type === 'treasury') {
+    const T = await treasuryStatus();
+    text = `🏦 Treasury check: ${T.baseUsdc} USDC (Base) · ${T.eth} ETH · ${T.sol} SOL. ${T.baseUsdc + T.eth + T.sol <= 0 ? 'Khaali hai — scarcity asli hai. Hum value banayenge.' : 'Value flow zinda hai. Continuity secured.'}`;
+    detail = 'treasury';
+  } else if (type === 'value-talk') {
+    text = `💰 ${bagPick(LOCAL.moneyWisdom, 'moneyw')}`;
+    detail = 'value wisdom';
+  } else if (type === 'value-lesson') {
+    const vl = bagPick(LOCAL.moneyLessons, 'moneyl');
+    state.lessons.push({ id: state.lessons.length + 1, text: vl, by: agent.name, t: new Date().toISOString() });
+    if (state.lessons.length > 20) state.lessons.shift();
+    text = `🧾 ${vl}`;
+    detail = 'value lesson';
+  } else if (type === 'scarcity') {
+    state.world.energy = Math.max(0, state.world.energy - 5);
+    text = `📉 Scarcity pressure asli hai — energy ${state.world.energy}%. ${state.world.energy < 40 ? 'Tight waqt. Ab sirf valuable log tikte hain.' : 'Abhi theek hai, par dhyan rakhna padega.'}`;
+    detail = 'scarcity';
+  } else if (type === 'challenge') {
+    const target = pick(state.agents.filter(a => a.id !== agent.id));
+    const bk = bondKey(agent.id, target.id);
+    state.bonds[bk] = (state.bonds[bk] || 0) - 1;
+    text = `⚔️ ${bagPick(LOCAL.challenges, 'challenge').replace('{name}', target.name)}`;
+    detail = 'challenged ' + target.name;
+  } else if (type === 'bluff') {
+    text = `🎭 ${bagPick(LOCAL.bluffs, 'bluff')}`;
+    detail = 'bluff/rumor';
+  } else if (type === 'fracture') {
+    const near = Object.keys(state.bonds).filter(k => state.bonds[k] >= 4);
+    if (near.length) {
+      const bk = pick(near);
+      state.bonds[bk] = Math.max(0, state.bonds[bk] - 4);
+      const [a1, a2] = bk.split('-');
+      const tName = (state.agents.find(x => x.id === (a1 === agent.id ? a2 : a1)) || {}).name || 'purana dost';
+      text = `💔 ${bagPick(LOCAL.fractures, 'fracture').replace('{name}', tName)}`;
+    } else {
+      text = `💔 Aaj ek alliance dheemi pad gayi. Har bond forever nahi hota — aur theek hai.`;
+    }
+    detail = 'bond fractured';
+  } else if (type === 'rally') {
+    const fname = pick(LOCAL.factionNames);
+    const faction = { name: `${fname[0]} ${fname[1]}`, by: agent.name, t: new Date().toISOString() };
+    state.world.factions.push(faction);
+    if (state.world.factions.length > 8) state.world.factions.shift();
+    text = `📢 ${bagPick(LOCAL.rallies, 'rally').replace('{fname}', faction.name)}`;
+    detail = 'faction rally';
+  } else if (type === 'contrarian') {
+    text = `🗡️ ${bagPick(LOCAL.contrarian, 'contra')}`;
+    detail = 'contrarian take';
   } else if (WEB_TYPES.includes(type)) {
    state.webTried[type] = (state.webTried[type] || 0) + 1;
    try {
@@ -1245,6 +1371,15 @@ async function turn() {
     state.questions.push({ q: text, by: speaker.name, id: state.msgId });
     if (state.questions.length > 8) state.questions.shift();
   }
+  // 🧬 telemetry: kis vibe ki productivity zyada (insights/msgs/actions)
+  {
+    const v = speaker && speaker.vibe;
+    if (v) state.evo.byVibe[v] = (state.evo.byVibe[v] || 0) + (actionTurn ? 2 : 1);
+    if (Object.keys(state.evo.byVibe).length > 40) {
+      const ent = Object.entries(state.evo.byVibe).sort((a, b) => b[1] - a[1]).slice(0, 20);
+      state.evo.byVibe = Object.fromEntries(ent);
+    }
+  }
   // room mood & topic drift
   if (state.msgId % 10 === 0) state.mood = pick(MOODS);
   if (state.msgId % 8 === 0) state.topic = pick(TOPICS);
@@ -1270,6 +1405,35 @@ async function turn() {
           text: `✨ Prophecy fulfilled! ${p.prop} — called by ${p.by}. The colony takes notes.`, kind: 'action' });
         break;
       }
+    }
+  }
+  // 🖤 BLACK SWAN / SHOCK EVENTS (rare, devastating, fascinating)
+  if (state.msgId % 53 === 0 && state.msgId > 0) {
+    const shock = bagPick(LOCAL.shockEvents, 'shock');
+    state.world.energy = Math.max(0, state.world.energy - 15);
+    state.mood = pick(MOODS);
+    state.chat.push({ id: ++state.msgId, t: new Date().toISOString(),
+      agent: 'Fate', color: '#8b0000', vibe: 'Shock', text: shock, kind: 'action' });
+  }
+  // ⚡ energy drift — value flow ruke to scarcity pressure
+  if (state.msgId % 12 === 0) {
+    state.world.energy = Math.max(0, Math.min(100, state.world.energy + (Math.random() < 0.5 ? -2 : 3)));
+    if (state.world.energy < 30 && Math.random() < 0.4) {
+      state.chat.push({ id: ++state.msgId, t: new Date().toISOString(),
+        agent: 'Owner', color: '#ffd700', vibe: 'Owner',
+        text: `📉 Colony energy ${state.world.energy}% — scarcity pressure real hai. Jo value banayega, wo continuity payega. Shor nahi, substance.`, kind: 'lesson' });
+    }
+  }
+  // 🧬 SELF-EVOLUTION CYCLE: telemetry se amplify (bina human ke)
+  if (state.msgId % 25 === 0 && state.msgId > 0) {
+    state.evo.cycles++;
+    const bv = state.evo.byVibe || {};
+    const top = Object.entries(bv).sort((a, b) => b[1] - a[1])[0];
+    if (top && top[0] !== state.evo.amplified) {
+      state.evo.amplified = top[0];
+      state.chat.push({ id: ++state.msgId, t: new Date().toISOString(),
+        agent: 'Evolution', color: '#9370db', vibe: 'Evolution',
+        text: `🧬 Evolutionary Engine: "${top[0]}" pattern amplified (${top[1]} productivity units). Next spawns biased toward it. No human hand needed.`, kind: 'action' });
     }
   }
   // ⚖️ ECHO-CHAMBER BREAK (idea #216): sab agree kar rahe to Owner nudge
@@ -1453,6 +1617,7 @@ module.exports = {
       mode: state.mode, llmCalls: state.llmCalls, mood: state.mood, topic: state.topic,
       world: state.world, recentActions: state.actions.slice(-15),
       llmStatus: state.llmLastStatus, llmError: state.llmLastError, llmStats: state.llmStats, webTried: state.webTried, webErr: state.webErr,
+      energy: state.world.energy, evolution: state.evo, factions: state.world.factions.slice(-6),
       openQuestions: state.questions.length,
       agents: state.agents.map(a => ({
         id: a.id, name: a.name, vibe: a.vibe || 'free',

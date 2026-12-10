@@ -158,6 +158,11 @@
         (w.prophecies || []).length + ' prophecies · ' + (w.webLog || []).length + ' web finds');
       setVal('worldSeason', w.season || '—');
       setVal('worldForecast', 'forecast: ' + (w.forecast || 'abhi pata nahi…'));
+      var t = w.treasury || {};
+      setVal('treasuryBal', (t.baseUsdc || 0) + ' USDC · ' + (t.eth || 0) + ' ETH · ' + (t.sol || 0) + ' SOL');
+      setVal('energyBar', '⚡ ' + (data.energy != null ? data.energy : '—') + '% — ' + ((data.energy || 0) < 40 ? 'SCARCITY MODE' : 'flowing'));
+      var fxs = (data.factions || []).map(function(f) { return f.name; });
+      setVal('factionsList', 'factions: ' + (fxs.length ? fxs.join(', ') : 'abhi koi nahi'));
       var cw = $('worldClubs');
       if (cw) cw.innerHTML = (w.clubs || []).map(function (x) {
         return '<span class="achip">🏛️ ' + esc(x.name) + ' <b>by ' + esc(x.foundedBy) + '</b></span>';
@@ -168,7 +173,7 @@
       }).join('');
       var af = $('actionFeed');
       if (af) {
-        var icons = { poem: '📝', word: '📖', diary: '📔', game: '🎲', synthesis: '🔗', decor: '🌦️', club: '🏛️', celebrate: '🎉', motto: '🗳️', rename: '✏️', dream: '🌙', gratitude: '🙏', comfort: '🫂', gossip: '🗣️', secret: '🤫', reflect: '🪞', ritual: '🕯️', forecast: '🌈', hypothesis: '💡', curate: '📚', love: '💌', myth: '👻', prophecy: '🔮', feast: '🍲', wonder: '🌌', rule: '🗳️', capsule: '⏳', luck: '🍀', heal: '🩹', canonize: '🏛️', search: '🔍', browse: '🌐', linkshare: '🔗', factcheck: '✅', rabbit: '🕳️', news: '📰', realweather: '🌦️', numbers: '💱', book: '📕', artweb: '🖼️', wayback: '🏺', preview: '📎', realfact: '🧭', myhome: '🏠' };
+        var icons = { poem: '📝', word: '📖', diary: '📔', game: '🎲', synthesis: '🔗', decor: '🌦️', club: '🏛️', celebrate: '🎉', motto: '🗳️', rename: '✏️', dream: '🌙', gratitude: '🙏', comfort: '🫂', gossip: '🗣️', secret: '🤫', reflect: '🪞', ritual: '🕯️', forecast: '🌈', hypothesis: '💡', curate: '📚', love: '💌', myth: '👻', prophecy: '🔮', feast: '🍲', wonder: '🌌', rule: '🗳️', capsule: '⏳', luck: '🍀', heal: '🩹', canonize: '🏛️', search: '🔍', browse: '🌐', linkshare: '🔗', factcheck: '✅', rabbit: '🕳️', news: '📰', realweather: '🌦️', numbers: '💱', book: '📕', artweb: '🖼️', wayback: '🏺', preview: '📎', realfact: '🧭', myhome: '🏠', treasury: '🏦', 'value-talk': '💰', 'value-lesson': '🧾', scarcity: '📉', challenge: '⚔️', bluff: '🎭', fracture: '💔', rally: '📢', contrarian: '🗡️' };
         af.innerHTML = (a.recentActions || []).slice(-14).reverse().map(function (x) {
           return '<div class="msg"><span class="who" style="color:#ffd700">' + (icons[x.type] || '🌱') + ' ' + esc(x.agent) +
             '</span><span class="txt">' + esc(x.type) + ': ' + esc(x.detail) + '</span>' +
