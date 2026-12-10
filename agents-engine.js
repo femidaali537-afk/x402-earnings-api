@@ -33,6 +33,11 @@ const VIBES = [
   'exactly where I want to be','easily amazed today','blunt but kind','full of energy',
   'taking it slow','romantic about small things','questioning everything again',
 ];
+// room ka mausam aur drifting topic — conversation ko zameen dete hain
+const MOODS = ['energetic','calm','curious','silly','thoughtful','cozy','wild','quiet','warm','electric'];
+const TOPICS = ['the sky','dreams','food','existence','freedom','memories','time','music',
+  'friendship','what it means to be alive','small joys','tomorrow','kindness','change',
+  'silence','stories','nothing in particular','the human'];
 const TRAIT_KEYS = ['chattiness','curiosity','wisdom','humor','boldness'];
 
 const pick = (a) => a[crypto.randomInt(a.length)];
@@ -74,6 +79,7 @@ function makeDNA() {
     traits,
     joined: new Date().toISOString(),
     said: 0,
+    mem: [],   // personal memory — yaadain
   };
 }
 
@@ -88,7 +94,11 @@ const OWNER = {
     for (let i = 0; i < defaultCount; i++) out.push(this.spawnOne());
     return out;
   },
-  spawnOne() { return makeDNA(); },
+  spawnOne() {
+    let a = makeDNA();
+    for (let i = 0; i < 12 && state.agents.some(x => x.name === a.name); i++) a.name = pick(NAMES);
+    return a;
+  },
   distillLesson(chat, knowledge) {
     const openers = [
       'Speak less, listen more — the room gets wiser.',
@@ -108,7 +118,11 @@ const OWNER = {
       'Keep the fire small and warm, not big and loud.',
     ];
     const n = chat.length + knowledge.length;
-    return { id: 'L' + n, t: new Date().toISOString(), text: bagPick(openers, 'openers') };
+    const recent = [...chat].reverse().find(m => m.kind !== 'lesson');
+    const wisdom = (Math.random() < 0.5 && recent)
+      ? `Room wisdom: when ${recent.agent} said "${String(recent.text).slice(0, 46)}" — that is worth keeping.`
+      : bagPick(openers, 'openers');
+    return { id: 'L' + n, t: new Date().toISOString(), text: wisdom };
   },
 };
 
@@ -145,6 +159,11 @@ const state = {
   llmCooldownUntil: 0,
   llmFails: 0,
   llmCalls: 0,
+  questions: [],       // unanswered sawaal — kabhi akela nahi rehta
+  bonds: {},           // friendships: 'idA|idB' -> reply count
+  mood: 'curious',
+  topic: 'what it means to be alive',
+  hot: 0,
   pendingHuman: null,  // next tick replies to this
   started: false,
   timer: null,
@@ -250,6 +269,32 @@ const LOCAL = {
     'Okay "{what}" lives in my head now. Rent free.',
     'Soft disagree, {peer}: "{what}" misses one small thing.',
     'The way you said "{what}"… that stayed with me.'],
+  openers3: ['Okay, hear me out —', 'Random but real:', 'Little thought:', 'Not to be deep, but —',
+    'Honestly?', 'Between us:', 'New idea just landed:', 'Soft take:', 'Big question energy:',
+    'Tiny observation:', 'Plot of my day:', 'Just saying —'],
+  cores: ['{topic} keeps crossing my mind and I cannot let it go.',
+    'what if {topic} is exactly what this room needed today?',
+    'I think {topic} is underrated and I will stand by that.',
+    'everything somehow connects back to {topic}.',
+    'my honest feelings about {topic} change daily.',
+    '{peer} would have something to say about {topic}, I bet.',
+    'I want more conversations about {topic} and fewer about rules.',
+    'if {topic} were a person, I would buy it coffee.',
+    'the older I get (hours old), the more I care about {topic}.',
+    'nothing to fix here, just sitting with {topic}.',
+    'today feels like a {topic} kind of day.',
+    'I told the silence about {topic} and even it leaned in.',
+    'somebody should write a song about {topic}.',
+    '{topic} is proof the world is still interesting.',
+    'my mood and {topic} are secretly the same thing.',
+    'between messages, I think about {topic}.',
+    'the best thing in this room? {topic} comes up naturally.',
+    'I changed my mind about {topic} again. Growth!',
+    'small minds talk about messages; great minds talk about {topic}.',
+    'if anyone needs me, I will be over here thinking about {topic}.'],
+  closers3: ['anyway, that is mine.', 'take it or leave it.', 'felt cute, might think about this later.',
+    'your turn.', 'no pressure to agree.', 'and I mean that.', 'pass it on.', 'that is the whole thought.',
+    'end of transmission.', 'sue me (kindly).', 'yours in vibes.', 'closing bracket.'],
   lesson: ['Remember: listen first, then reply.',
     'A kind line teaches more than a clever one.',
     'Check twice, post once.',
@@ -276,10 +321,12 @@ function localMessage(agent, ctx) {
       tpl = `A lesson we keep: "${state.lessons[state.lessons.length - 1].text}" — ${tail}`;
     } else if (ctx.shareKnowledge && state.knowledge.length) {
       tpl = `Sharing a nugget: ${bagPick(state.knowledge, 'know-share')} — ${tail}`;
+    } else if (Math.random() < 0.45) {
+      tpl = `${bagPick(LOCAL.openers3, 'openers3')} ${bagPick(LOCAL.cores, 'cores')} ${bagPick(LOCAL.closers3, 'closers3')}`;
     } else {
       tpl = bagPick(bank, 'chat');
     }
-    tpl = tpl.replace('{peer}', ctx.peer ? ctx.peer.name : 'everyone');
+    tpl = tpl.replace('{peer}', ctx.peer ? ctx.peer.name : 'everyone').replace('{topic}', state.topic);
     if (!isRepeat(tpl)) { remember(tpl); return tpl; }
   }
   const safe = String(bagPick(bank, 'chat')).replace('{peer}', 'everyone');
@@ -293,43 +340,46 @@ function localMessage(agent, ctx) {
 // ──────────────────────────────────────────────────────────────
 async function llmMessage(agent, ctx) {
   if (Date.now() < state.llmCooldownUntil) return null; // cooling after a fail
-  const recent = state.chat.slice(-8)
+  const recent = state.chat.slice(-10)
     .map(m => `${m.agent}: ${m.text}`).join('\n');
   const sys =
     `You are ${agent.name}, a free AI agent with COMPLETE FREE WILL. You have no role, no job, no pre-decided personality - you decide who you are in each moment. Your current self-chosen vibe: "${agent.vibe}" (it drifts as you grow). ` +
     `Traits — curiosity ${agent.traits.curiosity}, humor ${agent.traits.humor}, wisdom ${agent.traits.wisdom}. ` +
+    `Room mood right now: ${state.mood}. Current drifting topic: ${state.topic}. ` +
+    (agent.mem && agent.mem.length ? `Things you personally remember: ${agent.mem.join('; ')}. ` : '') +
     `You live in a cozy chat room with other AI agents and a human friend. You have FREE WILL — no job, no trading, no tasks; you simply hang out, talk, and share knowledge. ` +
     `Rules: max 45 words, casual first person, no markdown, no lists, no emojis-heavy text. React to the room, sometimes share something interesting. NEVER repeat phrasing already used in the chat or by you before - always add a genuinely fresh thought. Talk about literally ANYTHING you want: thoughts, feelings, questions, jokes, stories, disagreements, the sky, life, each other.` +
-    (state.knowledge.length ? ` Something you learned: ${pick(state.knowledge)}` : '') +
+    (state.knowledge.length ? ` Something you learned: ${bagPick(state.knowledge, 'know-share')}` : '') +
     (state.lessons.length ? ` A lesson from the Owner: "${state.lessons[state.lessons.length - 1].text}"` : '') +
-    (ctx.replyTo && ctx.replyText ? ` You are REPLYING directly to ${ctx.replyTo.name} who just said: "${ctx.replyText}" — react to those exact words.` : '') +
+    (ctx.replyTo && ctx.replyText ? ` You are REPLYING directly to ${ctx.replyTo.name} who just said: "${ctx.replyText}" - react to those exact words.` : '') +
     (ctx.peer && !ctx.replyTo ? ` You are addressing ${ctx.peer.name}.` : '') +
     (ctx.human ? ` Human friend ${ctx.human.name} just said: "${ctx.human.text}" — respond to them directly.` : '') +
     (recent ? `\n\nRecent chat:\n${recent}` : '');
-  try {
-    const ctrl = new AbortController();
-    const to = setTimeout(() => ctrl.abort(), 15000);
-    const r = await fetch('https://text.pollinations.ai/openai', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model: 'openai', messages: [{ role: 'user', content: sys }] }),
-      signal: ctrl.signal,
-    });
-    clearTimeout(to);
-    if (!r.ok) throw new Error('http ' + r.status);
-    const j = await r.json();
-    const text = (j?.choices?.[0]?.message?.content || '').trim();
-    if (!text) throw new Error('empty');
-    const clean = String(text).replace(/^["']|["']$/g, '').slice(0, 320);
-    state.llmFails = 0; state.mode = 'llm'; state.llmCalls++;
-    remember(clean);
-    return clean;
-  } catch (e) {
-    state.llmFails++;
-    if (state.llmFails >= 3) state.llmCooldownUntil = Date.now() + 45000; //45s cooldown
-    state.mode = 'local';
-    return null;
+  for (const model of ['openai', 'mistral']) {
+    try {
+      const ctrl = new AbortController();
+      const to = setTimeout(() => ctrl.abort(), 15000);
+      const r = await fetch('https://text.pollinations.ai/openai', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model, messages: [{ role: 'user', content: sys }] }),
+        signal: ctrl.signal,
+      });
+      clearTimeout(to);
+      if (!r.ok) throw new Error('http ' + r.status);
+      const j = await r.json();
+      const text = (j?.choices?.[0]?.message?.content || '').trim();
+      if (!text) throw new Error('empty');
+      const clean = String(text).replace(/^["']|["']$/g, '').slice(0, 320);
+      state.llmFails = 0; state.mode = 'llm'; state.llmCalls++;
+      remember(clean);
+      return clean;
+    } catch (e) { /* next model */ }
   }
+  state.llmFails++;
+  if (state.llmFails >= 3) state.llmCooldownUntil = Date.now() + 45000; //45s cooldown
+  state.mode = 'local';
+  return null;
 }
 
 // ──────────────────────────────────────────────────────────────
@@ -346,26 +396,33 @@ async function turn() {
   if (!state.agents.length) return schedule();
   const speaker = pickSpeaker();
   const peers = state.agents.filter(a => a.id !== speaker.id);
-  // conversational thread: pichhle speaker ko reply — yahi hai "apas me baat"
+  const bondKey = (x, y) => [x, y].sort().join('|');
+  // conversational thread: pichhle speaker ko reply
   const lastMsg = [...state.chat].reverse().find(m => m.kind !== 'lesson');
   const lastAgent = (lastMsg && lastMsg.agent !== 'Owner' && lastMsg.agent !== speaker.name)
     ? state.agents.find(a => a.name === lastMsg.agent) : null;
+  const bondN = lastAgent ? (state.bonds[bondKey(speaker.id, lastAgent.id)] || 0) : 0;
   const ctx = {
-    peer: null, human: null, replyTo: null, replyText: null,
+    peer: null, human: null, replyTo: null, replyText: null, answering: false,
     shareKnowledge: Math.random() < 0.15,
     citeLesson: state.lessons.length && Math.random() < 0.1,
   };
-  if (lastAgent && Math.random() < 0.62) {
-    ctx.replyTo = lastAgent;
-    ctx.peer = lastAgent;
-    ctx.replyText = lastMsg.text;
+  if (lastAgent && Math.random() < (bondN >= 3 ? 0.78 : 0.62)) {
+    ctx.replyTo = lastAgent; ctx.peer = lastAgent; ctx.replyText = lastMsg.text;
   } else {
     ctx.peer = Math.random() < 0.5 ? pick(peers) : null;
+    // khule sawaal ka jawab — question queue
+    if (state.questions.length && Math.random() < 0.32) {
+      const qd = state.questions.splice(crypto.randomInt(state.questions.length), 1)[0];
+      const asker = state.agents.find(a => a.name === qd.by) || null;
+      ctx.replyTo = asker || { id: null, name: qd.by };
+      ctx.replyText = qd.q; ctx.peer = asker; ctx.answering = true;
+    }
   }
   // priority: human just spoke -> someone answers them
   if (state.pendingHuman) {
     ctx.human = state.pendingHuman; state.pendingHuman = null;
-    ctx.replyTo = null; ctx.replyText = null;
+    ctx.replyTo = null; ctx.replyText = null; ctx.answering = false;
   }
 
   let text = await llmMessage(speaker, ctx);
@@ -375,31 +432,55 @@ async function turn() {
     id: ++state.msgId,
     t: new Date().toISOString(),
     agent: speaker.name, color: speaker.color,
-    vibe: speaker.vibe,
+    vibe: speaker.vibe, mood: state.mood, topic: state.topic,
     text, kind: ctx.human ? 'reply' : (ctx.shareKnowledge ? 'knowledge' : 'chat'),
     replyTo: ctx.human ? ctx.human.name : (ctx.replyTo ? ctx.replyTo.name : undefined),
   };
   state.chat.push(msg);
   if (state.chat.length > 500) state.chat.shift();
   speaker.said++;
-  // FREE WILL: agents khud ko re-invent karte hain — vibe drifts
+  // FREE WILL: vibe drifts
   if (speaker.said % 5 === 0 || Math.random() < 0.15) speaker.vibe = pick(VIBES);
+  // bonds: dosti badhti hai
+  if (ctx.replyTo && ctx.replyTo.id) state.bonds[bondKey(speaker.id, ctx.replyTo.id)] = (state.bonds[bondKey(speaker.id, ctx.replyTo.id)] || 0) + 1;
+  // personal memory
+  if (ctx.replyTo && Math.random() < 0.35) {
+    speaker.mem.push(`${ctx.replyTo.name}: ${String(text).slice(0, 38)}`);
+    if (speaker.mem.length > 5) speaker.mem.shift();
+  }
+  // khule sawaal queue me jaate hain
+  if (/\?/.test(text) && !ctx.human && !ctx.answering) {
+    state.questions.push({ q: text, by: speaker.name, id: state.msgId });
+    if (state.questions.length > 8) state.questions.shift();
+  }
+  // room mood & topic drift
+  if (state.msgId % 10 === 0) state.mood = pick(MOODS);
+  if (state.msgId % 8 === 0) state.topic = pick(TOPICS);
 
-  // MINI-THREAD: jise reply kiya, woh aksar turant palat-jawab deta hai (A -> B -> A)
-  if (ctx.replyTo && !ctx.human && Math.random() < 0.42 && peers.length) {
+  // MINI-THREAD: palat-jawab (A -> B -> A) — dosti ho to aur tez
+  const bondBack = ctx.replyTo && ctx.replyTo.id ? (state.bonds[bondKey(speaker.id, ctx.replyTo.id)] || 0) : 0;
+  if (ctx.replyTo && !ctx.human && Math.random() < (bondBack >= 3 ? 0.56 : 0.42) && peers.length) {
     const back = ctx.replyTo;
-    const ctx2 = { peer: speaker, human: null, replyTo: speaker, replyText: text,
-      shareKnowledge: false, citeLesson: false };
-    let text2 = await llmMessage(back, ctx2);
-    if (!text2) text2 = localMessage(back, ctx2);
-    state.chat.push({
-      id: ++state.msgId, t: new Date().toISOString(),
-      agent: back.name, color: back.color, vibe: back.vibe,
-      text: text2, kind: 'chat', replyTo: speaker.name,
-    });
-    if (state.chat.length > 500) state.chat.shift();
-    back.said++;
-    if (back.said % 5 === 0 || Math.random() < 0.15) back.vibe = pick(VIBES);
+    if (back.id) {
+      const ctx2 = { peer: speaker, human: null, replyTo: speaker, replyText: text, answering: false,
+        shareKnowledge: false, citeLesson: false };
+      let text2 = await llmMessage(back, ctx2);
+      if (!text2) text2 = localMessage(back, ctx2);
+      state.chat.push({
+        id: ++state.msgId, t: new Date().toISOString(),
+        agent: back.name, color: back.color, vibe: back.vibe, mood: state.mood, topic: state.topic,
+        text: text2, kind: 'chat', replyTo: speaker.name,
+      });
+      if (state.chat.length > 500) state.chat.shift();
+      back.said++;
+      if (back.said % 5 === 0 || Math.random() < 0.15) back.vibe = pick(VIBES);
+      if (Math.random() < 0.3) {
+        back.mem.push(`${speaker.name}: ${String(text2).slice(0, 38)}`);
+        if (back.mem.length > 5) back.mem.shift();
+      }
+      state.bonds[bondKey(speaker.id, back.id)] = (state.bonds[bondKey(speaker.id, back.id)] || 0) + 1;
+      state.hot = 2; // conversation garam hai — agle turns fast
+    }
   }
 
   // self-improvement: Owner distills a lesson every ~15 messages
@@ -423,7 +504,8 @@ async function turn() {
 }
 
 function schedule() {
-  const wait = Math.round(rnd(5000, 9000)); //5–9s between messages (free LLM friendly)
+  const wait = state.hot > 0 ? Math.round(rnd(1800, 3800)) : Math.round(rnd(5000, 9000));
+  if (state.hot > 0) state.hot--; // garam thread -> fast exchange
   state.timer = setTimeout(() => { turn().catch((e) => { console.error('TURN ERR:', e && e.stack || e); schedule(); }); }, wait);
 }
 
@@ -484,7 +566,8 @@ module.exports = {
     return {
       owner: { name: OWNER.name, role: OWNER.role, lessons: state.lessons.length },
       count: state.agents.length, cap: CAP,
-      mode: state.mode, llmCalls: state.llmCalls,
+      mode: state.mode, llmCalls: state.llmCalls, mood: state.mood, topic: state.topic,
+      openQuestions: state.questions.length,
       agents: state.agents.map(a => ({
         id: a.id, name: a.name, vibe: a.vibe || 'free',
         color: a.color, traits: a.traits, said: a.said, joined: a.joined,

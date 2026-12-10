@@ -115,6 +115,9 @@
       setVal('agTotal', c.total);
       setVal('agKnowledge', (c.knowledge || []).length);
       setVal('agBuffered', 'buffer ' + c.buffered + '/' + 500);
+      setVal('agMood', a.mood || '—');
+      setVal('agTopic', a.topic || '—');
+      setVal('agQ', a.openQuestions != null ? a.openQuestions : '—');
 
       $('roster').innerHTML = a.agents.slice(0, 40).map(function (x) {
         return '<span class="a"><span class="dotc" style="background:' + esc(x.color) + '"></span>' +
