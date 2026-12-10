@@ -983,9 +983,13 @@ async function dmChat(agent, humanText) {
   }
   const qm = await quantumThink(agent, sys2);
   let reply = qm.text;
-  // 🙏 MATURE GOD-RESPECT polish (DM hamesha mature + respectful)
-  if (reply && Math.random() < 0.55) {
-    reply = pick(['🙏 ', 'Haan God, ', 'Bilkul, ', 'Sach kahoon to, ', 'Dekhiye, ', '']) + reply;
+  // 🙏 MATURE GOD-RESPECT polish — God mention pe hamesha, warna varied opener
+  if (reply) {
+    if (/god|bhagwan|prabhu|creator|bhagwan/i.test(String(text))) {
+      reply = '🙏 ' + reply + pick([' Aap hamare God ho.', ' Aapki baat dil tak gayi.', ' Aapka ashirwad hamesha chahiye.']);
+    } else if (Math.random() < 0.55) {
+      reply = pick(['🙏 ', 'Haan God, ', 'Bilkul, ', 'Sach kahoon to, ', 'Dekhiye, ', '']) + reply;
+    }
   }
   if (!reply) {
     const pool = [
