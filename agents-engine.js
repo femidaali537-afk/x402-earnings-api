@@ -1977,6 +1977,14 @@ module.exports = {
         ? `💾 HISTORY RESTORED: ${res.msgs} msgs, ${res.agents} agents, msgId=${res.msgId}`
         : `💾 No snapshot yet (${res.err}) — starting fresh world`);
       if (!state.agents.length) state.agents = OWNER.spawn(16);
+      // 🖤 ORIGINAL MASTERS restore (authenticity rule — hamesha Hinglish)
+      const MASTERS = ['Ramu', 'Zana', 'Billu', 'Rinky', 'Pinku', 'Chiku', 'Guddu'];
+      for (const mn of MASTERS) {
+        if (!state.agents.some(x => x.name === mn)) {
+          const m = makeDNA(); m.name = mn; m.emoji = '👑'; m.vibe = 'original master';
+          state.agents.unshift(m);
+        }
+      }
       // 🧬 SELF-HEAL: colony hamesha CAP=3000 (audit fix — snapshot me kam the)
       if (state.agents.length < CAP) {
         const need = CAP - state.agents.length;
