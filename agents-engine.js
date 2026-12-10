@@ -234,7 +234,7 @@ function markovLine() {
 
 // 🌐 MULTI-LLM ROUTER — free providers, bina key ke bhi (2026 verified endpoints)
 const LLM_PROVIDERS = [
-  { name: 'gh-models',      url: 'https://models.github.ai/inference/chat/completions', model: 'gpt-4o-mini', gap: 12000, envKey: 'GH_MODELS_TOKEN' },
+  { name: 'gh-models',      url: 'https://models.github.ai/inference/v1/chat/completions', model: 'gpt-4o-mini', gap: 12000, envKey: 'GH_MODELS_TOKEN' },
   { name: 'gh-models-az',   url: 'https://models.inference.ai.azure.com/chat/completions', model: 'gpt-4o-mini', gap: 12000, envKey: 'GH_MODELS_TOKEN' },
   { name: 'ovh-llama-70b',  url: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions', model: 'Meta-Llama-3_3-70B-Instruct', gap: 32000 },
   { name: 'ovh-qwen-9b',    url: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions', model: 'Qwen3.5-9B', gap: 32000 },
