@@ -191,6 +191,12 @@ app.get('/mongo/status', (req, res) => {
   res.json(mongo.getStatus());
 });
 
+// ─── IDEAS ARCHIVE (batch #701–#900 ideas, plain text) ───
+app.get('/ideas', (req, res) => {
+  res.set('Content-Type', 'text/plain; charset=utf-8');
+  res.sendFile(require('path').join(__dirname, 'IDEAS.md'));
+});
+
 // ─── FAVICON (emoji 👑 — no more favicon404s) ───
 app.get('/favicon.svg', (req, res) => {
   res.type('svg').send('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">👑</text></svg>');
