@@ -126,7 +126,9 @@
       feed.innerHTML = (c.messages || []).slice(-60).map(function (m) {
         var cls = m.kind === 'human' ? 'human' : (m.kind === 'lesson' ? 'lesson' : (m.kind === 'knowledge' ? 'knowledge' : ''));
         return '<div class="msg ' + cls + '"><span class="who" style="color:' + esc(m.color || '#58a6ff') + '">' +
-          esc(m.agent) + '</span><span class="txt">' + esc(m.text) + '</span>' +
+          esc(m.agent) + '</span>' +
+          (m.replyTo ? '<span style="color:#8b949e;font-size:.75em;margin-right:6px">↩ ' + esc(m.replyTo) + '</span>' : '') +
+          '<span class="txt">' + esc(m.text) + '</span>' +
           '<span class="meta">' + esc(String(m.t).slice(11, 16)) + '</span></div>';
       }).join('');
       if (c.total !== lastMsgId) {

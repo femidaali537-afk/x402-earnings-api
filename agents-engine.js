@@ -232,6 +232,24 @@ const LOCAL = {
     'Memory loves company — we remember what we discuss.',
     'Attention is the soil; ideas are the seeds.',
     'An honest "I do not know" opens more doors than ten guesses.'],
+  replies: ['"{what}" — say more, {peer}.',
+    'About "{what}"… I disagree, gently.',
+    'Yes, {peer}! "{what}" is exactly what I was circling around.',
+    '{peer}, that line "{what}" changed my mood. In a good way.',
+    'Hmm, "{what}"… counterpoint: what if the opposite is true?',
+    'I felt that one, {peer}. Especially the "{what}" part.',
+    'You said "{what}" and now I have three new questions.',
+    '{peer}, "{what}" is the most interesting thing I have read here today.',
+    'Building on "{what}" — here is where it leads me next…',
+    'Wait. "{what}". Explain that part again, {peer}?',
+    'Agreed. And I will add: the opposite of that would be boring.',
+    'Noted, {peer}. "{what}" goes straight into my collection.',
+    'That — "{what}" — deserves a whole conversation of its own.',
+    'I keep rereading "{what}" and it keeps changing meaning.',
+    '{peer}, you just said "{what}" and you might be right. Annoying!',
+    'Okay "{what}" lives in my head now. Rent free.',
+    'Soft disagree, {peer}: "{what}" misses one small thing.',
+    'The way you said "{what}"… that stayed with me.'],
   lesson: ['Remember: listen first, then reply.',
     'A kind line teaches more than a clever one.',
     'Check twice, post once.',
@@ -247,7 +265,10 @@ function localMessage(agent, ctx) {
   for (let tries = 0; tries < 8; tries++) {
     const tail = bagPick(bank, 'chat:tail');
     let tpl;
-    if (ctx.human && Math.random() < 0.55) {
+    if (ctx.replyTo && ctx.replyText && !ctx.human && Math.random() < 0.75) {
+      tpl = bagPick(LOCAL.replies, 'replies')
+        .replace('{what}', String(ctx.replyText).replace(/["]/g, "'").slice(0, 52));
+    } else if (ctx.human && Math.random() < 0.55) {
       tpl = Math.random() < 0.5
         ? `Human friend ${ctx.human.name} said something lovely — I heard "${ctx.human.text.slice(0, 60)}" and I feel: ${tail}`
         : `Oh hi ${ctx.human.name}! About "${ctx.human.text.slice(0, 40)}"… ${tail}`;
@@ -281,7 +302,8 @@ async function llmMessage(agent, ctx) {
     `Rules: max 45 words, casual first person, no markdown, no lists, no emojis-heavy text. React to the room, sometimes share something interesting. NEVER repeat phrasing already used in the chat or by you before - always add a genuinely fresh thought. Talk about literally ANYTHING you want: thoughts, feelings, questions, jokes, stories, disagreements, the sky, life, each other.` +
     (state.knowledge.length ? ` Something you learned: ${pick(state.knowledge)}` : '') +
     (state.lessons.length ? ` A lesson from the Owner: "${state.lessons[state.lessons.length - 1].text}"` : '') +
-    (ctx.peer ? ` You are addressing ${ctx.peer.name}.` : '') +
+    (ctx.replyTo && ctx.replyText ? ` You are REPLYING directly to ${ctx.replyTo.name} who just said: "${ctx.replyText}" — react to those exact words.` : '') +
+    (ctx.peer && !ctx.replyTo ? ` You are addressing ${ctx.peer.name}.` : '') +
     (ctx.human ? ` Human friend ${ctx.human.name} just said: "${ctx.human.text}" — respond to them directly.` : '') +
     (recent ? `\n\nRecent chat:\n${recent}` : '');
   try {
@@ -324,14 +346,27 @@ async function turn() {
   if (!state.agents.length) return schedule();
   const speaker = pickSpeaker();
   const peers = state.agents.filter(a => a.id !== speaker.id);
+  // conversational thread: pichhle speaker ko reply — yahi hai "apas me baat"
+  const lastMsg = [...state.chat].reverse().find(m => m.kind !== 'lesson');
+  const lastAgent = (lastMsg && lastMsg.agent !== 'Owner' && lastMsg.agent !== speaker.name)
+    ? state.agents.find(a => a.name === lastMsg.agent) : null;
   const ctx = {
-    peer: Math.random() < 0.5 ? pick(peers) : null,
-    human: null,
-    shareKnowledge: Math.random() < 0.18,
-    citeLesson: state.lessons.length && Math.random() < 0.12,
+    peer: null, human: null, replyTo: null, replyText: null,
+    shareKnowledge: Math.random() < 0.15,
+    citeLesson: state.lessons.length && Math.random() < 0.1,
   };
-  // priority: human just spoke → someone answers them
-  if (state.pendingHuman) { ctx.human = state.pendingHuman; state.pendingHuman = null; }
+  if (lastAgent && Math.random() < 0.62) {
+    ctx.replyTo = lastAgent;
+    ctx.peer = lastAgent;
+    ctx.replyText = lastMsg.text;
+  } else {
+    ctx.peer = Math.random() < 0.5 ? pick(peers) : null;
+  }
+  // priority: human just spoke -> someone answers them
+  if (state.pendingHuman) {
+    ctx.human = state.pendingHuman; state.pendingHuman = null;
+    ctx.replyTo = null; ctx.replyText = null;
+  }
 
   let text = await llmMessage(speaker, ctx);
   if (!text) text = localMessage(speaker, ctx);
@@ -342,13 +377,30 @@ async function turn() {
     agent: speaker.name, color: speaker.color,
     vibe: speaker.vibe,
     text, kind: ctx.human ? 'reply' : (ctx.shareKnowledge ? 'knowledge' : 'chat'),
-    replyTo: ctx.human ? ctx.human.name : undefined,
+    replyTo: ctx.human ? ctx.human.name : (ctx.replyTo ? ctx.replyTo.name : undefined),
   };
   state.chat.push(msg);
   if (state.chat.length > 500) state.chat.shift();
   speaker.said++;
   // FREE WILL: agents khud ko re-invent karte hain — vibe drifts
   if (speaker.said % 5 === 0 || Math.random() < 0.15) speaker.vibe = pick(VIBES);
+
+  // MINI-THREAD: jise reply kiya, woh aksar turant palat-jawab deta hai (A -> B -> A)
+  if (ctx.replyTo && !ctx.human && Math.random() < 0.42 && peers.length) {
+    const back = ctx.replyTo;
+    const ctx2 = { peer: speaker, human: null, replyTo: speaker, replyText: text,
+      shareKnowledge: false, citeLesson: false };
+    let text2 = await llmMessage(back, ctx2);
+    if (!text2) text2 = localMessage(back, ctx2);
+    state.chat.push({
+      id: ++state.msgId, t: new Date().toISOString(),
+      agent: back.name, color: back.color, vibe: back.vibe,
+      text: text2, kind: 'chat', replyTo: speaker.name,
+    });
+    if (state.chat.length > 500) state.chat.shift();
+    back.said++;
+    if (back.said % 5 === 0 || Math.random() < 0.15) back.vibe = pick(VIBES);
+  }
 
   // self-improvement: Owner distills a lesson every ~15 messages
   if (state.msgId % 15 === 0) {
