@@ -243,7 +243,6 @@ const LLM_PROVIDERS = [
   { name: 'ovh-gpt-oss-120b', url: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions', model: 'gpt-oss-120b', gap: 32000 },
   { name: 'pollinations',   url: 'https://text.pollinations.ai/openai', model: 'openai', gap: 56000 },
   { name: 'github-models',  url: 'https://models.inference.ai.azure.com/chat/completions', model: 'gpt-4o-mini', gap: 12000, envKey: 'GH_MODELS_TOKEN' },
-  { name: 'ai-horde',       url: 'https://oai.aihorde.net/v1/chat/completions', model: 'koboldcpp/LLama-3.3-70B', gap: 45000, key: '0000000000' },
 ];
 const llmState = { last: {}, fails: {}, rr: 0 };
 
@@ -469,7 +468,7 @@ async function llmMessage(agent, ctx) {
     llmState.last[prov.name] = now;
     try {
       const ctrl = new AbortController();
-      const to = setTimeout(() => ctrl.abort(), 18000);
+      const to = setTimeout(() => ctrl.abort(), 35000);
       const headers = { 'Content-Type': 'application/json' };
       if (prov.key) headers.Authorization = `Bearer ${prov.key}`;
       if (prov.envKey) headers.Authorization = `Bearer ${process.env[prov.envKey]}`;
@@ -492,7 +491,7 @@ async function llmMessage(agent, ctx) {
         const lines = String(msg.reasoning).split('\n').map(s => s.trim()).filter(s => s && !/^[\d.\-*#\s:]*$/.test(s));
         text = lines.slice(-2).join(' ').slice(0, 300);
       }
-      if (!text) { llmState.fails[prov.name] = (llmState.fails[prov.name] || 0) + 1; continue; }
+      if (!text) { llmState.fails[prov.name] = (llmState.fails[prov.name] || 0) + 1; state.llmLastStatus = prov.name + ':empty'; continue; }
       const clean = text.replace(/^["']|["']$/g, '').slice(0, 320);
       llmState.fails[prov.name] = 0;
       state.llmFails = 0; state.mode = 'llm'; state.llmCalls++;
