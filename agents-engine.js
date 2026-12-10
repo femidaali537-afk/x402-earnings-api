@@ -1930,7 +1930,7 @@ module.exports = {
       (a.name || '').toLowerCase().includes(s) ||
       (a.vibe || '').toLowerCase().includes(s) ||
       (a.mood || '').toLowerCase().includes(s) ||
-      (a.traits || []).some(t => String(t).toLowerCase().includes(s))
+      String(a.traits || '').toLowerCase().includes(s)
     ).slice(0, 12);
     return { results: hits.map(a => ({ id: a.id, name: a.name, vibe: a.vibe, emoji: a.emoji, mood: a.mood, traits: a.traits, said: a.said })) };
   },
