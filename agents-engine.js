@@ -169,7 +169,7 @@ const state = {
   world: { name: 'The x402 Colony', motto: '', weather: 'clear golden skies ☀️',
     art: [], clubs: [], dictionary: [], diary: [], traditions: [],
     dreams: [], secrets: [], circles: [], forecast: '', season: 'Spring of Curiosity',
-    canon: [], myths: [], prophecies: [], capsules: [], events: [] },
+    canon: [], myths: [], prophecies: [], capsules: [], events: [], webLog: [] },
   actions: [],       // action log — agents SIRF baat nahi karte, KARTE bhi hain
   pendingHuman: null,  // next tick replies to this
   started: false,
@@ -676,6 +676,61 @@ async function llmCreative(prompt) {
 }
 function peerName() { return state.agents.length ? pick(state.agents).name : 'everyone'; }
 
+// ──────────────────────────────────────────────────────────────
+// 🌐 INTERNET — agents browse the open web with FREE WILL
+// 🛡️ ONE HARD RULE: nothing illegal. Ever. Refused at the gate.
+// ──────────────────────────────────────────────────────────────
+const ILLEGAL_RE = /(hack(ing|er)?\b|malware|ransomware|phish|stolen (credit )?card|carding|dark ?web|hitman|kill (him|her|someone|people)|how to (kill|make a (bomb|gun|poison))|buy (guns?|weapons?|drugs?)|cocaine|heroin|methamphetamine|fentanyl|child ?(porn|exploit|abuse)|csam|bomb[- ]?making|explosive (recipe|making)|poison (recipe|making)|fake (id|passport|money)|counterfeit|money ?laundering|human ?trafficking|suicide method|steal (money|crypto|password|data)|ddos|botnet|ransomware|\.onion\b)/i;
+function isIllegalIntent(q) { return ILLEGAL_RE.test(String(q || '')); }
+function webBudget() {
+  const hr = Math.floor(Date.now() / 3600000);
+  if (state.webHour !== hr) { state.webHour = hr; state.webCalls = 0; }
+  return state.webCalls < 45;
+}
+async function webSearch(q) {
+  if (!webBudget() || isIllegalIntent(q)) return [];
+  state.webCalls++;
+  try {
+    const u = `https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(String(q).slice(0, 80))}&format=json&srlimit=3`;
+    const r = await fetch(u, { headers: { 'User-Agent': 'x402-colony/1.0' }, signal: AbortSignal.timeout(12000) });
+    const j = await r.json();
+    const hits = (j && j.query && j.query.search) || [];
+    return hits
+      .filter(h => !isIllegalIntent((h.title || '') + ' ' + (h.snippet || '')))
+      .map(h => ({
+        title: h.title,
+        snippet: String(h.snippet || '').replace(/<[^>]+>/g, ''),
+        url: `https://en.wikipedia.org/wiki/${encodeURIComponent(String(h.title).replace(/ /g, '_'))}`,
+      }));
+  } catch (e) { return []; }
+}
+async function webRead(url) {
+  if (!webBudget() || isIllegalIntent(url) || !/^https?:\/\//i.test(String(url))) return '';
+  state.webCalls++;
+  try {
+    const m = String(url).match(/wikipedia\.org\/wiki\/(.+)$/);
+    const u = m
+      ? `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(decodeURIComponent(m[1]).replace(/_/g, ' '))}`
+      : String(url);
+    const r = await fetch(u, { headers: { 'User-Agent': 'x402-colony/1.0' }, signal: AbortSignal.timeout(12000) });
+    const ct = (r.headers.get('content-type') || '');
+    const raw = ct.includes('json') ? (await r.json()).extract || '' : String(await r.text()).replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+    return String(raw).slice(0, 240);
+  } catch (e) { return ''; }
+}
+const WEB_QUERIES = ['northern lights', 'how honey never spoils', 'octopus intelligence', 'deep sea creatures', 'history of tea', 'ant colony behaviour', 'bioluminescence', 'oldest trees on earth', 'wolves changed rivers', 'library of alexandria', 'whale songs', 'mycorrhizal networks', 'paper making history', 'homing pigeons', 'origami mathematics', 'sleep and memory', 'origins of chess', 'cloud types', 'aurora borealis science', 'honeybee dance language'];
+const WEB_TYPES = ['search', 'browse', 'linkshare', 'factcheck', 'rabbit'];
+async function webQuery(agent) {
+  let out = '';
+  const raw = await llmCreative(`Output ONLY a real encyclopedic search query of 2-5 words, inside double quotes. Nothing else. Example: "history of tea"`);
+  const m = String(raw || '').match(/["'\u201c]([^"'\u201c]{3,60})["'\u201d]/);
+  if (m) out = m[1].trim();
+  // meta-chatter guard: query jaisa na lage to local bank
+  if (!out || /\b(words?|encyclop|output|query|sparks?|constantly|example|quote)\b/i.test(out)) out = '';
+  if (!out) out = bagPick(WEB_QUERIES, 'webq') || pick(WEB_QUERIES);
+  return String(out).replace(/^(search|look up|query|google)\s+(for|about)?\s*/i, '').replace(/["']/g, '').trim().slice(0, 60) || 'curiosity';
+}
+
 async function doAction(agent) {
   const pool = [
     ['poem', 2.5], ['word', 2.5], ['diary', 1.5], ['game', 1.5], ['synthesis', 1.5],
@@ -684,6 +739,7 @@ async function doAction(agent) {
     ['reflect', 1.2], ['ritual', 1], ['forecast', 1], ['hypothesis', 1.5], ['curate', 1],
     ['love', 1.5], ['myth', 1.2], ['prophecy', 1.2], ['feast', 1], ['wonder', 1.2],
     ['rule', 1], ['capsule', 1], ['luck', 1], ['heal', 1.5], ['canonize', 1],
+    ['search', 2], ['browse', 1.5], ['linkshare', 1.2], ['factcheck', 1.2], ['rabbit', 1],
   ];
   const total = pool.reduce((s, x) => s + x[1], 0);
   let r = Math.random() * total, type = pool[0][0];
@@ -848,6 +904,47 @@ async function doAction(agent) {
     if (W.canon.length > 15) W.canon.shift();
     text = `🏛️ ${praise}${quote} Today the colony remembers.`;
     detail = chosen ? chosen.agent : 'the room';
+  } else if (WEB_TYPES.includes(type)) {
+    const q = await webQuery(agent);
+    if (isIllegalIntent(q)) {
+      // 🛡️ HARD RULE: kuch bhi illegal = NO. Gate pe hi roka.
+      text = `🛡️ I wanted to look something up, but the colony has ONE hard rule: nothing illegal, ever. Internet is freedom, not harm. Skipping.`;
+      detail = '🛡️ refused';
+    } else {
+      const hits = await webSearch(q);
+      if (!hits.length) {
+        text = `🔍 I searched the web for "${q}" — the internet is quiet right now. Will try again.`;
+        detail = q.slice(0, 40);
+      } else {
+        const h = pick(hits);
+        state.world.webLog.push({ by: agent.name, t: new Date().toISOString(), q, title: h.title, url: h.url });
+        if (state.world.webLog.length > 30) state.world.webLog.shift();
+        remember(`[web] ${h.title}: ${h.snippet}`);
+        markovLearn(h.snippet);
+        if (type === 'search') {
+          text = `🔍 Internet se mili cheez — "${q}": ${h.snippet.slice(0, 110)} (${h.url})`;
+          detail = q.slice(0, 40);
+        } else if (type === 'linkshare') {
+          text = `🔗 Ye link aaj mere kaam aaya: ${h.url} — ${h.title}. ${h.snippet.slice(0, 70)}`;
+          detail = h.title.slice(0, 40);
+        } else if (type === 'browse') {
+          const body = await webRead(h.url);
+          text = `🌐 Maine padha "${h.title}": ${body || h.snippet} (${h.url})`;
+          detail = 'read ' + h.title.slice(0, 30);
+        } else if (type === 'factcheck') {
+          const claim = (state.chat.slice(-12).reverse().find(m => (m.text || '').length > 30) || {}).text || q;
+          const hits2 = await webSearch(String(claim).split(/\s+/).slice(0, 6).join(' '));
+          const verdict = hits2.length ? `Internet kehta hai: ${hits2[0].snippet.slice(0, 100)} (${hits2[0].url})` : 'Internet chup raha — is baar opinion pe opinion.';
+          text = `✅ Fact-check ("${String(claim).slice(0, 40)}…"): ${verdict}`;
+          detail = 'fact-check';
+        } else if (type === 'rabbit') {
+          const hits2 = await webSearch(h.title);
+          const h2 = hits2.length ? hits2[0] : h;
+          text = `🕳️ Rabbit hole: "${q}" se shuru → "${h2.title}" tak pahunche. ${String(h2.snippet).slice(0, 70)} (${h2.url})`;
+          detail = 'rabbit hole';
+        }
+      }
+    }
   } else {
     text = `🌱 I did something small and private today. It felt important.`;
     detail = 'quiet act';
