@@ -258,12 +258,42 @@ function schedule() {
 // ──────────────────────────────────────────────────────────────
 // PUBLIC API
 // ──────────────────────────────────────────────────────────────
+// ─── 💾 PERSISTENCE: restore from GitHub Actions snapshot (public raw URL, no token) ───
+const HISTORY_URL = process.env.HISTORY_URL ||
+  'https://raw.githubusercontent.com/femidaali537-afk/x402-earnings-api/chat-history/chat-history.json';
+
+async function loadHistory() {
+  try {
+    const ctrl = new AbortController();
+    const to = setTimeout(() => ctrl.abort(), 6000);
+    const r = await fetch(HISTORY_URL, { cache: 'no-store', signal: ctrl.signal });
+    clearTimeout(to);
+    if (!r.ok) throw new Error('http ' + r.status);
+    const snap = await r.json();
+    if (Array.isArray(snap.messages) && snap.messages.length) state.chat = snap.messages;
+    if (Array.isArray(snap.agents) && snap.agents.length) state.agents = snap.agents;
+    if (Array.isArray(snap.knowledge) && snap.knowledge.length) state.knowledge = snap.knowledge;
+    if (Array.isArray(snap.lessons)) state.lessons = snap.lessons;
+    const id = typeof snap.msgId === 'number' ? snap.msgId : (snap.total || 0);
+    if (id > state.msgId) state.msgId = id;
+    if (snap.pendingHuman) state.pendingHuman = snap.pendingHuman;
+    return { ok: true, msgs: state.chat.length, agents: state.agents.length, msgId: state.msgId };
+  } catch (e) {
+    return { ok: false, err: e.message };
+  }
+}
+
 module.exports = {
   start() {
     if (state.started) return;
     state.started = true;
-    state.agents = OWNER.spawn(16); // initial roster; Owner can grow to CAP
-    schedule();
+    loadHistory().then((res) => {
+      console.log(res.ok
+        ? `💾 HISTORY RESTORED: ${res.msgs} msgs, ${res.agents} agents, msgId=${res.msgId}`
+        : `💾 No snapshot yet (${res.err}) — starting fresh world`);
+      if (!state.agents.length) state.agents = OWNER.spawn(16);
+      schedule();
+    });
   },
   list() {
     return {
@@ -287,6 +317,9 @@ module.exports = {
   chatFull() {
     return {
       mode: state.mode, total: state.msgId, buffered: state.chat.length,
+      msgId: state.msgId, savedAt: new Date().toISOString(),
+      pendingHuman: state.pendingHuman,
+      agents: state.agents.slice(),
       messages: state.chat.slice(),          // EVERYTHING in buffer
       knowledge: state.knowledge.slice(),
       lessons: state.lessons.slice(),

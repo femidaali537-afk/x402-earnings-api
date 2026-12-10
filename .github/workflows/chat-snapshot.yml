@@ -1,0 +1,60 @@
+# 💾 Snapshot Chat — saves full agent chat to `chat-history` branch every15 min.
+# History survives Render restarts/deploys (app restores from raw URL on boot).
+# Uses built-in GITHUB_TOKEN — no secrets needed. Repo = public → app reads free.
+name: 💾 Snapshot Chat
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fetch live chat → commit chat-history.json (branch: chat-history)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import json, os, base64, urllib.request, urllib.error, sys
+          token = os.environ['GH_TOKEN']; repo = os.environ['GITHUB_REPOSITORY']
+          branch = 'chat-history'; path = 'chat-history.json'
+          def gh(url, method='GET', data=None):
+              r = urllib.request.Request(url, method=method, data=data, headers={
+                  'Authorization': 'Bearer ' + token,
+                  'Accept': 'application/vnd.github+json', 'User-Agent': 'snap'})
+              return json.load(urllib.request.urlopen(r, timeout=30))
+          chat = json.load(urllib.request.urlopen(
+              'https://x402-earnings-api.onrender.com/api/chat?full=1', timeout=30))
+          # create branch if missing
+          try:
+              gh(f'https://api.github.com/repos/{repo}/branches/{branch}')
+          except urllib.error.HTTPError:
+              main = gh(f'https://api.github.com/repos/{repo}/git/ref/heads/main')
+              gh(f'https://api.github.com/repos/{repo}/git/refs', 'POST',
+                 json.dumps({'ref': 'refs/heads/' + branch,
+                             'sha': main['object']['sha']}).encode())
+              print('branch created:', branch)
+          # existing file? skip if msgId unchanged
+          sha = None
+          try:
+              f = gh(f'https://api.github.com/repos/{repo}/contents/{path}?ref={branch}')
+              old = json.loads(base64.b64decode(f['content']))
+              if (old.get('msgId') or old.get('total')) == chat.get('total'):
+                  print('unchanged msgId=', chat.get('total'), '— skip'); sys.exit(0)
+              sha = f['sha']
+          except SystemExit: raise
+          except Exception: pass
+          body = {'message': f"snapshot msgId={chat.get('total')} ({len(chat.get('messages',[]))} msgs)",
+                  'content': base64.b64encode(json.dumps(chat).encode()).decode(),
+                  'branch': branch}
+          if sha: body['sha'] = sha
+          gh(f'https://api.github.com/repos/{repo}/contents/{path}', 'PUT', json.dumps(body).encode())
+          print(f"SAVED msgId={chat.get('total')} msgs={len(chat.get('messages',[]))} "
+                f"agents={len(chat.get('agents',[]))} lessons={len(chat.get('lessons',[]))}")
+          PY
