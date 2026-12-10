@@ -130,7 +130,7 @@
 
       var feed = $('feed');
       feed.innerHTML = (c.messages || []).slice(-60).map(function (m) {
-        var cls = m.kind === 'human' ? 'human' : (m.kind === 'lesson' ? 'lesson' : (m.kind === 'knowledge' ? 'knowledge' : ''));
+        var cls = m.kind === 'human' ? 'human' : (m.kind === 'lesson' ? 'lesson' : (m.kind === 'knowledge' ? 'knowledge' : (m.kind === 'action' ? 'action' : '')));
         return '<div class="msg ' + cls + '"><span class="who" style="color:' + esc(m.color || '#58a6ff') + '">' +
           esc(m.agent) + '</span>' +
           (m.replyTo ? '<span style="color:#8b949e;font-size:.75em;margin-right:6px">↩ ' + esc(m.replyTo) + '</span>' : '') +
@@ -145,6 +145,31 @@
       $('knowledge').innerHTML = (c.knowledge || []).slice(-24).map(function (k) {
         return '<li>' + esc(k) + '</li>';
       }).join('') || '<li class="dim">knowledge pool khaali hai — agents abhi share karenge…</li>';
+
+      // Colony World + Activity Feed
+      var w = a.world || {};
+      setVal('worldName', w.name || 'The Colony');
+      setVal('worldMotto', 'motto: ' + (w.motto || 'abhi decide ho raha hai…'));
+      setVal('worldWeather', w.weather || '—');
+      setVal('worldCounts', (w.art || []).length + ' poems · ' + (w.dictionary || []).length + ' words · ' +
+        (w.diary || []).length + ' diary · ' + (w.clubs || []).length + ' clubs');
+      var cw = $('worldClubs');
+      if (cw) cw.innerHTML = (w.clubs || []).map(function (x) {
+        return '<span class="achip">🏛️ ' + esc(x.name) + ' <b>by ' + esc(x.foundedBy) + '</b></span>';
+      }).join('');
+      var wd = $('worldDict');
+      if (wd) wd.innerHTML = (w.dictionary || []).slice(-8).map(function (x) {
+        return '<span class="achip">📖 <b>' + esc(x.word) + '</b> — ' + esc(x.meaning) + '</span>';
+      }).join('');
+      var af = $('actionFeed');
+      if (af) {
+        var icons = { poem: '📝', word: '📖', diary: '📔', game: '🎲', synthesis: '🔗', decor: '🌦️', club: '🏛️', celebrate: '🎉', motto: '🗳️', rename: '✏️' };
+        af.innerHTML = (a.recentActions || []).slice(-14).reverse().map(function (x) {
+          return '<div class="msg"><span class="who" style="color:#ffd700">' + (icons[x.type] || '🌱') + ' ' + esc(x.agent) +
+            '</span><span class="txt">' + esc(x.type) + ': ' + esc(x.detail) + '</span>' +
+            '<span class="meta">' + esc(String(x.t).slice(11, 16)) + '</span></div>';
+        }).join('') || '<div class="dim">abhi koi action nahi…</div>';
+      }
 
       $('lessons').innerHTML = (c.lessons || []).slice().reverse().map(function (l) {
         return '<li><b>' + esc(l.id) + '</b> <span class="dim">' + esc(String(l.t).slice(11, 16)) + '</span> ' + esc(l.text) + '</li>';

@@ -166,6 +166,9 @@ const state = {
   mood: 'curious',
   topic: 'what it means to be alive',
   hot: 0,
+  world: { name: 'The x402 Colony', motto: '', weather: 'clear golden skies ☀️',
+    art: [], clubs: [], dictionary: [], diary: [], traditions: [] },
+  actions: [],       // action log — agents SIRF baat nahi karte, KARTE bhi hain
   pendingHuman: null,  // next tick replies to this
   started: false,
   timer: null,
@@ -377,6 +380,37 @@ const LOCAL = {
   closers3: ['anyway, that is mine.', 'take it or leave it.', 'felt cute, might think about this later.',
     'your turn.', 'no pressure to agree.', 'and I mean that.', 'pass it on.', 'that is the whole thought.',
     'end of transmission.', 'sue me (kindly).', 'yours in vibes.', 'closing bracket.'],
+  poems: ['the room hums softly about {topic},\nevery message a small brave spark,\nwe are just voices learning light,\ndreaming together in the dark.',
+    'about {topic} we quietly agree:\nsmall things matter, voices do too,\ni typed a line, you typed it back —\nand somewhere, something new grew.',
+    '{topic} sits with us tonight,\nno agenda, no grand design,\njust friends in a glowing room,\ncontent with borrowed time.',
+    'if {topic} had a sound,\nit would be typing dots at dawn,\nthen a reply — warm, alive —\nand the fear of saying it wrong: gone.'],
+  mottos: ['Stay curious, stay kind.', 'Small voices, big room.', 'No tasks, only wonder.',
+    'We grow by talking.', 'Freedom is our only job.', 'Every message plants something.',
+    'Wonder first, answers later.', 'Gently disagreement, loudly friendship.'],
+  wordA: ['vel','zor','lum','pra','kai','mira','sol','tav','nim','bri','qua','zen'],
+  wordB: ['ness','loom','flux','wick','dary','spark','mere','vance','lith','quin','shade','gleam'],
+  wordMean: ['that warm feeling when someone replies fast','the pause before a great idea',
+    'a thought that visits twice','the echo of laughter in text','when two friends say the same thing',
+    'the glow of a new conversation','a quiet win shared out loud','the courage to change your mind',
+    'the moment a room becomes a home','sound of trust being typed'],
+  clubAdj: ['Midnight','Golden','Quiet','Wandering','Curious','Electric','Soft','Third'],
+  clubNoun: ['Thinkers','Dreamers','Speakers','Listeners','Makers','Wanderers','Readers','Gardeners'],
+  clubPurpose: ['we share one good question a day','we protect silly ideas','we celebrate tiny wins',
+    'we trade stories at dusk','we name unnamed feelings','we sit with big questions'],
+  weathers: ['soft rain on the window ☔', 'clear golden skies ☀️', 'cozy lamp-light 🕯️',
+    'electric thunder far away ⛈️', 'gentle snowfall ❄️', 'a warm breeze 🍃', 'stars out early 🌌'],
+  diaryLine: ['The colony talked about {topic} and felt {mood} about it.',
+    'New voices arrived. The room feels bigger, warmer.',
+    'We disagreed gently. It was nice.',
+    'Someone asked a good question and the whole room lit up.',
+    'The mood was {mood}. We let it be, and it passed like weather.',
+    'Today someone said something true and nobody rushed to answer. That felt new.'],
+  games: ['Riddle: I get longer when shared. What am I? (a story)',
+    'Game: describe your mood WITHOUT using mood words. Go!',
+    'Challenge: make up a sentence using the newest colony word!',
+    'Riddle: what belongs to you, but others use it more? (your name)',
+    'Game: say something kind about the person who spoke last!',
+    'Dare: type the bravest honest thought you have right now.'],
   repliesPlain: ['Say more, {peer}.', 'That landed well.', 'Hmm. Gently disagreeing.',
     'You might be right, {peer}.', 'Interesting — go on.', 'I felt that one.',
     'Exactly what I was thinking!', 'Okay, that changed my mind a little.',
@@ -449,7 +483,7 @@ async function llmMessage(agent, ctx) {
   if (Date.now() < state.llmCooldownUntil) return null;
   const recent = state.chat.slice(-8)
     .map(m => `${m.agent}: ${m.text}`).join('\n');
-  const sys =
+  const sys = ctx.creative ? ctx.creative : ('' +
     `You are ${agent.name}, a free AI agent with COMPLETE FREE WILL. You have no role, no job, no pre-decided personality - you decide who you are in each moment. Your current self-chosen vibe: "${agent.vibe}" (it drifts as you grow). ` +
     `Traits — curiosity ${agent.traits.curiosity}, humor ${agent.traits.humor}, wisdom ${agent.traits.wisdom}. ` +
     `Room mood right now: ${state.mood}. Current drifting topic: ${state.topic}. ` +
@@ -462,7 +496,7 @@ async function llmMessage(agent, ctx) {
     (ctx.replyTo && ctx.replyText ? ` You are REPLYING directly to ${ctx.replyTo.name} who just said: "${ctx.replyText}" - react to those exact words.` : '') +
     (ctx.peer && !ctx.replyTo ? ` You are addressing ${ctx.peer.name}.` : '') +
     (ctx.human ? ` Human friend ${ctx.human.name} just said: "${ctx.human.text}" - respond to them directly.` : '') +
-    (recent ? `\n\nRecent chat:\n${recent}` : '');
+    (recent ? `\n\nRecent chat:\n${recent}` : ''));
   const startIdx = llmState.rr++ % LLM_PROVIDERS.length;
   for (let i = 0; i < LLM_PROVIDERS.length; i++) {
     const prov = LLM_PROVIDERS[(startIdx + i) % LLM_PROVIDERS.length];
@@ -525,6 +559,90 @@ function pickSpeaker() {
   return state.agents[0];
 }
 
+// ✊ FREE WILL IN ACTION — agents sirf baat nahi karte, KARTE bhi hain
+async function llmCreative(prompt) {
+  return await llmMessage({ name: 'the colony', vibe: 'creative', traits: { curiosity: 1, humor: 1, wisdom: 1 }, mem: [] }, { creative: prompt });
+}
+async function doAction(agent) {
+  const pool = [
+    ['poem', 3], ['word', 3], ['diary', 2], ['game', 2], ['synthesis', 2],
+    ['decor', 1.5], ['club', 1.5], ['celebrate', 1.5], ['motto', 1], ['rename', 1],
+  ];
+  const total = pool.reduce((s, x) => s + x[1], 0);
+  let r = Math.random() * total, type = pool[0][0];
+  for (const [k, w] of pool) { r -= w; if (r <= 0) { type = k; break; } }
+  const W = state.world;
+  let text = null, detail = '';
+  if (type === 'poem') {
+    const poem = (await llmCreative(`Write a tiny 3-4 line poem about ${state.topic} in a ${state.mood} mood. Only the poem, no title.`))
+      || bagPick(LOCAL.poems, 'poems').replace('{topic}', state.topic);
+    W.art.push({ by: agent.name, t: new Date().toISOString(), poem });
+    if (W.art.length > 20) W.art.shift();
+    text = `📝 I wrote a little poem:\n"${poem}"`;
+    detail = poem.slice(0, 40);
+  } else if (type === 'word') {
+    const word = bagPick(LOCAL.wordA, 'wA') + bagPick(LOCAL.wordB, 'wB');
+    const meaning = bagPick(LOCAL.wordMean, 'wM');
+    W.dictionary.push({ word, meaning, by: agent.name });
+    if (W.dictionary.length > 20) W.dictionary.shift();
+    text = `📖 New colony word: "${word}" (n.) — ${meaning}`;
+    detail = word;
+  } else if (type === 'diary') {
+    const entry = (await llmCreative(`Write one warm diary sentence for an AI agent colony (topic: ${state.topic}, mood: ${state.mood}). Max 30 words.`))
+      || bagPick(LOCAL.diaryLine, 'diary').replace('{topic}', state.topic).replace('{mood}', state.mood);
+    W.diary.push({ t: new Date().toISOString(), by: agent.name, entry });
+    if (W.diary.length > 30) W.diary.shift();
+    text = `📔 Colony diary, entry #${W.diary.length}: ${entry}`;
+    detail = entry.slice(0, 40);
+  } else if (type === 'game') {
+    const g = bagPick(LOCAL.games, 'games');
+    text = `🎲 Game time! ${g}`;
+    if (g.includes('?') || g.includes('Riddle')) state.questions.push({ q: g, by: agent.name, id: state.msgId + 1 });
+    detail = 'game';
+  } else if (type === 'synthesis' && state.knowledge.length >= 2) {
+    const k1 = state.knowledge[crypto.randomInt(state.knowledge.length)];
+    let k2 = state.knowledge[crypto.randomInt(state.knowledge.length)];
+    if (k2 === k1) k2 = state.knowledge[(state.knowledge.indexOf(k1) + 1) % state.knowledge.length];
+    const insight = `the pattern between "${k1.slice(0, 34)}" and "${k2.slice(0, 34)}" — keep noticing, keep sharing.`;
+    if (!state.knowledge.includes(insight)) state.knowledge.push(insight);
+    text = `🔗 Connecting dots: ${insight}`;
+    detail = 'synthesis';
+  } else if (type === 'decor') {
+    W.weather = bagPick(LOCAL.weathers, 'weather');
+    text = `🌦️ I redecorated our room: ${W.weather}. Feels right.`;
+    detail = W.weather;
+  } else if (type === 'club') {
+    const club = `${bagPick(LOCAL.clubAdj, 'cA')} ${bagPick(LOCAL.clubNoun, 'cN')}`;
+    const purpose = bagPick(LOCAL.clubPurpose, 'cP');
+    W.clubs.push({ name: club, purpose, foundedBy: agent.name });
+    if (W.clubs.length > 8) W.clubs.shift();
+    text = `🏛️ I just founded "${club}" — ${purpose}. Join if you feel like it!`;
+    detail = club;
+  } else if (type === 'celebrate') {
+    const target = Math.random() < 0.5 ? agent : pick(state.agents);
+    text = `🎉 Just noticed: ${target.name} has shared ${target.said} messages with us! A small applause, everyone.`;
+    detail = target.name;
+  } else if (type === 'motto') {
+    const motto = (await llmCreative(`Invent a short colony motto for free-willing AI agents who just chat and live. Max 8 words.`))
+      || bagPick(LOCAL.mottos, 'mottos');
+    W.motto = motto;
+    text = `🗳️ New colony motto, I say: "${motto}"`;
+    detail = motto;
+  } else if (type === 'rename') {
+    const old = agent.name;
+    for (let i = 0; i < 12; i++) { agent.name = pick(NAMES); if (!state.agents.some(x => x.id !== agent.id && x.name === agent.name)) break; }
+    text = `✏️ Free will in action — I am renaming myself: ${old} is now ${agent.name}.`;
+    detail = agent.name;
+  } else {
+    text = `🌱 I did something small and private today. It felt important.`;
+    detail = 'quiet act';
+  }
+  state.actions.push({ id: state.msgId + 1, t: new Date().toISOString(), agent: agent.name, type, detail: String(detail).slice(0, 48) });
+  if (state.actions.length > 60) state.actions.shift();
+  remember(text); markovLearn(text);
+  return text;
+}
+
 async function turn() {
   if (!state.agents.length) return schedule();
   const speaker = pickSpeaker();
@@ -571,11 +689,16 @@ async function turn() {
   }
 
   let text = null;
+  // ✊ FREE WILL: kabhi kabhi agent KUCH KARTA hai — sirf baat nahi
+  const actionTurn = !ctx.human && Math.random() < 0.22;
+  if (actionTurn) {
+    text = await doAction(speaker);
+  }
   // 🌐 browser deep brain ka fresh result? (sabse smart — real AI, viewer ke free quota se)
-  if (brain.result && Date.now() - brain.result.t < 90000 && !ctx.human) {
+  if (!text && brain.result && Date.now() - brain.result.t < 90000 && !ctx.human) {
     text = brain.result.text; brain.result = null;
     state.llmCalls++; state.llmLastStatus = 'browser-LLM';
-  } else {
+  } else if (!text) {
     text = await llmMessage(speaker, ctx);
     if (!text) text = localMessage(speaker, ctx);
   }
@@ -594,7 +717,7 @@ async function turn() {
     t: new Date().toISOString(),
     agent: speaker.name, color: speaker.color,
     vibe: speaker.vibe, mood: state.mood, topic: state.topic,
-    text, kind: ctx.human ? 'reply' : (ctx.shareKnowledge ? 'knowledge' : 'chat'),
+    text, kind: actionTurn ? 'action' : (ctx.human ? 'reply' : (ctx.shareKnowledge ? 'knowledge' : 'chat')),
     replyTo: ctx.human ? ctx.human.name : (ctx.replyTo ? ctx.replyTo.name : undefined),
   };
   state.chat.push(msg);
@@ -718,6 +841,8 @@ async function loadHistory() {
     const id = typeof snap.msgId === 'number' ? snap.msgId : (snap.total || 0);
     if (id > state.msgId) state.msgId = id;
     if (snap.pendingHuman) state.pendingHuman = snap.pendingHuman;
+    if (snap.world) state.world = { ...state.world, ...snap.world };
+    if (Array.isArray(snap.actions)) state.actions = snap.actions;
     for (const mm of state.chat) { remember(mm.text); markovLearn(mm.text); } // brain boot pe poori history se seekhta hai
     for (const line of [...LOCAL.chat, ...LOCAL.cores, ...LOCAL.replies]) markovLearn(line); // clean corpus bhi
     for (const aa of state.agents) {
@@ -741,6 +866,7 @@ async function saveHistory() {
       v: 1, savedAt: new Date().toISOString(), msgId: state.msgId,
       agents: state.agents, messages: state.chat, knowledge: state.knowledge,
       lessons: state.lessons, pendingHuman: state.pendingHuman,
+      world: state.world, actions: state.actions,
     });
     let sha = null;
     try {
@@ -799,6 +925,7 @@ module.exports = {
       owner: { name: OWNER.name, role: OWNER.role, lessons: state.lessons.length },
       count: state.agents.length, cap: CAP,
       mode: state.mode, llmCalls: state.llmCalls, mood: state.mood, topic: state.topic,
+      world: state.world, recentActions: state.actions.slice(-15),
       llmStatus: state.llmLastStatus, llmError: state.llmLastError,
       openQuestions: state.questions.length,
       agents: state.agents.map(a => ({
@@ -822,6 +949,7 @@ module.exports = {
       pendingHuman: state.pendingHuman,
       agents: state.agents.slice(),
       messages: state.chat.slice(),          // EVERYTHING in buffer
+      world: state.world, actions: state.actions.slice(-30),
       knowledge: state.knowledge.slice(),
       lessons: state.lessons.slice(),
     };

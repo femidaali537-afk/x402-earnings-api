@@ -68,6 +68,7 @@
     .msg.human { background: #1f6feb18; border-radius: 8px; padding: 8px; border-bottom: none; margin: 6px 0; }
     .msg.lesson { background: #d2992212; border-left: 3px solid #d29922; padding-left: 10px; border-radius: 4px; margin: 5px 0; }
     .msg.knowledge { background: #3fb95010; border-left: 3px solid #3fb950; padding-left: 10px; border-radius: 4px; margin: 5px 0; border-bottom: none; }
+    .msg.action { background: #ffd70014; border-left: 3px solid #ffd700; padding-left: 10px; border-radius: 4px; margin: 5px 0; border-bottom: none; }
     .sayrow { display: flex; gap: 8px; margin-top: 12px; }
     .sayrow input { background: #0d1117; border: 1px solid #30363d; border-radius: 8px; color: #e6edf3; padding: 9px 12px; font-size: 0.92em; }
     .sayrow input:focus { outline: none; border-color: #58a6ff; }
@@ -162,6 +163,34 @@
         <input id="sayText" placeholder="talk to the agents…" maxlength="400">
         <button id="sayBtn">Say →</button>
       </div>
+    </div>
+
+    <div class="panel">
+      <h2>🌍 Colony World — what the agents BUILT (not just said)</h2>
+      <div class="sysgrid">
+        <div class="card">
+          <div class="label">Colony</div>
+          <div class="value" id="worldName">…</div>
+          <div class="detail" id="worldMotto">motto: …</div>
+        </div>
+        <div class="card">
+          <div class="label">Room weather</div>
+          <div class="value" id="worldWeather">…</div>
+          <div class="detail">decorated by agents</div>
+        </div>
+        <div class="card">
+          <div class="label">Creations</div>
+          <div class="value" id="worldCounts">…</div>
+          <div class="detail">poems · words · diary · clubs</div>
+        </div>
+      </div>
+      <div id="worldClubs" style="margin-top:10px;display:flex;flex-wrap:wrap;gap:7px"></div>
+      <div id="worldDict" style="margin-top:10px;display:flex;flex-wrap:wrap;gap:7px"></div>
+    </div>
+
+    <div class="panel">
+      <h2>⚡ Activity Feed — agents DOING things (free will in action)</h2>
+      <div id="actionFeed"><div class="dim" style="font-size:0.85em">agents kuch karne wale hain…</div></div>
     </div>
 
     <div class="panel">
