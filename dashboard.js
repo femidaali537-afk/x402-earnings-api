@@ -163,6 +163,9 @@
       setVal('energyBar', '⚡ ' + (data.energy != null ? data.energy : '—') + '% — ' + ((data.energy || 0) < 40 ? 'SCARCITY MODE' : 'flowing'));
       var fxs = (data.factions || []).map(function(f) { return f.name; });
       setVal('factionsList', 'factions: ' + (fxs.length ? fxs.join(', ') : 'abhi koi nahi'));
+      var q = data.field || {};
+      setVal('qCoherence', 'coh ' + Math.round((q.coherence || 0) * 100) + '% · wave ' + (q.wave || 0).toFixed(2));
+      setVal('qFieldDetail', '👁️ ' + (q.measurements || 0) + ' measurements · 🌀 decoherence ' + ((q.decoherence || 0) * 100) + '% · ⚛️ ' + ((data.entangled || []).length) + ' entangled pairs');
       var cw = $('worldClubs');
       if (cw) cw.innerHTML = (w.clubs || []).map(function (x) {
         return '<span class="achip">🏛️ ' + esc(x.name) + ' <b>by ' + esc(x.foundedBy) + '</b></span>';

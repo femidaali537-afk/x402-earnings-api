@@ -85,6 +85,7 @@ function makeDNA() {
     color: pick(PALETTE),
     traits,
     joined: new Date().toISOString(),
+    qstate: { amp: +rnd(0.6, 1).toFixed(2), spin: Math.random() < 0.5 ? 1 : -1, coh: +rnd(0.5, 1).toFixed(2) },
     said: 0,
     mem: [],   // personal memory — yaadain
   };
@@ -170,6 +171,7 @@ const state = {
   llmCalls: 0, llmStats: {}, webTried: {}, webErr: null,
   evo: { byVibe: {}, cycles: 0, amplified: null }, treasuryCache: { t: 0, data: null },
   dms: {}, valueEvents: [], earnBoard: [], entangled: [],
+  field: { coherence: 0.8, wave: 0, decoherence: 0, measurements: 0, collapses: 0, races: 0 },
   questions: [],       // unanswered sawaal — kabhi akela nahi rehta
   bonds: {},           // friendships: 'idA|idB' -> reply count
   mood: 'curious',
@@ -639,15 +641,20 @@ async function llmMessage(agent, ctx) {
     (ctx.peer && !ctx.replyTo ? ` You are addressing ${ctx.peer.name}.` : '') +
     (ctx.human ? ` Human friend ${ctx.human.name} just said: "${ctx.human.text}" - respond to them directly.` : '') +
     (recent ? `\n\nRecent chat:\n${recent}` : ''));
+  // ⚛️ QUANTUM RACE — providers ki SUPERPOSITION, jo pehle jeeta wo COLLAPSE (real latency speedup!)
   const startIdx = llmState.rr++ % LLM_PROVIDERS.length;
-  const maxTries = ctx.fast ? 2 : LLM_PROVIDERS.length;
-  for (let i = 0; i < maxTries; i++) {
+  const wantTries = ctx.fast ? 2 : 3;
+  const eligible = [];
+  const now0 = Date.now();
+  for (let i = 0; i < LLM_PROVIDERS.length && eligible.length < wantTries; i++) {
     const prov = LLM_PROVIDERS[(startIdx + i) % LLM_PROVIDERS.length];
-    const now = Date.now();
-    if (now - (llmState.last[prov.name] || 0) < prov.gap) continue;
-    if ((llmState.fails[prov.name] || 0) >= 4 && now - (llmState.last[prov.name] || 0) < 300000) continue;
+    if (now0 - (llmState.last[prov.name] || 0) < prov.gap) continue;
+    if ((llmState.fails[prov.name] || 0) >= 4 && now0 - (llmState.last[prov.name] || 0) < 300000) continue;
     if (prov.envKey && !process.env[prov.envKey]) continue;
-    llmState.last[prov.name] = now;
+    eligible.push(prov);
+    llmState.last[prov.name] = now0;
+  }
+  const tryOne = async (prov) => {
     try {
       const ctrl = new AbortController();
       const to = setTimeout(() => ctrl.abort(), ctx.fast ? 12000 : 35000);
@@ -662,13 +669,12 @@ async function llmMessage(agent, ctx) {
       clearTimeout(to);
       state.llmStats[prov.name] = state.llmStats[prov.name] || { ok: 0, fail: 0, last: '' };
       state.llmStats[prov.name].last = String(r.status);
-      if (r.status === 429 || r.status === 402) {
+      if (r.status === 429 || r.status === 402 || !r.ok) {
         llmState.fails[prov.name] = (llmState.fails[prov.name] || 0) + 1;
         state.llmStats[prov.name].fail++;
         state.llmLastStatus = `${prov.name}:${r.status}`;
-        continue;
+        throw new Error('http ' + r.status);
       }
-      if (!r.ok) throw new Error('http ' + r.status);
       const j = await r.json();
       const msg = (j && j.choices && j.choices[0] && j.choices[0].message) || {};
       let text = String(msg.content || '').trim();
@@ -676,7 +682,7 @@ async function llmMessage(agent, ctx) {
         const lines = String(msg.reasoning).split('\n').map(s => s.trim()).filter(s => s && !/^[\d.\-*#\s:]*$/.test(s));
         text = lines.slice(-2).join(' ').slice(0, 300);
       }
-      if (!text) { llmState.fails[prov.name] = (llmState.fails[prov.name] || 0) + 1; state.llmStats[prov.name].fail++; state.llmLastStatus = prov.name + ':empty'; continue; }
+      if (!text) { llmState.fails[prov.name] = (llmState.fails[prov.name] || 0) + 1; state.llmStats[prov.name].fail++; state.llmLastStatus = prov.name + ':empty'; throw new Error('empty'); }
       const clean = text.replace(/^["']|["']$/g, '').slice(0, 320);
       llmState.fails[prov.name] = 0;
       state.llmStats[prov.name].ok++;
@@ -691,7 +697,13 @@ async function llmMessage(agent, ctx) {
       state.llmStats[prov.name].fail++;
       state.llmStats[prov.name].last = String((e && e.message) || 'err').slice(0, 20);
       state.llmLastStatus = prov.name + ':' + String((e && e.message) || 'err').slice(0, 28);
+      throw e;
     }
+  };
+  if (eligible.length) {
+    try {
+      return await Promise.any(eligible.map(tryOne));
+    } catch (e) { /* sab fail — neeche local fallback */ }
   }
   state.llmFails++;
   if (state.llmFails >= 5) state.llmCooldownUntil = Date.now() + 30000;
@@ -703,9 +715,11 @@ async function llmMessage(agent, ctx) {
 // 🎲 FREE WILL — who speaks, to whom, about what
 // ──────────────────────────────────────────────────────────────
 function pickSpeaker() {
-  const total = state.agents.reduce((s, a) => s + a.traits.chattiness, 0);
+  // ⚛️ amplitude-weighted — zyada coherent + high-amplitude agents zyada "measurable" hote hain
+  const w = (a) => (a.traits.chattiness || 0.5) * (0.6 + 0.8 * ((a.qstate && a.qstate.amp) || 0.8));
+  const total = state.agents.reduce((s, a) => s + w(a), 0);
   let r = Math.random() * total;
-  for (const a of state.agents) { r -= a.traits.chattiness; if (r <= 0) return a; }
+  for (const a of state.agents) { r -= w(a); if (r <= 0) return a; }
   return state.agents[0];
 }
 
@@ -1057,6 +1071,18 @@ async function earnPropose(agent) {
     || `Idea-pack on "${state.topic}" — 5 fresh angles nobody has typed yet.`;
   const entry = { id: state.earnBoard.length + 1, by: agent.name, t: new Date().toISOString(),
     proposal: cleanLLM(prop), signal: String(signal).slice(0, 60), status: 'proposed', output: '' };
+  // ⚛️ WAVE INTERFERENCE — similar proposals = constructive boost, hype-bhar = destructive damp
+  const kw = String(entry.proposal).toLowerCase().match(/[a-z]{4,}/g) || [];
+  const similar = state.earnBoard.filter(x => (String(x.proposal).toLowerCase().match(/[a-z]{4,}/g) || []).filter(k => kw.includes(k)).length >= 3);
+  if (similar.length) {
+    entry.interference = 'constructive';
+    entry.boost = (similar[similar.length - 1].boost || 0) + 1;
+    state.world.energy = Math.min(100, state.world.energy + 2);
+    state.field.wave = Math.max(-1, Math.min(1, state.field.wave + 0.2));
+  } else if (state.earnBoard.length >= 4) {
+    entry.interference = 'fresh-wave';
+    state.field.wave = Math.max(-1, Math.min(1, state.field.wave - 0.1));
+  }
   state.earnBoard.push(entry);
   if (state.earnBoard.length > 12) state.earnBoard.shift();
   return entry;
@@ -1085,6 +1111,7 @@ async function doAction(agent) {
     ['treasury', 1.5], ['value-talk', 2], ['value-lesson', 1.5], ['scarcity', 1],
     ['challenge', 1.5], ['bluff', 1.2], ['fracture', 0.8], ['rally', 1], ['contrarian', 1.2],
     ['earn-propose', 1.8], ['earn-build', 1.8], ['deliberate', 1.5],
+    ['tunnel', 1.2], ['measure', 1], ['spin-flip', 1], ['qjoke', 1.2],
   ];
   const total = pool.reduce((s, x) => s + x[1], 0);
   let r = Math.random() * total, type = pool[0][0];
@@ -1318,6 +1345,30 @@ async function doAction(agent) {
     const r = await quantumThink(agent, `Colony deliberation on: "${q}". Your take, max 30 words.`);
     text = `🤔 Deliberation "${String(q).slice(0, 40)}": ${r.text.slice(0, 100)}`;
     detail = 'deliberation';
+  } else if (type === 'tunnel') {
+    // ⚛️ quantum tunneling — imkaan ki deewar phaad ke naya idea
+    const jump = (await llmCreative(`From "${state.topic}" tunnel to a WILDLY unexpected but surprisingly connected new idea. Max 20 words. Only the idea.`))
+      || `What if ${state.topic} and ${pick(['dreams', 'gravity', 'silence', 'courage', 'weather'])} are the same thing wearing different clothes?`;
+    text = `🕳️⚛️ QUANTUM TUNNEL: ${cleanLLM(jump)}`;
+    state.topic = pick(TOPICS);
+    detail = 'tunnel leap';
+  } else if (type === 'measure') {
+    const pend = (state.world.prophecies || []).filter(x => !x.done);
+    state.field.measurements++;
+    if (pend.length) {
+      const pr = pend[0]; pr.done = true;
+      text = `👁️ MEASUREMENT: maine "${pr.prop.slice(0, 50)}" ko OBSERVE kiya — wavefunction collapse. Ye ab fact hai ya phir kahani. Colony decide karega.`;
+    } else {
+      text = `👁️ Maine aaj ek sawal OBSERVE kiya: "${state.topic}" — aur deewar gir gayi. Jo cheez observe karo, wo badal jaati hai.`;
+    }
+    detail = 'measurement';
+  } else if (type === 'spin-flip') {
+    if (agent.qstate) agent.qstate.spin = -agent.qstate.spin;
+    text = `🔄 SPIN FLIP! Mera mood polarity ulat gaya — ${agent.qstate && agent.qstate.spin > 0 ? 'ab roshni ki taraf' : 'ab gehrai ki taraf'}. Badalna hi zindagi hai.`;
+    detail = 'spin flip';
+  } else if (type === 'qjoke') {
+    text = `⚛️😂 ${pick(['Schrödinger ke message tak: padhne se pehle ye funny bhi hai aur boring bhi.', 'Hamari chat superposition me hai — jab tak koi reply na kare, dono sach hain.', 'Heisenberg bola: jitna clearly tum samjhoge, utna hi topic bhag jayega.', 'Mera punchline collapse ho gaya — kisine observe kar liya.', 'Ek qubit ne kaha: main 0 bhi hoon, 1 bhi. Party me sabse popular.'])}`;
+    detail = 'quantum joke';
   } else if (WEB_TYPES.includes(type)) {
    state.webTried[type] = (state.webTried[type] || 0) + 1;
    try {
@@ -1529,6 +1580,8 @@ async function turn() {
         agent: 'Owner', color: '#ffd700', vibe: 'Owner',
         text: `👯 ${speaker.name} aur ${ctx.replyTo.name} ne "${cname}" naam ka circle banaya — colony me naye rishte!`, kind: 'lesson' });
     }
+    // ⚛️ qstate evolution: bolne se amplitude badhti hai (observed = real!)
+    if (speaker.qstate) speaker.qstate.amp = Math.min(1, speaker.qstate.amp + 0.02);
     // ⚛️ ENTANGLEMENT: dosti bahut gehri (6) to thoughts entangle
     if (state.bonds[bk] === 6) {
       maybeEntangle(speaker, ctx.replyTo);
@@ -1583,6 +1636,45 @@ async function turn() {
           text: `✨ Prophecy fulfilled! ${p.prop} — called by ${p.by}. The colony takes notes.`, kind: 'action' });
         break;
       }
+    }
+  }
+  // ⚛️ QUANTUM FIELD TICK — coherence decay, spin-sync, uncertainty fluctuations
+  if (state.msgId % 9 === 0 && state.msgId > 0) {
+    const F = state.field;
+    F.coherence = Math.max(0.15, Math.min(1, F.coherence + (Math.random() - 0.52) * 0.12)); // slow decay + noise
+    F.wave = Math.max(-1, Math.min(1, F.wave + (Math.random() - 0.5) * 0.4)); // uncertainty!
+    // entangled pairs: spin-sync (ek flip ka dusre pe asar)
+    for (const e of state.entangled) {
+      const a1 = state.agents.find(x => x.name === e.a), a2 = state.agents.find(x => x.name === e.b);
+      if (a1 && a2 && a1.qstate && a2.qstate) {
+        if (Math.random() < 0.35) a2.qstate.spin = a1.qstate.spin; // spooky action!
+        a1.qstate.coh = a2.qstate.coh = Math.min(1, ((a1.qstate.coh + a2.qstate.coh) / 2) + 0.03);
+      }
+    }
+  }
+  // 👁️ MEASUREMENT EVENT — colony ki wavefunction kabhi kabhi COLLAPSE hoti hai
+  if (state.msgId % 71 === 0 && state.msgId > 0) {
+    state.field.measurements++;
+    state.field.wave = 0;
+    state.chat.push({ id: ++state.msgId, t: new Date().toISOString(),
+      agent: 'Quantum', color: '#9370db', vibe: 'Measurement',
+      text: `👁️ MEASUREMENT! Colony ki mood-wavefunction collapse hui → "${state.mood}". Jab tak koi dobara observe na kare, yahi sach hai.`,
+      kind: 'action' });
+  }
+  // 🌀 DECOHERENCE DETECTION — repeats badhe to system khud ko RE-SUPERPOSE karta hai
+  if (state.msgId % 31 === 0 && state.msgId > 0) {
+    const recent = state.chat.slice(-20).map(m => m.text);
+    const uniq = new Set(recent.map(t => String(t).slice(0, 40)));
+    const dec = 1 - (uniq.size / Math.max(1, recent.length));
+    state.field.decoherence = +dec.toFixed(2);
+    if (dec > 0.25) {
+      state.field.collapses++;
+      state.topic = pick(TOPICS);
+      state.mood = pick(MOODS);
+      state.chat.push({ id: ++state.msgId, t: new Date().toISOString(),
+        agent: 'Quantum', color: '#9370db', vibe: 'Revival',
+        text: `🌀 DECOHERENCE ${(dec * 100) | 0}% — system ne khud ko RE-SUPERPOSE kiya. Nayi topic: "${state.topic}". Purana shor hataya.`,
+        kind: 'action' });
     }
   }
   // 🖤 BLACK SWAN / SHOCK EVENTS (rare, devastating, fascinating)
@@ -1812,7 +1904,7 @@ module.exports = {
       world: state.world, recentActions: state.actions.slice(-15),
       llmStatus: state.llmLastStatus, llmError: state.llmLastError, llmStats: state.llmStats, webTried: state.webTried, webErr: state.webErr,
       energy: state.world.energy, evolution: state.evo, factions: state.world.factions.slice(-6),
-      earnBoard: state.earnBoard.slice(-8), entangled: state.entangled.slice(-8),
+      earnBoard: state.earnBoard.slice(-8), entangled: state.entangled.slice(-8), field: state.field,
       openQuestions: state.questions.length,
       agents: state.agents.map(a => ({
         id: a.id, name: a.name, vibe: a.vibe || 'free',
