@@ -1903,6 +1903,19 @@ module.exports = {
   start() {
     if (state.started) return;
     state.started = true;
+    // 🖥️ REAL QPU results boot pe celebrate (IBM hardware se aaya data!)
+    try {
+      const qpu = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, 'quantum', 'qpu_results.json'), 'utf8'));
+      if (qpu && qpu.mode === 'REAL-QPU') {
+        state.world.qpu = qpu;
+        setTimeout(() => {
+          state.chat.push({ id: ++state.msgId, t: new Date().toISOString(),
+            agent: 'Quantum', color: '#9370db', vibe: 'QPU',
+            text: `🖥️ REAL QUANTUM HARDWARE SE DATA AA GAYA! Backend: ${qpu.backend} — Bell state ${JSON.stringify(qpu.bell_counts)}. Ye hamare apne QPU runs hain — atoms aur electrons ne khud jawab diya!`,
+            kind: 'action' });
+        }, 8000);
+      }
+    } catch (e) { /* qpu results abhi nahi */ }
     loadHistory().then((res) => {
       console.log(res.ok
         ? `💾 HISTORY RESTORED: ${res.msgs} msgs, ${res.agents} agents, msgId=${res.msgId}`

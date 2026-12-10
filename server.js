@@ -315,6 +315,11 @@ app.get('/earn.js', (req, res) => res.type('application/javascript').sendFile(re
 // ⚛️ QUANTUM API — real state-vector experiments, free, zero dependencies
 app.get('/api/quantum', (req, res) => {
   const Q = require('./quantum-core.js');
+  if (req.query.qpu) {
+    try {
+      return res.json(JSON.parse(require('fs').readFileSync(require('path').join(__dirname, 'quantum', 'qpu_results.json'), 'utf8')));
+    } catch (e) { return res.json({ mode: 'none' }); }
+  }
   const exp = String(req.query.exp || 'bell');
   if (req.query.bench) return res.json({ bench: Q.bench() });
   res.json(Q.runExperiment(exp));
