@@ -230,7 +230,7 @@ async function turn() {
     replyTo: ctx.human ? ctx.human.name : undefined,
   };
   state.chat.push(msg);
-  if (state.chat.length > 300) state.chat.shift();
+  if (state.chat.length > 500) state.chat.shift();
   speaker.said++;
 
   // self-improvement: Owner distills a lesson every ~15 messages
@@ -284,6 +284,14 @@ module.exports = {
       lessons: state.lessons.slice(-8),
     };
   },
+  chatFull() {
+    return {
+      mode: state.mode, total: state.msgId, buffered: state.chat.length,
+      messages: state.chat.slice(),          // EVERYTHING in buffer
+      knowledge: state.knowledge.slice(),
+      lessons: state.lessons.slice(),
+    };
+  },
   say(name, text) {
     const who = String(name || 'Human').slice(0, 24) || 'Human';
     const msg = {
@@ -291,7 +299,7 @@ module.exports = {
       agent: who, color: '#e6edf3', archetype: 'Human', text: String(text).slice(0, 400), kind: 'human',
     };
     state.chat.push(msg);
-    if (state.chat.length > 300) state.chat.shift();
+    if (state.chat.length > 500) state.chat.shift();
     state.pendingHuman = { name: who, text: msg.text };
     return msg;
   },
