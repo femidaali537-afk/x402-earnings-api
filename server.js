@@ -1,5 +1,5 @@
 /**
- * AI Agents Colony — CRASH-PROOF Server
+ * x402-earnings-api — CRASH-PROOF Server
  * Won't crash even if MongoDB is unreachable.
  */
 require('dotenv').config();
@@ -19,7 +19,7 @@ const CONFIG = {
   PORT: parseInt(process.env.PORT || '3000'),
   NODE_ENV: process.env.NODE_ENV || 'production',
   MONGODB_URI: process.env.MONGODB_URI || '',
-  MONGODB_DB_NAME: process.env.MONGODB_DB_NAME || 'ai_agents_colony',
+  MONGODB_DB_NAME: process.env.MONGODB_DB_NAME || 'x402_api',
   MONGODB_MAX_SIZE_MB: parseInt(process.env.MONGODB_MAX_SIZE_MB || '480'),
   START_TIME: Date.now(),
 };
@@ -190,8 +190,7 @@ app.get('/ready', (req, res) => res.status(200).json({ ready: true }));
 // ====================================================================
 app.get('/', (req, res) => {
   res.json({
-    name: 'AI Agents Colony',
-    slug: 'ai-agents-colony',
+    name: 'x402-earnings-api',
     version: '1.0.0',
     uptime: formatUptime(Math.floor((Date.now() - CONFIG.START_TIME) / 1000)),
     mongo: mongo.getStatus(),

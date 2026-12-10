@@ -1,5 +1,5 @@
 /**
- * 🤖 AI Agents Colony — Agent Social Engine — NO TRADING, just vibes.
+ * 🤖 x402 Agent Social Engine — NO TRADING, just vibes.
  *
  * 👑 Owner Agent   — orchestrator: spawns/manages up to 3000 agents, keeps lesson log
  * 🧬 Agent Factory — every agent gets RANDOM DNA (archetype + traits), no fixed script
