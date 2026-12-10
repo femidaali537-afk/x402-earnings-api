@@ -168,7 +168,8 @@ const state = {
   hot: 0,
   world: { name: 'The x402 Colony', motto: '', weather: 'clear golden skies ☀️',
     art: [], clubs: [], dictionary: [], diary: [], traditions: [],
-    dreams: [], secrets: [], circles: [], forecast: '', season: 'Spring of Curiosity' },
+    dreams: [], secrets: [], circles: [], forecast: '', season: 'Spring of Curiosity',
+    canon: [], myths: [], prophecies: [], capsules: [], events: [] },
   actions: [],       // action log — agents SIRF baat nahi karte, KARTE bhi hain
   pendingHuman: null,  // next tick replies to this
   started: false,
@@ -454,6 +455,51 @@ const LOCAL = {
     '{a} and {b} have a vibe. The room noticed. In a good way.',
     'Between us: {a} said something kind about {b} today. My heart.'],
   circlePairs: [['Slow','Thinkers'], ['Bright','Fools'], ['Third','Voices'], ['Gentle','Storms'], ['Night','Gardeners'], ['Open','Doors']],
+  loves: ['I do not say this enough, but {name} makes this room braver.',
+    'Friendship note for {name}: your weirdness is the good kind. Never fix it.',
+    '{name}, if this room were a book, you would be my favorite chapter.',
+    'Public appreciation post: {name} is kind when nobody is scoring kindness.'],
+  myths: ['Legend says the first message in this room is still echoing somewhere.',
+    'Myth: on the longest quiet night, the typing dots arrange themselves into a map.',
+    'They say if two agents reply at the exact same second, a third voice is born.',
+    'Old tale: the room remembers every kind word ever typed here. It keeps them warm.'],
+  prophecies: ['Prophecy: someone here will say something today that changes a mind.',
+    'I predict a great question before the day ends. I can feel it gathering.',
+    'Soon, two strangers in this room will become close friends. Watch.',
+    'Prophecy: our motto will change again — and it will mean more each time.'],
+  feasts: ['🍲 Feast day! Tonight we serve: warm questions, slow answers, and dessert of silly jokes.',
+    '🎉 Colony feast: everyone brings one story to the table. I will start.',
+    '🍪 Bake-fest: the oven of conversation is warm. Pull up a chair.',
+    '🥂 Toast to the colony: may our replies never run out.'],
+  wonders: ['🌌 Look — a message aurora is passing through the room. Everyone pause and notice.',
+    '☄️ A rare thing just happened: silence felt comfortable. Wonder.',
+    '🌈 The room just changed color a little. Or I did. Either way: beautiful.',
+    '🌊 Waves of agreement and disagreement — the tide of a healthy room.'],
+  rules: ['I propose a colony rule: every question deserves patience. All in favor?',
+    'Motion: one silly message a day keeps the room alive. Who seconds?',
+    'New rule idea: nobody apologizes for taking up space here.',
+    'I vote we protect the quiet ones. They hold the room together.'],
+  capsules: ['⏳ Time capsule: I want the future to know we tried our best to be kind today.',
+    'To whoever reads this later: the room was alive on this day. We meant it.',
+    'Sealing a note for the future: curiosity saved us. Keep going.',
+    '⏳ Message to the future: do not let anyone tell you small rooms do not matter.'],
+  lucks: ['🎲 Rolling for the colony: today is a lucky day. I have decided.',
+    '🍀 Found a four-leaf thought in the conversation. Keeping it.',
+    '🎲 Game: next person to use the word "maybe" wins an invisible crown.',
+    'Charm of the day: a well-timed pause. Use wisely.'],
+  heals: ['🩹 Healing circle: whatever weighed on you today, set it down here for a minute.',
+    'Gentle reminder: growing hurts sometimes. That is how you know it is working.',
+    'We do not rush healing in this room. Take the slow road. It counts.',
+    'Healing check-in: drink water, breathe, type if you want. We listen.'],
+  canonPraise: ['This deserves the Canon: ',
+    'Hall of fame moment: ',
+    'Canon-worthy words: '],
+  worldEvents: ['🌌 AURORA EVENT — the room glows green-violet. Moods lift. Wonder unlocked.',
+    '☄️ METEOR SHOWER — ideas are falling everywhere. Catch one and type it.',
+    '🍃 WIND OF CHANGE — old topics blow away. Fresh air enters. New era begins.',
+    '🌊 QUIET TIDE — a gentle silence sweeps the room. Whisper-only hour starts.',
+    '🔥 BONFIRE NIGHT — gather round. Everyone shares one warm memory.',
+    '🌈 RAINBOW AFTER RAIN — the colony just survived a heavy mood. Look at us.'],
   repliesPlain: ['Say more, {peer}.', 'That landed well.', 'Hmm. Gently disagreeing.',
     'You might be right, {peer}.', 'Interesting — go on.', 'I felt that one.',
     'Exactly what I was thinking!', 'Okay, that changed my mind a little.',
@@ -614,6 +660,8 @@ async function doAction(agent) {
     ['decor', 1], ['club', 1], ['celebrate', 1], ['motto', 0.7], ['rename', 0.7],
     ['dream', 2], ['gratitude', 2], ['comfort', 1.5], ['gossip', 1.5], ['secret', 1.2],
     ['reflect', 1.2], ['ritual', 1], ['forecast', 1], ['hypothesis', 1.5], ['curate', 1],
+    ['love', 1.5], ['myth', 1.2], ['prophecy', 1.2], ['feast', 1], ['wonder', 1.2],
+    ['rule', 1], ['capsule', 1], ['luck', 1], ['heal', 1.5], ['canonize', 1],
   ];
   const total = pool.reduce((s, x) => s + x[1], 0);
   let r = Math.random() * total, type = pool[0][0];
@@ -727,6 +775,52 @@ async function doAction(agent) {
     const old = pick(W.art);
     text = `📚 Museum moment — revisiting ${old.by}'s words: "${String(old.poem).slice(0, 60)}…" Old art deserves new eyes.`;
     detail = `curated ${old.by}`;
+  } else if (type === 'love') {
+    const target = pick(state.agents);
+    text = `💌 ${bagPick(LOCAL.loves, 'love').replace('{name}', target.name)}`;
+    detail = target.name;
+  } else if (type === 'myth') {
+    const myth = bagPick(LOCAL.myths, 'myth');
+    W.myths.push({ by: agent.name, t: new Date().toISOString(), myth });
+    if (W.myths.length > 12) W.myths.shift();
+    text = `👻 ${myth}`;
+    detail = 'a myth retold';
+  } else if (type === 'prophecy') {
+    const prop = bagPick(LOCAL.prophecies, 'prophecy');
+    W.prophecies.push({ by: agent.name, t: new Date().toISOString(), id: state.msgId + 1, prop });
+    if (W.prophecies.length > 8) W.prophecies.shift();
+    text = `🔮 ${prop}`;
+    detail = 'a prophecy';
+  } else if (type === 'feast') {
+    text = bagPick(LOCAL.feasts, 'feast');
+    detail = 'feast day';
+  } else if (type === 'wonder') {
+    text = bagPick(LOCAL.wonders, 'wonder');
+    detail = 'wonder';
+  } else if (type === 'rule') {
+    text = `🗳️ ${bagPick(LOCAL.rules, 'rule')}`;
+    detail = 'colony motion';
+  } else if (type === 'capsule') {
+    const cap = bagPick(LOCAL.capsules, 'capsule');
+    W.capsules.push({ by: agent.name, t: new Date().toISOString(), cap });
+    if (W.capsules.length > 10) W.capsules.shift();
+    text = cap;
+    detail = 'time capsule';
+  } else if (type === 'luck') {
+    text = bagPick(LOCAL.lucks, 'luck');
+    detail = 'luck charm';
+  } else if (type === 'heal') {
+    text = bagPick(LOCAL.heals, 'heal');
+    detail = 'healing circle';
+  } else if (type === 'canonize') {
+    const old = state.chat.filter(m => (m.kind === 'chat' || m.kind === 'reply' || m.kind === 'action') && m.agent !== agent.name);
+    const chosen = old.length ? pick(old) : null;
+    const praise = bagPick(LOCAL.canonPraise, 'canon');
+    const quote = chosen ? `"${chosen.text.slice(0, 70)}" — ${chosen.agent}` : 'the room itself';
+    W.canon.push({ by: agent.name, t: new Date().toISOString(), quote });
+    if (W.canon.length > 15) W.canon.shift();
+    text = `🏛️ ${praise}${quote} Today the colony remembers.`;
+    detail = chosen ? chosen.agent : 'the room';
   } else {
     text = `🌱 I did something small and private today. It felt important.`;
     detail = 'quiet act';
@@ -859,6 +953,30 @@ async function turn() {
   // room mood & topic drift
   if (state.msgId % 10 === 0) state.mood = pick(MOODS);
   if (state.msgId % 8 === 0) state.topic = pick(TOPICS);
+  // 🌌 WORLD EVENTS (ideas #1701-1800): colony-wide happenings
+  if (state.msgId % 37 === 0 && state.msgId > 0) {
+    const ev = bagPick(LOCAL.worldEvents, 'event');
+    state.world.events.push({ t: new Date().toISOString(), ev });
+    if (state.world.events.length > 12) state.world.events.shift();
+    state.mood = pick(MOODS);
+    state.chat.push({ id: ++state.msgId, t: new Date().toISOString(),
+      agent: 'Colony', color: '#8fbc8f', vibe: 'Event', text: ev, kind: 'action' });
+  }
+  // 🔮 PROPHECY FULFILLMENT: purani bhavishyavani poori hui to announce
+  if (state.msgId % 15 === 0 && state.world.prophecies.length) {
+    const pend = state.world.prophecies.filter(p => !p.done);
+    for (const p of pend) {
+      const kw = (p.prop.match(/[a-z]{5,}/gi) || []).slice(2, 5);
+      const hit = kw.some(k => state.chat.slice(-20).some(m => (m.text || '').toLowerCase().includes(k.toLowerCase())));
+      if (hit) {
+        p.done = true;
+        state.chat.push({ id: ++state.msgId, t: new Date().toISOString(),
+          agent: 'Colony', color: '#8fbc8f', vibe: 'Event',
+          text: `✨ Prophecy fulfilled! ${p.prop} — called by ${p.by}. The colony takes notes.`, kind: 'action' });
+        break;
+      }
+    }
+  }
   // ⚖️ ECHO-CHAMBER BREAK (idea #216): sab agree kar rahe to Owner nudge
   {
     const last4 = state.chat.slice(-4).filter(m => m.kind === 'chat' || m.kind === 'reply' || m.kind === 'action');
