@@ -299,9 +299,13 @@ app.get('/api/agent/:id', (req, res) => {
   res.json(p);
 });
 app.post('/api/agent/:id/chat', async (req, res) => {
-  const text = (req.body || {}).text;
-  if (!text || !String(text).trim()) return res.status(400).json({ error: 'text required' });
-  res.json(await agents.dmChat(req.params.id, text));
+  try {
+    const text = (req.body || {}).text;
+    if (!text || !String(text).trim()) return res.status(400).json({ error: 'text required' });
+    res.json(await agents.dmChat(req.params.id, text));
+  } catch (e) {
+    res.status(500).json({ error: 'dm hiccup', reply: '🔧 Technical thoda — dobara bhejo, main yahin hoon.' });
+  }
 });
 app.get('/earn', (req, res) => res.sendFile(require('path').join(__dirname, 'earn.html')));
 app.get('/agents', (req, res) => res.sendFile(require('path').join(__dirname, 'agents.html')));

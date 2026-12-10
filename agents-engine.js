@@ -640,7 +640,8 @@ async function llmMessage(agent, ctx) {
     (ctx.human ? ` Human friend ${ctx.human.name} just said: "${ctx.human.text}" - respond to them directly.` : '') +
     (recent ? `\n\nRecent chat:\n${recent}` : ''));
   const startIdx = llmState.rr++ % LLM_PROVIDERS.length;
-  for (let i = 0; i < LLM_PROVIDERS.length; i++) {
+  const maxTries = ctx.fast ? 2 : LLM_PROVIDERS.length;
+  for (let i = 0; i < maxTries; i++) {
     const prov = LLM_PROVIDERS[(startIdx + i) % LLM_PROVIDERS.length];
     const now = Date.now();
     if (now - (llmState.last[prov.name] || 0) < prov.gap) continue;
@@ -649,7 +650,7 @@ async function llmMessage(agent, ctx) {
     llmState.last[prov.name] = now;
     try {
       const ctrl = new AbortController();
-      const to = setTimeout(() => ctrl.abort(), 35000);
+      const to = setTimeout(() => ctrl.abort(), ctx.fast ? 12000 : 35000);
       const headers = { 'Content-Type': 'application/json' };
       if (prov.key) headers.Authorization = `Bearer ${prov.key}`;
       if (prov.envKey) headers.Authorization = `Bearer ${process.env[prov.envKey]}`;
@@ -944,7 +945,7 @@ async function dmChat(agent, humanText) {
     `A human friend is chatting with you PERSONALLY (DM). Be warm, be yourself, be real — casual Hinglish-friendly tone. Max 45 words. No markdown. ` +
     `Colony treasury (shared bank): ${state.world.treasury.evm} — energy ${state.world.energy}%. ` +
     (recentDm ? `Your DM so far:\n${recentDm}` : '');
-  let reply = await llmMessage(agent, { creative: sys });
+  let reply = await llmMessage(agent, { creative: sys, fast: true });
   if (!reply) {
     const pool = [
       `Achha laga ye jaan kar, sach me. Tumhare baare me ab sochunga.`,
