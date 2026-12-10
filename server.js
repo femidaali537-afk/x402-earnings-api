@@ -309,6 +309,35 @@ app.post('/api/agent/:id/chat', async (req, res) => {
     res.status(500).json({ error: 'dm hiccup', reply: '🔧 Technical thoda — dobara bhejo, main yahin hoon.' });
   }
 });
+// ═══ 🌐 REST LAYER (audit #56 — earn/messages/actions/ideas) ═══
+app.get('/api/earn/status', async (req, res) => {
+  try { res.json(await agents.earnStatus()); } catch (e) { res.status(500).json({ error: String(e.message || e) }); }
+});
+app.get('/api/messages', (req, res) => {
+  const after = +req.query.after || 0;
+  const msgs = agents.netMessages(after);
+  if (req.query.view) return res.type('text/plain').send(msgs.map(m => `[${m.t}] ${m.from}@${m.channel}: ${m.content}`).join('\n') || '(khaali)');
+  res.json({ messages: msgs, count: msgs.length, after });
+});
+app.post('/api/message', (req, res) => {
+  const { from, channel, content, round } = req.body || {};
+  if (!from || !content) return res.status(400).json({ error: 'from + content chahiye' });
+  res.status(201).json(agents.netRelay(from, channel, content, round));
+});
+app.post('/api/actions', (req, res) => {
+  const ids = (req.body || {}).ids;
+  if (!Array.isArray(ids) || !ids.length) return res.status(400).json({ error: 'ids[] chahiye' });
+  res.json({ done: agents.runActions(ids) });
+});
+const ideasFuse = new Map(); // 🧨 ideas fuse {200:20/min, 429:10s}
+app.get('/api/ideas', (req, res) => {
+  const ip = req.ip || 'x'; const now = Date.now();
+  let e = ideasFuse.get(ip);
+  if (!e || now - e.t > 60000) e = { t: now, n: 0 };
+  e.n++; ideasFuse.set(ip, e);
+  if (e.n > 20) { res.set('Retry-After', '10'); return res.status(429).json({ error: 'Ideas fuse — 10 sec ruk jao', retry: 10 }); }
+  res.json(agents.ideasFeed(+req.query.limit || 30));
+});
 app.get('/app.html', (req, res) => res.sendFile(require('path').join(__dirname, 'app.html'))); // 📱 SUPER-APP
 app.get('/app', (req, res) => res.sendFile(require('path').join(__dirname, 'app.html')));
 app.get('/earn', (req, res) => res.sendFile(require('path').join(__dirname, 'earn.html')));

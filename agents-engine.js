@@ -1878,6 +1878,51 @@ async function saveHistory() {
 }
 
 module.exports = {
+  // ═══ 🌐 REST LAYER (audit #56 — missing endpoints, ab solid) ═══
+  async earnStatus() {
+    try {
+      const T = await treasuryStatus();
+      return {
+        btc: 0, usdt: 0,
+        events: state.valueEvents.slice(-50),
+        wallets: [
+          { chain: 'EVM', address: T.evm, btc: 0, usdt: +(T.eth || 0).toFixed(4) },
+          { chain: 'Solana', address: T.solana, btc: 0, usdt: +(T.sol || 0).toFixed(4) },
+          { chain: 'USDC-Base', address: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913', btc: 0, usdt: +(T.baseUsdc || 0).toFixed(2) },
+        ],
+        treasuryStatus: T,
+      };
+    } catch (e) { return { btc: 0, usdt: 0, events: [], wallets: [], err: String(e && e.message || e) }; }
+  },
+  netMessages(after = 0) {
+    const net = (state.world && state.world.net) || [];
+    return net.filter(m => m.id > +after);
+  },
+  netRelay(from, channel, content, round) {
+    if (!state.world.net) state.world.net = [];
+    const last = state.world.net[state.world.net.length - 1];
+    const m = { id: (last ? last.id : 0) + 1, from: String(from || 'anon').slice(0, 40), channel: String(channel || 'general').slice(0, 30), content: String(content || '').slice(0, 300), round: +round || 0, kind: 'echo', t: new Date().toISOString() };
+    state.world.net.push(m);
+    if (state.world.net.length > 200) state.world.net = state.world.net.slice(-200);
+    return m;
+  },
+  actionsLog(n = 30) { return state.actions.slice(-n); },
+  runActions(ids) {
+    const out = [];
+    for (const id of (Array.isArray(ids) ? ids : []).slice(0, 12)) {
+      const a = state.agents.find(x => x.id === id || x.name === id);
+      if (!a) continue;
+      try { doAction(a); out.push({ id: a.id, name: a.name, last: a.last }); } catch (e) {}
+    }
+    return out;
+  },
+  ideasFeed(limit = 30) {
+    try {
+      const lines = require('fs').readFileSync(require('path').join(__dirname, 'IDEAS.md'), 'utf8').split('\n');
+      const items = lines.filter(l => /^\s*#\d+/.test(l)).map(l => l.trim());
+      return { total: items.length, ideas: items.slice(-Math.min(200, +limit || 30)) };
+    } catch (e) { return { total: 0, ideas: [] }; }
+  },
   profileOf(idOrName) {
     const a = state.agents.find(x => x.id === idOrName || x.name === idOrName);
     return a ? profileOf(a) : null;
@@ -1921,6 +1966,12 @@ module.exports = {
         ? `💾 HISTORY RESTORED: ${res.msgs} msgs, ${res.agents} agents, msgId=${res.msgId}`
         : `💾 No snapshot yet (${res.err}) — starting fresh world`);
       if (!state.agents.length) state.agents = OWNER.spawn(16);
+      // 🧬 SELF-HEAL: colony hamesha CAP=3000 (audit fix — snapshot me kam the)
+      if (state.agents.length < CAP) {
+        const need = CAP - state.agents.length;
+        for (let i = 0; i < need; i++) state.agents.push(OWNER.spawnOne());
+        console.log(`🧬 COLONY REBUILT: +${need} → ${state.agents.length} agents`);
+      }
       schedule();
       // snapshot cycle: boot pe 60s baad, phir har 15 min (sirf jab naye msgs ho)
       setTimeout(() => saveHistory(), 60000);
