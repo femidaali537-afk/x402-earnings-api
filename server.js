@@ -1,5 +1,5 @@
 /**
- * AI Trading Empire — CRASH-PROOF Server
+ * x402-earnings-api — CRASH-PROOF Server
  * Won't crash even if MongoDB is unreachable.
  */
 require('dotenv').config();
@@ -18,10 +18,8 @@ const CONFIG = {
   PORT: parseInt(process.env.PORT || '3000'),
   NODE_ENV: process.env.NODE_ENV || 'production',
   MONGODB_URI: process.env.MONGODB_URI || '',
-  MONGODB_DB_NAME: process.env.MONGODB_DB_NAME || 'ai_trading_empire',
+  MONGODB_DB_NAME: process.env.MONGODB_DB_NAME || 'x402_api',
   MONGODB_MAX_SIZE_MB: parseInt(process.env.MONGODB_MAX_SIZE_MB || '480'),
-  TELEGRAM_BOT_TOKEN: process.env.TELEGRAM_BOT_TOKEN || '',
-  TELEGRAM_CHAT_ID: process.env.TELEGRAM_CHAT_ID || '',
   START_TIME: Date.now(),
 };
 
@@ -90,6 +88,24 @@ class MongoManager {
 const app = express();
 const mongo = new MongoManager();
 
+// ─── Metrics (request counter + recent log, in-memory) ───
+const METRICS = { requests: 0, errors: 0, totalMs: 0, recent: [] };
+app.use((req, res, next) => {
+  METRICS.requests++;
+  const t0 = process.hrtime.bigint();
+  res.on('finish', () => {
+    const ms = Number(process.hrtime.bigint() - t0) / 1e6;
+    METRICS.totalMs += ms;
+    if (res.statusCode >= 500) METRICS.errors++;
+    METRICS.recent.push({
+      t: new Date().toISOString().slice(11, 19),
+      m: req.method, u: req.path, s: res.statusCode, ms: +ms.toFixed(1),
+    });
+    if (METRICS.recent.length > 30) METRICS.recent.shift();
+  });
+  next();
+});
+
 app.use(helmet({
   frameguard: false, // X-Frame-Options off — CSP frame-ancestors se control hota hai
   crossOriginResourcePolicy: { policy: 'cross-origin' }, // HF/static pages se fetch allow
@@ -112,11 +128,23 @@ app.use('/api/', limiter);
 // ====================================================================
 app.get('/health', async (req, res) => {
   const uptime = Math.floor((Date.now() - CONFIG.START_TIME) / 1000);
+  const mem = process.memoryUsage();
   res.status(200).json({
     status: 'healthy',
     uptime_seconds: uptime,
     uptime_human: formatUptime(uptime),
     timestamp: new Date().toISOString(),
+    node: process.version,
+    memory: {
+      rss_mb: +(mem.rss / 1048576).toFixed(1),
+      heap_used_mb: +(mem.heapUsed / 1048576).toFixed(1),
+      heap_total_mb: +(mem.heapTotal / 1048576).toFixed(1),
+    },
+    metrics: {
+      requests_total: METRICS.requests,
+      errors_total: METRICS.errors,
+      avg_response_ms: METRICS.requests ? +(METRICS.totalMs / METRICS.requests).toFixed(1) : 0,
+    },
     services: {
       node_server: 'healthy',
       mongodb: mongo.getStatus(),
@@ -139,8 +167,11 @@ app.get('/', (req, res) => {
     mongo: mongo.getStatus(),
     endpoints: {
       health: '/health',
+      ready: '/ready',
       dashboard: '/dashboard',
       mongo_status: '/mongo/status',
+      recent_requests: '/api/recent',
+      favicon: '/favicon.svg',
     },
   });
 });
@@ -159,6 +190,16 @@ app.get('/mongo/status', (req, res) => {
   res.json(mongo.getStatus());
 });
 
+// ─── FAVICON (emoji 👑 — no more favicon404s) ───
+app.get('/favicon.svg', (req, res) => {
+  res.type('svg').send('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">👑</text></svg>');
+});
+
+// ─── RECENT REQUESTS (for dashboard live log) ───
+app.get('/api/recent', (req, res) => {
+  res.json({ requests_total: METRICS.requests, recent: METRICS.recent.slice(-20).reverse() });
+});
+
 // ====================================================================
 // HELPERS
 // ====================================================================
@@ -168,6 +209,13 @@ function formatUptime(seconds) {
   const mins = Math.floor((seconds % 3600) / 60);
   return `${days}d ${hours}h ${mins}m`;
 }
+
+// ====================================================================
+// JSON 404 (SPA-style hint)
+// ====================================================================
+app.use((req, res) => {
+  res.status(404).json({ error: 'Not found', path: req.path, hint: 'GET /dashboard' });
+});
 
 // ====================================================================
 // ERROR HANDLER

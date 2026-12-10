@@ -1,102 +1,227 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>👑 x402-earnings-api — Live Dashboard</title>
-<style>
-  :root { --bg:#0b0f14; --panel:#121a22; --border:#1e2a36; --text:#e6edf3; --muted:#8b98a5; --green:#3fb950; --red:#f85149; --amber:#d29922; --blue:#58a6ff; }
-  * { box-sizing:border-box; margin:0; padding:0; }
-  body { background:var(--bg); color:var(--text); font-family:ui-sans-serif,system-ui,'Segoe UI',Roboto,sans-serif; min-height:100vh; padding:32px 18px; }
-  .wrap { max-width:860px; margin:0 auto; }
-  h1 { font-size:1.7rem; margin-bottom:4px; }
-  .sub { color:var(--muted); margin-bottom:26px; font-size:.95rem; }
-  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:14px; margin-bottom:22px; }
-  .card { background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:16px; }
-  .card .label { color:var(--muted); font-size:.78rem; text-transform:uppercase; letter-spacing:.06em; margin-bottom:8px; }
-  .card .val { font-size:1.15rem; font-weight:700; }
-  .ok { color:var(--green); } .bad { color:var(--red); } .wait { color:var(--amber); } .info { color:var(--blue); }
-  .dot { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:7px; background:currentColor; box-shadow:0 0 8px currentColor; }
-  table { width:100%; border-collapse:collapse; background:var(--panel); border:1px solid var(--border); border-radius:12px; overflow:hidden; margin-bottom:22px; }
-  th, td { text-align:left; padding:11px 14px; border-bottom:1px solid var(--border); font-size:.92rem; }
-  th { color:var(--muted); font-size:.75rem; text-transform:uppercase; letter-spacing:.05em; background:#0e151c; }
-  tr:last-child td { border-bottom:none; }
-  code, pre { font-family:ui-monospace,'Cascadia Code',Menlo,monospace; }
-  pre { background:#0e151c; border:1px solid var(--border); border-radius:10px; padding:14px; overflow-x:auto; font-size:.84rem; color:#9ecbff; margin-bottom:22px; }
-  .badge { display:inline-block; background:#12261a; color:var(--green); border:1px solid #1f6f37; border-radius:99px; padding:3px 11px; font-size:.76rem; font-weight:600; margin-left:8px; vertical-align:middle; }
-  .foot { color:var(--muted); font-size:.82rem; text-align:center; margin-top:8px; line-height:1.7; }
-  a { color:var(--blue); text-decoration:none; }
-  .retry { color:var(--amber); font-size:.85rem; margin-top:-10px; margin-bottom:16px; display:none; }
-</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>👑 x402-earnings-api — Live Dashboard</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: #0a0e17;
+      color: #e6edf3;
+      min-height: 100vh;
+      padding: 24px;
+    }
+    .container { max-width: 960px; margin: 0 auto; }
+    .header {
+      text-align: center;
+      padding: 28px 16px;
+      background: linear-gradient(135deg, #0f1626 0%, #1a1040 100%);
+      border-radius: 16px;
+      border: 1px solid #2d3548;
+      margin-bottom: 20px;
+    }
+    .header h1 { font-size: 1.9em; background: linear-gradient(90deg, #ffd700, #ff8c00); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .header .sub { color: #8b949e; margin-top: 8px; font-size: 0.95em; }
+    .header .env-badge { display: inline-block; margin-top: 12px; padding: 4px 14px; border-radius: 20px; font-size: 0.8em; background: #1f6feb33; color: #58a6ff; border: 1px solid #1f6feb66; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 20px; }
+    .card {
+      background: #111827;
+      border-radius: 12px;
+      padding: 18px;
+      border: 1px solid #2d3548;
+    }
+    .card .label { color: #8b949e; font-size: 0.8em; text-transform: uppercase; letter-spacing: 1px; }
+    .card .value { font-size: 1.5em; font-weight: 700; margin: 6px 0; }
+    .card .detail { color: #8b949e; font-size: 0.82em; font-family: ui-monospace, monospace; }
+    .ok { color: #3fb950; } .warn { color: #d29922; } .bad { color: #f85149; }
+    .badge { display: inline-block; padding: 2px 10px; border-radius: 12px; font-size: 0.78em; font-weight: 600; }
+    .badge.ok { background: #3fb95022; color: #3fb950; border: 1px solid #3fb95055; }
+    .badge.bad { background: #f8514922; color: #f85149; border: 1px solid #f8514955; }
+    .badge.wait { background: #d2992222; color: #d29922; border: 1px solid #d2992255; }
+    .membar { height: 6px; background: #21262d; border-radius: 4px; margin-top: 8px; overflow: hidden; }
+    .membar .fill { height: 100%; background: linear-gradient(90deg, #3fb950, #d29922); border-radius: 4px; transition: width 0.6s; }
+    .panel { background: #111827; border-radius: 12px; padding: 18px; border: 1px solid #2d3548; margin-bottom: 16px; }
+    .panel h2 { font-size: 1em; color: #8b949e; text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 12px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9em; }
+    th { text-align: left; color: #8b949e; padding: 8px 10px; border-bottom: 1px solid #2d3548; font-weight: 600; }
+    td { padding: 9px 10px; border-bottom: 1px solid #1c2128; }
+    tr:last-child td { border-bottom: none; }
+    td code { background: #161b22; padding: 2px 7px; border-radius: 5px; color: #79c0ff; font-size: 0.9em; }
+    td a { color: #58a6ff; text-decoration: none; }
+    td a:hover { text-decoration: underline; }
+    pre {
+      background: #0d1117; padding: 14px; border-radius: 8px;
+      overflow-x: auto; font-size: 0.85em; color: #7ee787; line-height: 1.6;
+      border: 1px solid #21262d;
+    }
+    .curlrow { display: flex; align-items: center; gap: 8px; background: #0d1117; border: 1px solid #21262d; border-radius: 8px; padding: 8px 12px; margin-bottom: 8px; font-size: 0.85em; }
+    .curlrow code { flex: 1; color: #7ee787; overflow-x: auto; white-space: nowrap; }
+    .copybtn { background: #21262d; border: 1px solid #30363d; color: #8b949e; border-radius: 6px; padding: 4px 12px; cursor: pointer; font-size: 0.8em; }
+    .copybtn:hover { background: #30363d; color: #e6edf3; }
+    .footer { text-align: center; color: #484f58; font-size: 0.8em; margin-top: 24px; }
+    .dots { display: flex; gap: 4px; justify-content: center; margin-top: 10px; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #30363d; }
+    .dot.ok { background: #3fb950; } .dot.bad { background: #f85149; }
+    .logline { font-family: ui-monospace, monospace; font-size: 0.8em; padding: 4px 0; border-bottom: 1px dashed #21262d; display: flex; gap: 12px; }
+    .logline:last-child { border-bottom: none; }
+    .logline .t { color: #484f58; }
+    .logline .u { color: #79c0ff; flex: 1; }
+    .refreshbar { display: flex; justify-content: space-between; align-items: center; color: #8b949e; font-size: 0.82em; margin-bottom: 14px; }
+    .refreshbtn { background: #1f6feb; border: none; color: white; border-radius: 6px; padding: 5px 14px; cursor: pointer; font-size: 0.85em; }
+    .refreshbtn:hover { background: #388bfd; }
+  </style>
 </head>
 <body>
-<div class="wrap">
-  <h1>👑 x402-earnings-api <span class="badge">LIVE</span></h1>
-  <div class="sub">x402-earnings-api — payment-ready API service · <strong>hosted free on Render</strong> · auto-deploy from GitHub</div>
+  <div class="container">
+    <div class="header">
+      <h1>👑 x402-earnings-api</h1>
+      <div class="sub">payment-ready API service · <strong>hosted free on Render</strong> · auto-deploy from GitHub</div>
+      <span class="env-badge">🟢 production · free tier · $0/month</span>
+      <div class="dots" id="dots"></div>
+    </div>
 
-  <div class="grid">
-    <div class="card"><div class="label">API Health</div><div class="val" id="health"><span class="dot wait"></span>checking…</div></div>
-    <div class="card"><div class="label">Ready</div><div class="val" id="ready"><span class="dot wait"></span>checking…</div></div>
-    <div class="card"><div class="label">Uptime</div><div class="val info" id="uptime">—</div></div>
-    <div class="card"><div class="label">Database</div><div class="val" id="mongo">—</div></div>
+    <div class="refreshbar">
+      <span id="refreshLabel">refreshing…</span>
+      <button class="refreshbtn" onclick="tick(true)">↻ Refresh now</button>
+    </div>
+
+    <div class="cards">
+      <div class="card">
+        <div class="label">API Status</div>
+        <div class="value" id="apiStatus">…</div>
+        <div class="detail" id="apiDetail">connecting</div>
+      </div>
+      <div class="card">
+        <div class="label">Uptime</div>
+        <div class="value ok" id="uptime">…</div>
+        <div class="detail" id="uptimeSec"></div>
+      </div>
+      <div class="card">
+        <div class="label">MongoDB</div>
+        <div class="value" id="mongoStatus">…</div>
+        <div class="detail" id="mongoDetail">optional</div>
+      </div>
+      <div class="card">
+        <div class="label">Requests served</div>
+        <div class="value" id="reqCount">…</div>
+        <div class="detail" id="reqAvg">avg — ms</div>
+      </div>
+      <div class="card">
+        <div class="label">Memory (RSS)</div>
+        <div class="value" id="memVal">…</div>
+        <div class="membar"><div class="fill" id="memFill" style="width:0%"></div></div>
+        <div class="detail" id="memHeap" style="margin-top:6px"></div>
+      </div>
+      <div class="card">
+        <div class="label">Node.js</div>
+        <div class="value" id="nodeVer">…</div>
+        <div class="detail" id="errCount"></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>📡 API Endpoints</h2>
+      <table>
+        <thead><tr><th>Endpoint</th><th>Description</th><th>Status</th></tr></thead>
+        <tbody>
+          <tr><td><code>GET /health</code></td><td>Full health status (uptime, memory, metrics, DB)</td><td><span class="badge ok">live</span></td></tr>
+          <tr><td><code>GET /ready</code></td><td>Readiness probe</td><td><span class="badge ok">live</span></td></tr>
+          <tr><td><code>GET /dashboard</code></td><td>This page (live UI)</td><td><span class="badge ok">live</span></td></tr>
+          <tr><td><code>GET /api/recent</code></td><td>Last 20 request logs (JSON)</td><td><span class="badge ok">live</span></td></tr>
+          <tr><td><code>GET /mongo/status</code></td><td>MongoDB status (optional, NO-DB mode OK)</td><td><span class="badge ok">live</span></td></tr>
+          <tr><td><code>GET /favicon.svg</code></td><td>👑 emoji favicon</td><td><span class="badge ok">live</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="panel">
+      <h2>📝 Live request log</h2>
+          <div id="log"><div style="color:#484f58;font-size:0.85em">waiting for traffic…</div></div>
+    </div>
+
+    <div class="panel">
+      <h2>🚀 Quick start — copy & run</h2>
+      <div class="curlrow"><code id="c1">curl https://x402-earnings-api.onrender.com/health</code><button class="copybtn" onclick="copy('c1',this)">copy</button></div>
+      <div class="curlrow"><code id="c2">curl https://x402-earnings-api.onrender.com/ready</code><button class="copybtn" onclick="copy('c2',this)">copy</button></div>
+      <div class="curlrow"><code id="c3">curl https://x402-earnings-api.onrender.com/api/recent</code><button class="copybtn" onclick="copy('c3',this)">copy</button></div>
+      <div class="curlrow"><code id="c4">curl https://x402-earnings-api.onrender.com/mongo/status</code><button class="copybtn" onclick="copy('c4',this)">copy</button></div>
+    </div>
+
+    <div class="footer">
+      auto-refresh every 15s · source: GitHub → Render auto-deploy · app window: Hugging Face Spaces
+    </div>
   </div>
-  <div class="retry" id="retry">⏳ Free plan sleeping hai — wake ho raha hai, dobara try ho raha hai…</div>
 
-  <table>
-    <thead><tr><th>Endpoint</th><th>What it does</th></tr></thead>
-    <tbody>
-      <tr><td><code>GET /health</code></td><td>Full health status (node, mongo, uptime)</td></tr>
-      <tr><td><code>GET /ready</code></td><td>Readiness probe</td></tr>
-      <tr><td><code>GET /</code></td><td>JSON index</td></tr>
-      <tr><td><code>GET /mongo/status</code></td><td>DB status (works in NO-DB mode)</td></tr>
-      <tr><td><code>GET /dashboard</code></td><td>This page</td></tr>
-    </tbody>
-  </table>
+  <script>
+    const BASE = ''; // same-origin
+    const history = [];
+    let consec = 0;
 
-  <pre>curl https://x402-earnings-api.onrender.com/health
-curl https://x402-earnings-api.onrender.com/ready
-curl https://x402-earnings-api.onrender.com/mongo/status</pre>
-
-  <div class="foot">
-    🔁 <strong>Sync:</strong> GitHub push → Render auto re-deploys<br>
-    🆓 <strong>Cost:</strong> $0 forever (Render free plan) · 🛡 crash-proof (NO-DB mode OK)
-  </div>
-</div>
-<script>
-  const B = '';
-  function set(id, cls, html) { const el = document.getElementById(id); el.className = 'val ' + cls; el.innerHTML = html; }
-  async function tryFetch(path, timeoutMs) {
-    const ctl = new AbortController();
-    const t = setTimeout(() => ctl.abort(), timeoutMs);
-    try { const r = await fetch(path, { signal: ctl.signal }); clearTimeout(t); return r; }
-    catch (e) { clearTimeout(t); throw e; }
-  }
-  async function poll() {
-    const retry = document.getElementById('retry');
-    try {
-      const h = await tryFetch('/health', 12000);
-      const j = await h.json();
-      retry.style.display = 'none';
-      if (j.status === 'healthy') set('health', 'ok', '<span class="dot ok"></span>healthy');
-      else set('health', 'bad', '<span class="dot bad"></span>' + (j.status || 'unknown'));
-      set('uptime', 'info', (j.uptime_human || '—'));
-      const m = j.mongodb || {};
-      if (m.connected) set('mongo', 'ok', 'MongoDB connected');
-      else if (m.configured) set('mongo', 'wait', 'configured · not connected');
-      else set('mongo', 'info', 'NO-DB mode (by design)');
-    } catch (e) {
-      set('health', 'wait', '<span class="dot wait"></span>waking up…');
-      retry.style.display = 'block';
+    function copy(id, btn) {
+      navigator.clipboard.writeText(document.getElementById(id).textContent).then(() => {
+        btn.textContent = '✓ copied';
+        setTimeout(() => btn.textContent = 'copy', 1200);
+      });
     }
-    try {
-      const r = await tryFetch('/ready', 12000);
-      const j = await r.json();
-      if (j.ready) set('ready', 'ok', '<span class="dot ok"></span>ready');
-      else set('ready', 'wait', '<span class="dot wait"></span>not ready');
-    } catch (e) { set('ready', 'wait', '<span class="dot wait"></span>waking…'); }
-  }
-  poll();
-  setInterval(poll, 15000);
-</script>
+
+    function renderDots() {
+      document.getElementById('dots').innerHTML = history.slice(-24)
+        .map(h => `<span class="dot ${h ? 'ok' : 'bad'}"></span>`).join('');
+    }
+
+    async function tick(manual) {
+      const label = document.getElementById('refreshLabel');
+      if (manual) label.textContent = 'refreshing…';
+      try {
+        const [h, r] = await Promise.all([
+          fetch(BASE + '/health').then(x => x.json()),
+          fetch(BASE + '/api/recent').then(x => x.json()).catch(() => null),
+        ]);
+
+        document.getElementById('apiStatus').textContent = '🟢 healthy';
+        document.getElementById('apiStatus').className = 'value ok';
+        document.getElementById('apiDetail').textContent = h.status + ' · v' + h.version;
+        document.getElementById('uptime').textContent = h.uptime_human;
+        document.getElementById('uptimeSec').textContent = h.uptime_seconds + ' seconds';
+        const m = h.mongodb || {};
+        document.getElementById('mongoStatus').textContent = m.connected ? '🟢 connected' : (m.configured ? '🟡 configured' : '⚪ no-db mode');
+        document.getElementById('mongoStatus').className = 'value ' + (m.connected ? 'ok' : 'warn');
+        document.getElementById('mongoDetail').textContent = 'crash-proof · optional';
+        const mt = h.metrics || {};
+        document.getElementById('reqCount').textContent = (mt.requests_total ?? '—').toLocaleString();
+        document.getElementById('reqAvg').textContent = 'avg ' + (mt.avg_response_ms ?? '—') + ' ms · ' + (mt.errors_total ?? 0) + ' errors';
+        const mem = h.memory || {};
+        document.getElementById('memVal').textContent = (mem.rss_mb ?? '—') + ' MB';
+        document.getElementById('memHeap').textContent = 'heap ' + (mem.heap_used_mb ?? '—') + '/' + (mem.heap_total_mb ?? '—') + ' MB';
+        const pct = Math.min(100, ((mem.rss_mb || 0) / 512) * 100);
+        document.getElementById('memFill').style.width = pct.toFixed(1) + '%';
+        document.getElementById('nodeVer').textContent = h.node || '—';
+        document.getElementById('errCount').textContent = (mt.errors_total ?? 0) + ' server errors';
+
+        if (r && Array.isArray(r.recent) && r.recent.length) {
+          document.getElementById('log').innerHTML = r.recent.map(x =>
+            `<div class="logline"><span class="t">${x.t}</span><span>${x.m}</span><span class="u">${x.u}</span><span class="${x.s < 400 ? 'ok' : 'bad'}">${x.s}</span><span>${x.ms}ms</span></div>`
+          ).join('');
+        }
+
+        history.push(true); consec = 0;
+        label.textContent = 'updated ' + new Date().toLocaleTimeString() + ' · next in 15s';
+      } catch (e) {
+        document.getElementById('apiStatus').textContent = '🔴 unreachable';
+        document.getElementById('apiStatus').className = 'value bad';
+        consec++;
+        label.textContent = 'connection lost' + (consec > 2 ? ' — Render waking up (~60s)…' : ' — retrying…');
+        history.push(false);
+      }
+      if (history.length > 48) history.shift();
+      renderDots();
+    }
+
+    tick(true);
+    setInterval(tick, 15000);
+  </script>
 </body>
 </html>
