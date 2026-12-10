@@ -1985,6 +1985,7 @@ module.exports = {
           state.agents.unshift(m);
         }
       }
+      if (state.agents.length > CAP) state.agents.length = CAP; // exact 3000 (masters aage hain, tail kata)
       // 🧬 SELF-HEAL: colony hamesha CAP=3000 (audit fix — snapshot me kam the)
       if (state.agents.length < CAP) {
         const need = CAP - state.agents.length;
