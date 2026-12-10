@@ -117,11 +117,15 @@ app.use(cors({ origin: '*' }));
 app.use(compression());
 app.use(express.json({ limit: '10mb' }));
 
+// Real client IP: Cloudflare sets CF-Connecting-IP (strips client spoofing)
+const clientKey = (req) => String(req.get('cf-connecting-ip') || req.ip || 'unknown');
+
 const limiter = rateLimit({
   windowMs: 60 * 1000,
   max: 100,
   standardHeaders: true,
   legacyHeaders: false,
+  keyGenerator: clientKey,
 });
 app.use('/api/', limiter);
 
@@ -133,6 +137,7 @@ const globalLimiter = rateLimit({
   max: 150,
   standardHeaders: true,
   legacyHeaders: false,
+  keyGenerator: clientKey,
   skip: (req) => ['/health', '/healthz', '/ready'].includes(req.path),
 });
 app.use(globalLimiter);
@@ -143,6 +148,7 @@ const ideasLimiter = rateLimit({
   max: 20,
   standardHeaders: true,
   legacyHeaders: false,
+  keyGenerator: clientKey,
 });
 app.use('/ideas', ideasLimiter);
 
