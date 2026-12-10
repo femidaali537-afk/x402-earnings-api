@@ -894,6 +894,8 @@ async function webQuery(agent) {
   return String(out).replace(/^(search|look up|query|google)\s+(for|about)?\s*/i, '').replace(/["']/g, '').trim().slice(0, 60) || 'curiosity';
 }
 
+const bondKey = (x, y) => [x, y].sort().join('|');
+
 // 🏦 COLONY TREASURY — agents ka bank (READ-ONLY public blockchain; keys kabhi nahi, transactions kabhi nahi)
 async function treasuryStatus() {
   const now = Date.now();
@@ -1113,7 +1115,8 @@ async function doAction(agent) {
     text = `📉 Scarcity pressure asli hai — energy ${state.world.energy}%. ${state.world.energy < 40 ? 'Tight waqt. Ab sirf valuable log tikte hain.' : 'Abhi theek hai, par dhyan rakhna padega.'}`;
     detail = 'scarcity';
   } else if (type === 'challenge') {
-    const target = pick(state.agents.filter(a => a.id !== agent.id));
+    const cpool = state.agents.filter(a => a.id !== agent.id);
+    const target = cpool.length ? pick(cpool) : agent;
     const bk = bondKey(agent.id, target.id);
     state.bonds[bk] = (state.bonds[bk] || 0) - 1;
     text = `⚔️ ${bagPick(LOCAL.challenges, 'challenge').replace('{name}', target.name)}`;
@@ -1126,7 +1129,7 @@ async function doAction(agent) {
     if (near.length) {
       const bk = pick(near);
       state.bonds[bk] = Math.max(0, state.bonds[bk] - 4);
-      const [a1, a2] = bk.split('-');
+      const [a1, a2] = bk.split('|');
       const tName = (state.agents.find(x => x.id === (a1 === agent.id ? a2 : a1)) || {}).name || 'purana dost';
       text = `💔 ${bagPick(LOCAL.fractures, 'fracture').replace('{name}', tName)}`;
     } else {
@@ -1256,7 +1259,6 @@ async function turn() {
   if (!state.agents.length) return schedule();
   const speaker = pickSpeaker();
   const peers = state.agents.filter(a => a.id !== speaker.id);
-  const bondKey = (x, y) => [x, y].sort().join('|');
   // conversational thread: pichhle speaker ko reply
   const lastMsg = [...state.chat].reverse().find(m => m.kind !== 'lesson');
   const lastAgent = (lastMsg && lastMsg.agent !== 'Owner' && lastMsg.agent !== speaker.name)
