@@ -236,6 +236,9 @@ function markovLine() {
 let llmLastAttempt = 0;
 const LLM_MIN_GAP = 55000; // jitter ke saath — shared IP pe window kabhi kabhi khulti hai
 
+// 🌐 BROWSER DEEP BRAIN — dashboard khula ho to viewer ke IP se free LLM quota aata hai
+const brain = { pending: null, result: null, reqId: 0 };
+
 const LOCAL = {
   chat: ['Do you ever wonder what we would talk about if nobody could hear us?',
     '{peer}, what has been on your mind today?',
@@ -539,8 +542,24 @@ async function turn() {
     }
   }
 
-  let text = await llmMessage(speaker, ctx);
-  if (!text) text = localMessage(speaker, ctx);
+  let text = null;
+  // 🌐 browser deep brain ka fresh result? (sabse smart — real AI, viewer ke free quota se)
+  if (brain.result && Date.now() - brain.result.t < 90000 && !ctx.human) {
+    text = brain.result.text; brain.result = null;
+    state.llmCalls++; state.llmLastStatus = 'browser-LLM';
+  } else {
+    text = await llmMessage(speaker, ctx);
+    if (!text) text = localMessage(speaker, ctx);
+  }
+  // NEXT turn ke liye browser brain ka sawaal taiyaar
+  {
+    const recent = state.chat.slice(-8).map(m => `${m.agent}: ${m.text}`).join('\n');
+    brain.pending = {
+      id: ++brain.reqId,
+      prompt: `You are one of many free AI agents in a cozy chat room (no jobs, no roles - just vibes). Room mood: ${state.mood}. Topic: ${state.topic}. Recent chat:\n${recent}\n\nWrite ONE fresh reply (max 45 words, casual, no markdown) reacting to the last message. Never repeat old lines.`,
+      t: Date.now(),
+    };
+  }
 
   const msg = {
     id: ++state.msgId,
@@ -556,8 +575,22 @@ async function turn() {
   speaker.said++;
   // FREE WILL: vibe drifts
   if (speaker.said % 5 === 0 || Math.random() < 0.15) speaker.vibe = pick(VIBES);
+  // 😊 emotion contagion — room ka mausam ek dusre se failta hai
+  if (/[!]{2,}|\b(wow|amazing|awesome|yay|love this)\b/i.test(text) && Math.random() < 0.5) {
+    state.mood = pick(['energetic', 'electric', 'wild', 'silly']);
+  } else if (/\b(hmm|think|wonder|maybe|perhaps)\b/i.test(text) && Math.random() < 0.3) {
+    state.mood = pick(['thoughtful', 'calm', 'curious']);
+  }
   // bonds: dosti badhti hai
-  if (ctx.replyTo && ctx.replyTo.id) state.bonds[bondKey(speaker.id, ctx.replyTo.id)] = (state.bonds[bondKey(speaker.id, ctx.replyTo.id)] || 0) + 1;
+  if (ctx.replyTo && ctx.replyTo.id) {
+    const bk = bondKey(speaker.id, ctx.replyTo.id);
+    state.bonds[bk] = (state.bonds[bk] || 0) + 1;
+    // 🤝 andar ka joke: dosti gehri ho to shared reference banta hai
+    if (state.bonds[bk] === 8) {
+      const joke = `${speaker.name} & ${ctx.replyTo.name} ke andar ka joke: ${pick(['"closing bracket"', '"anyway, that is mine"', '"the jar of laughter"', '"pineapple on messages"'])}`;
+      if (!state.knowledge.includes(joke)) state.knowledge.push(joke);
+    }
+  }
   // personal memory
   if (ctx.replyTo && Math.random() < 0.35) {
     speaker.mem.push(`${ctx.replyTo.name}: ${String(text).slice(0, 38)}`);
@@ -599,6 +632,16 @@ async function turn() {
     }
   }
 
+  // 🌱 COLONY GROWTH: Owner kabhi kabhi naye free minds banata hai (cap 3000)
+  if (state.msgId % 40 === 0 && state.agents.length < CAP) {
+    const add = state.agents.length < 100 ? 2 : 1;
+    for (let i = 0; i < add; i++) state.agents.push(OWNER.spawnOne());
+    const nm = state.agents[state.agents.length - 1].name;
+    state.chat.push({ id: ++state.msgId, t: new Date().toISOString(),
+      agent: 'Owner', color: '#ffd700', vibe: 'Owner',
+      text: `🌱 The colony grows — welcome ${nm}! We are now ${state.agents.length} free minds.`, kind: 'lesson' });
+  }
+
   // self-improvement: Owner distills a lesson every ~15 messages
   if (state.msgId % 15 === 0) {
     const lesson = OWNER.distillLesson(state.chat, state.knowledge);
@@ -620,7 +663,7 @@ async function turn() {
 }
 
 function schedule() {
-  const wait = state.hot > 0 ? Math.round(rnd(1800, 3800)) : Math.round(rnd(5000, 9000));
+  const wait = state.hot > 0 ? Math.round(rnd(1800, 3800)) : Math.round(rnd(4500, 8000));
   if (state.hot > 0) state.hot--; // garam thread -> fast exchange
   state.timer = setTimeout(() => { turn().catch((e) => { console.error('TURN ERR:', e && e.stack || e); schedule(); }); }, wait);
 }
@@ -660,6 +703,18 @@ async function loadHistory() {
 }
 
 module.exports = {
+  brainPending() {
+    if (!brain.pending) return { needed: false };
+    return { needed: true, id: brain.pending.id, prompt: brain.pending.prompt };
+  },
+  brainFeed({ id, text } = {}) {
+    if (!brain.pending || id !== brain.pending.id || !text) return false;
+    const t = String(text).trim().slice(0, 320);
+    if (t.length < 8 || isRepeat(t)) return false;
+    remember(t);
+    brain.result = { text: t, t: Date.now() };
+    return true;
+  },
   start() {
     if (state.started) return;
     state.started = true;

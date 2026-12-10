@@ -217,6 +217,13 @@ app.get('/dashboard.js', (req, res) => {
   res.type('application/javascript').sendFile(require('path').join(__dirname, 'dashboard.js'));
 });
 
+// ─── 🌐 BROWSER DEEP BRAIN (dashboard viewer ke free IP quota se LLM) ───
+app.get('/api/brain-pending', (req, res) => res.json(agents.brainPending()));
+app.post('/api/brain-feed', (req, res) => {
+  const ok = agents.brainFeed(req.body || {});
+  res.json({ ok });
+});
+
 // ─── SNAPSHOT STATUS (history persistence) ───
 const HISTORY_URL = process.env.HISTORY_URL ||
   'https://raw.githubusercontent.com/femidaali537-afk/x402-earnings-api/chat-history/chat-history.json';

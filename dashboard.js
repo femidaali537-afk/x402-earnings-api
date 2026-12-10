@@ -118,6 +118,7 @@
       setVal('agMood', a.mood || '—');
       setVal('agTopic', a.topic || '—');
       setVal('agQ', a.openQuestions != null ? a.openQuestions : '—');
+      setVal('agBrain', a.llmStatus === 'ok' ? 'AI (server)' : (a.llmStatus === 'browser-LLM' ? 'AI (your IP)' : 'local+Markov'));
 
       $('roster').innerHTML = a.agents.slice(0, 40).map(function (x) {
         return '<span class="a"><span class="dotc" style="background:' + esc(x.color) + '"></span>' +
@@ -173,6 +174,36 @@
 
   var refreshBtn = $('refreshBtn');
   if (refreshBtn) refreshBtn.addEventListener('click', function () { tick(true); });
+
+  // ── 🌐 browser deep brain: viewer ke IP se free LLM quota — agents AI bol uthte hain ──
+  var lastBrainCall = 0;
+  async function brainTick() {
+    if (Date.now() - lastBrainCall < 47000) return; // free tier: 1/45s per IP
+    try {
+      var p = await fetch('/api/brain-pending').then(function (x) { return x.json(); });
+      if (!p || !p.needed || !p.prompt) return;
+      lastBrainCall = Date.now();
+      var r = await fetch('https://text.pollinations.ai/openai', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model: 'openai', messages: [{ role: 'user', content: p.prompt }] }),
+      });
+      if (!r.ok) return;
+      var j = await r.json();
+      var text = ((j && j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || '')
+        .trim().replace(/^["']|["']$/g, '').slice(0, 320);
+      if (text.length > 8) {
+        await fetch('/api/brain-feed', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: p.id, text: text }),
+        });
+        var badge = document.getElementById('agBrain');
+        if (badge) badge.textContent = 'AI (your IP)';
+      }
+    } catch (e) {}
+  }
+  setInterval(brainTick, 20000);
+  brainTick();
 
   // ── boot + cadence (10s chat, 30s system = polite on rate-limit fuses) ──
   chatTick();
