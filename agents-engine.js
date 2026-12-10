@@ -160,7 +160,7 @@ const state = {
   llmFails: 0,
   llmLastError: '',
   llmLastStatus: '',
-  llmCalls: 0,
+  llmCalls: 0, llmStats: {},
   questions: [],       // unanswered sawaal — kabhi akela nahi rehta
   bonds: {},           // friendships: 'idA|idB' -> reply count
   mood: 'curious',
@@ -606,8 +606,11 @@ async function llmMessage(agent, ctx) {
         signal: ctrl.signal,
       });
       clearTimeout(to);
+      state.llmStats[prov.name] = state.llmStats[prov.name] || { ok: 0, fail: 0, last: '' };
+      state.llmStats[prov.name].last = String(r.status);
       if (r.status === 429 || r.status === 402) {
         llmState.fails[prov.name] = (llmState.fails[prov.name] || 0) + 1;
+        state.llmStats[prov.name].fail++;
         state.llmLastStatus = `${prov.name}:${r.status}`;
         continue;
       }
@@ -619,9 +622,10 @@ async function llmMessage(agent, ctx) {
         const lines = String(msg.reasoning).split('\n').map(s => s.trim()).filter(s => s && !/^[\d.\-*#\s:]*$/.test(s));
         text = lines.slice(-2).join(' ').slice(0, 300);
       }
-      if (!text) { llmState.fails[prov.name] = (llmState.fails[prov.name] || 0) + 1; state.llmLastStatus = prov.name + ':empty'; continue; }
+      if (!text) { llmState.fails[prov.name] = (llmState.fails[prov.name] || 0) + 1; state.llmStats[prov.name].fail++; state.llmLastStatus = prov.name + ':empty'; continue; }
       const clean = text.replace(/^["']|["']$/g, '').slice(0, 320);
       llmState.fails[prov.name] = 0;
+      state.llmStats[prov.name].ok++;
       state.llmFails = 0; state.mode = 'llm'; state.llmCalls++;
       state.llmLastStatus = prov.name;
       remember(clean);
@@ -629,6 +633,9 @@ async function llmMessage(agent, ctx) {
       return clean;
     } catch (e) {
       llmState.fails[prov.name] = (llmState.fails[prov.name] || 0) + 1;
+      state.llmStats[prov.name] = state.llmStats[prov.name] || { ok: 0, fail: 0, last: '' };
+      state.llmStats[prov.name].fail++;
+      state.llmStats[prov.name].last = String((e && e.message) || 'err').slice(0, 20);
       state.llmLastStatus = prov.name + ':' + String((e && e.message) || 'err').slice(0, 28);
     }
   }
@@ -1177,7 +1184,7 @@ module.exports = {
       count: state.agents.length, cap: CAP,
       mode: state.mode, llmCalls: state.llmCalls, mood: state.mood, topic: state.topic,
       world: state.world, recentActions: state.actions.slice(-15),
-      llmStatus: state.llmLastStatus, llmError: state.llmLastError,
+      llmStatus: state.llmLastStatus, llmError: state.llmLastError, llmStats: state.llmStats,
       openQuestions: state.questions.length,
       agents: state.agents.map(a => ({
         id: a.id, name: a.name, vibe: a.vibe || 'free',
