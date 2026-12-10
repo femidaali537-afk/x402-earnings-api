@@ -7,11 +7,8 @@ const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
 const compression = require('compression');
-const axios = require('axios');
 const rateLimit = require('express-rate-limit');
 const pino = require('pino');
-const axiosRetry = require('axios-retry');
-const cron = require('node-cron');
 const { MongoClient } = require('mongodb');
 
 // ====================================================================
@@ -20,7 +17,6 @@ const { MongoClient } = require('mongodb');
 const CONFIG = {
   PORT: parseInt(process.env.PORT || '3000'),
   NODE_ENV: process.env.NODE_ENV || 'production',
-  PYTHON_API_URL: process.env.PYTHON_API_URL || 'http://localhost:8000',
   MONGODB_URI: process.env.MONGODB_URI || '',
   MONGODB_DB_NAME: process.env.MONGODB_DB_NAME || 'ai_trading_empire',
   MONGODB_MAX_SIZE_MB: parseInt(process.env.MONGODB_MAX_SIZE_MB || '480'),
@@ -137,12 +133,13 @@ app.get('/ready', (req, res) => res.status(200).json({ ready: true }));
 // ====================================================================
 app.get('/', (req, res) => {
   res.json({
-    name: 'AI Trading Empire Server',
+    name: 'x402-earnings-api',
     version: '1.0.0',
     uptime: formatUptime(Math.floor((Date.now() - CONFIG.START_TIME) / 1000)),
     mongo: mongo.getStatus(),
     endpoints: {
       health: '/health',
+      dashboard: '/dashboard',
       mongo_status: '/mongo/status',
     },
   });
@@ -160,25 +157,6 @@ app.get('/dashboard', (req, res) => {
 // ====================================================================
 app.get('/mongo/status', (req, res) => {
   res.json(mongo.getStatus());
-});
-
-// ====================================================================
-// API PROXY (to Python)
-// ====================================================================
-app.use('/api/empire', async (req, res) => {
-  try {
-    const response = await axios({
-      method: req.method,
-      url: `${CONFIG.PYTHON_API_URL}${req.path}`,
-      data: req.body,
-      params: req.query,
-      timeout: 5000,
-      validateStatus: () => true,
-    });
-    res.status(response.status).json(response.data);
-  } catch (err) {
-    res.status(503).json({ error: 'Backend unavailable', message: err.message });
-  }
 });
 
 // ====================================================================
@@ -209,7 +187,6 @@ async function start() {
   // ALWAYS start the HTTP server, even if MongoDB failed
   const server = app.listen(CONFIG.PORT, '0.0.0.0', () => {
     logger.info(`🚀 Server running on port ${CONFIG.PORT}`);
-    logger.info(`📡 Backend: ${CONFIG.PYTHON_API_URL}`);
     logger.info(`🍃 MongoDB: ${mongo.connected ? 'connected' : 'NOT connected (running in no-db mode)'}`);
     logger.info(`🛡️ Health: http://localhost:${CONFIG.PORT}/health`);
   });
