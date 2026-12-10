@@ -212,6 +212,35 @@ app.get('/dashboard', (req, res) => {
   res.sendFile(require('path').join(__dirname, 'dashboard.html'));
 });
 
+// dashboard JS (external file — CSP script-src 'self' ke liye zaroori)
+app.get('/dashboard.js', (req, res) => {
+  res.type('application/javascript').sendFile(require('path').join(__dirname, 'dashboard.js'));
+});
+
+// ─── SNAPSHOT STATUS (history persistence) ───
+const HISTORY_URL = process.env.HISTORY_URL ||
+  'https://raw.githubusercontent.com/femidaali537-afk/x402-earnings-api/chat-history/chat-history.json';
+app.get('/api/persist', async (req, res) => {
+  try {
+    const ctrl = new AbortController();
+    const to = setTimeout(() => ctrl.abort(), 6000);
+    const r = await fetch(HISTORY_URL, { cache: 'no-store', signal: ctrl.signal });
+    clearTimeout(to);
+    if (!r.ok) throw new Error('http ' + r.status);
+    const snap = await r.json();
+    const savedAt = snap.savedAt ? new Date(snap.savedAt) : null;
+    res.json({
+      ok: true,
+      msgId: snap.msgId || snap.total || 0,
+      msgs: Array.isArray(snap.messages) ? snap.messages.length : 0,
+      agents: Array.isArray(snap.agents) ? snap.agents.length : 0,
+      age_min: savedAt ? Math.max(0, Math.round((Date.now() - savedAt.getTime()) / 60000)) : null,
+    });
+  } catch (e) {
+    res.json({ ok: false, err: e.message });
+  }
+});
+
 // ====================================================================
 // MONGO STATUS (always works)
 // ====================================================================
