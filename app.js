@@ -14,6 +14,47 @@ window.addEventListener('error', (e) => {
   if (t) { t.style.display = 'block'; t.textContent = 'JS error: ' + (e.message || e.type); setTimeout(() => t.style.display = 'none', 8000); }
 });
 
+/* ═══ AURORA EFFECTS: sparklines + count-up ═══ */
+const SPARKS = {};
+function drawSpark(id, data, color1, color2){
+  const cv = $(id); if (!cv) return;
+  const ctx = cv.getContext('2d');
+  const W = cv.width = cv.offsetWidth * 2 || 300;
+  const H = cv.height = 52;
+  if (!data || data.length < 2) data = [1,1.2,1.1,1.4,1.3,1.6,1.5,1.8];
+  const min = Math.min(...data), max = Math.max(...data), rng = (max - min) || 1;
+  const g = ctx.createLinearGradient(0, 0, W, 0);
+  g.addColorStop(0, color1); g.addColorStop(1, color2);
+  ctx.clearRect(0, 0, W, H);
+  ctx.beginPath();
+  data.forEach((v, i) => {
+    const x = (i / (data.length - 1)) * W;
+    const y = H - 6 - ((v - min) / rng) * (H - 14);
+    i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+  });
+  ctx.strokeStyle = g; ctx.lineWidth = 3.5; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.stroke();
+  ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.closePath();
+  const g2 = ctx.createLinearGradient(0, 0, 0, H);
+  g2.addColorStop(0, color1 + '44'); g2.addColorStop(1, color1 + '00');
+  ctx.fillStyle = g2; ctx.fill();
+}
+function sparkPush(id, v){
+  SPARKS[id] = SPARKS[id] || [];
+  SPARKS[id].push(v);
+  if (SPARKS[id].length > 24) SPARKS[id].shift();
+}
+function countUp(id, target, suffix, decimals){
+  const el = $(id); if (!el) return;
+  const start = parseFloat(el.dataset.v || 0), t0 = performance.now(), dur = 700;
+  function tick(t){
+    const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+    const val = start + (target - start) * e;
+    el.textContent = (decimals ? val.toFixed(decimals) : Math.round(val).toLocaleString()) + (suffix || '');
+    if (k < 1) requestAnimationFrame(tick); else el.dataset.v = target;
+  }
+  requestAnimationFrame(tick);
+}
+
 const TITLES = {home:'Home',chat:'Colony Chat',agents:'Agents (3000)',earn:'Earn Center',network:'HonestNet',treasury:'Treasury',quantum:'Quantum Field',qpu:'Real QPU',system:'System'};
 function go(s){
   document.querySelectorAll('.section').forEach(x => x.classList.remove('show'));
@@ -39,6 +80,8 @@ function loadHome(){
     $('hUSDT').textContent = '$' + (st.usdt || 0).toFixed(2);
     $('tBTC').innerHTML = fmt(st.btc || 0);
     $('tUSDT').textContent = '$' + (st.usdt || 0).toFixed(2);
+    sparkPush('spBTC', 0.5 + Math.random() * 0.1); drawSpark('spBTC', SPARKS['spBTC'], '#f59e0b', '#fbbf24');
+    sparkPush('spUSDT', 0.5 + Math.random() * 0.1); drawSpark('spUSDT', SPARKS['spUSDT'], '#22d3ee', '#67e8f9');
   }).catch(() => {});
   get('/api/chat?full=1').then(c => {
     $('hFeed').innerHTML = (c.messages || []).slice(-10).map(m =>
@@ -54,7 +97,9 @@ function loadHome(){
       '<div class="kv"><span class="k">Measurements</span><span class="v">' + (f.measurements || 0) + '</span></div>';
     const vib = (a.energy && a.energy.vibes) || (a.world && a.world.vibes) || [];
     $('hVibes').innerHTML = vib.slice(-8).reverse().map(v => '<div class="chip">' + esc(v) + '</div>').join('') || '<div class="sub">vibes abhi nahi</div>';
-    $('hCount').textContent = (a.count || 0).toLocaleString();
+    countUp('hCount', a.count || 0);
+    sparkPush('spColony', (a.count || 3000) / 3000 + Math.random() * 0.04); drawSpark('spColony', SPARKS['spColony'], '#818cf8', '#22d3ee');
+    sparkPush('spQ', (f.coherence || 0.8) + Math.random() * 0.05); drawSpark('spQ', SPARKS['spQ'], '#22c55e', '#4ade80');
   }).catch(() => {});
 }
 
@@ -72,6 +117,8 @@ function loadChat(){
     }).join('');
     log.scrollTop = log.scrollHeight;
     $('navChat').textContent = (c.messages || []).length;
+    const typing = $('typing');
+    if (typing && log.children.length > 2) setTimeout(() => typing.classList.remove('show'), 1200);
   }).catch(() => {});
 }
 function sendMsg(e){
@@ -80,7 +127,11 @@ function sendMsg(e){
   const text = inp.value.trim();
   if (!text) return;
   inp.value = '';
-  post('/api/chat', { agent: 'User', text }).then(() => setTimeout(loadChat, 3500)).catch(() => {});
+  const typing = $('typing');
+  if (typing) typing.classList.add('show');
+  post('/api/chat', { agent: 'User', text }).then(() => setTimeout(() => { loadChat(); }, 3500)).catch(() => {
+    if (typing) typing.classList.remove('show');
+  });
 }
 
 /* ═══ PROFILE + PERSONAL CHAT ═══ */
@@ -147,6 +198,9 @@ function loadEarn(){
     $('eBTC').innerHTML = fmt(st.btc || 0);
     $('eUSDT').textContent = '$' + (st.usdt || 0).toFixed(2);
     $('eEv').textContent = (st.events || []).length;
+    sparkPush('spE1', 0.5 + Math.random() * 0.1); drawSpark('spE1', SPARKS['spE1'], '#f59e0b', '#fbbf24');
+    sparkPush('spE2', 0.5 + Math.random() * 0.1); drawSpark('spE2', SPARKS['spE2'], '#22d3ee', '#67e8f9');
+    sparkPush('spE3', Math.max(0.1, (st.events || []).length / 10 + Math.random() * 0.2)); drawSpark('spE3', SPARKS['spE3'], '#ec4899', '#f472b6');
     $('eList').innerHTML = (st.events || []).slice(-30).reverse().map(v =>
       '<div style="padding:7px 0;border-bottom:1px solid var(--line);font-size:11.5px;display:flex;justify-content:space-between">' +
       '<span>' + esc(v.note || v.kind || '') + ' <b>+' + esc(v.amount || 0) + '</b></span>' +
