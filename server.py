@@ -152,7 +152,7 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
   /* ═══ APP SHELL ═══ */
   .app { position:relative; z-index:1; display:flex; min-height:100vh; }
   .sidebar {
-    width:264px; flex-shrink:0; background:rgba(9,13,26,.93); border-right:1px solid var(--line);
+    width:264px; flex-shrink:0; background:#0a0e1c; border-right:1px solid var(--line);
     display:flex; flex-direction:column; padding:20px 13px; gap:4px;
     position:sticky; top:0; height:100vh; overflow-y:auto; backdrop-filter:blur(22px); z-index:60;
   }
@@ -335,12 +335,17 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
   .tabbar .tab { flex:1; display:flex; flex-direction:column; align-items:center; gap:3px; font-family:var(--mono); font-size:.6rem; color:var(--dim); cursor:pointer; padding:6px 2px; border-radius:12px; transition:.15s; }
   .tabbar .tab span { font-size:1.32rem; }
   .tabbar .tab.active { color:var(--cyan); background:rgba(34,211,238,.11); }
-  .drawer-backdrop { display:none; position:fixed; inset:0; background:rgba(2,5,12,.6); backdrop-filter:blur(3px); z-index:55; }
+  .drawer-backdrop { display:none; position:fixed; inset:0; background:rgba(2,4,10,.82); z-index:55; }
   .drawer-backdrop.show { display:block; }
 
   @media (max-width:900px) {
-    .sidebar { position:fixed; left:-280px; top:0; transition:.28s; height:100vh; }
-    .sidebar.open { left:0; box-shadow:24px 0 70px rgba(0,0,0,.55); }
+    .sidebar { position:fixed; left:-300px; top:0; transition:.28s; height:100vh; width:280px; background:#0a0e1c; z-index:70; }
+    .sidebar.open { left:0; box-shadow:24px 0 80px rgba(0,0,0,.75); }
+    .sidebar .brand .nm small { letter-spacing:2px; }
+    .nav-item { padding:12px 13px; font-size:.86rem; }
+    .nav-item .ic { width:31px; height:31px; font-size:1.12rem; }
+    .menu-label { padding:15px 12px 8px; font-size:.63rem; }
+    .tabbar .tab { font-size:.63rem; }
     .main { padding:15px 14px 115px; }
     .topbar h1 { font-size:1.06rem; }
     .tabbar { display:flex; }
