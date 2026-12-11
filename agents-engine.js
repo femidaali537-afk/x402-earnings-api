@@ -1185,6 +1185,7 @@ function maybeEntangle(a, b) {
 //    + IMMUTABLE CONTROL PLANE (blueprint-faithful! 🕊️)
 // ════════════════════════════════════════════════════════════
 const SCHEMA_VERSION = 3;
+setTimeout(() => { try { migrateWorld(); } catch (e) {} }, 2000); // boot migration!
 
 // 🛡️ IMMUTABLE CONTROL PLANE — agents kabhi ye nahi badal sakte!
 const CONTROL_PLANE = Object.freeze({
@@ -1308,7 +1309,10 @@ function detectIssues() {
 async function proposeExperiment(name, issue) {
   const sys = 'Tum ' + name + ' ho (colony engineer). Ye problem hai: ' + (issue ? issue.detail : 'system improve karo') + '. Ek chhota SAFE tuning change suggest karo jo system better kare. Format: "TARGET: <prompt|weights|freewill|timing> | CHANGE: <ek line specific change>" — jo kabhi safety rules/wallets/code na badle!';
   let out = '';
-  try { out = String(await soloLLM(sys, 200) || '').trim(); } catch (e) {}
+  for (let att = 0; att < 2 && !out; att++) {
+    try { out = String(await soloLLM(sys, 200) || '').trim(); } catch (e) {}
+    if (!out) await new Promise(r => setTimeout(r, 2500));
+  }
   const target = (out.match(/TARGET:\s*([^|]+)/i) || [, 'prompt'])[1].trim().slice(0, 20);
   const change = ((out.match(/CHANGE:\s*(.+)/i) || [, ''])[1] || '').trim().slice(0, 200);
   if (!change) return null;
