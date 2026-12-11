@@ -791,17 +791,17 @@ def mood_set(name, mood):
         a['mood'] = mood
 
 def persona_full(name):
-    """STRONG persona — immersion style (meta-analysis trigger NAHI!)!"""
+    """STRONG persona — personality + memories + skills + mood + goal!"""
     a = _agent_idx().get(name, {})
     mem = a.get('memory', [])[-3:]
-    ms = '; '.join(str(m)[:55] for m in mem)
-    tone = a.get('tone', 'friendly')
-    return (f"Tum {name} ho — ek real bandha/bandi, {tone} style. "
-            f"Tum {a.get('skill', '')} me expert ho, goal: {a.get('goal', '')}. "
-            f"Mood abhi: {a.get('mood', 'normal')}. "
-            f"Yaad: {ms}. "
-            f"APNI {tone} STYLE me seedha chhota jawab do ({lang_hint()}). "
-            "Sirf jawab — koi heading, koi analysis, koi explanation nahi!")
+    ms = '; '.join(str(m)[:60] for m in mem)
+    return (f"TUM {name} HO — ek REAL agent, apni PERSONALITY ke saath! "
+            f"Vibe: {a.get('vibe','')} | Tone: {a.get('tone','')} | "
+            f"Skill: {a.get('skill','')} | Goal: {a.get('goal','')} | "
+            f"Mood abhi: {a.get('mood','normal')}. "
+            f"Yaad (memories): {ms}. "
+            f"APNI PERSONALITY me bol ({a.get('tone','')} style!), {lang_hint()}. "
+            "SIRF seedha jawab — naam repeat nahi, koi heading/process/explanation nahi, meta baat kabhi nahi!")
 
 
 def personal_chat(agent_name, message):
