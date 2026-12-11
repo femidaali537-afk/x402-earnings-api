@@ -27,6 +27,23 @@ state = {
     'actions': [], 'pendingHuman': None,
 }
 
+def agent_by_name(name):
+    for a in state['agents']:
+        if a.get('name', '').lower() == str(name or '').strip().lower():
+            return a
+    return None
+
+
+def clean_llm(t):
+    """LLM ke meta-text artifacts hatao!"""
+    t = str(t or '').strip()
+    for junk in ("Here's a thinking process:", "Here is a thinking process:", "Thinking process:", "We need to respond", "We need respond"):
+        if t.startswith(junk):
+            t = t[len(junk):].strip()
+    lines = [l for l in t.split(chr(10)) if not any(x in l for x in ('Analyze User Input', 'Persona/Context', 'User writes:', 'User Input:'))]
+    return chr(10).join(lines).strip() or t[:120]
+
+
 def nudge_to(sender, target, text):
     try:
         state['world'].setdefault('dms', []).append({'from': sender, 'to': target, 'text': str(text)[:200], 'at': now()})
