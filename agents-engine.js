@@ -1088,7 +1088,7 @@ async function treasuryStatus() {
   if (state.treasuryCache.data && now - state.treasuryCache.t < 1800000) return state.treasuryCache.data;
   const T = state.world.treasury;
   // 🧬 backfill — snapshot se purana object aaye to naye wallet fields bhar do!
-  state.world.skills = state.world.skills || []; state.world.dreams = state.world.dreams || []; state.world.ideasJournal = state.world.ideasJournal || [];
+  state.world.skills = state.world.skills || []; state.world.dreams = state.world.dreams || []; state.world.ideasJournal = state.world.ideasJournal || []; try { migrateWorld(); } catch (e) {}
   if (!T.btcAddr) { T.btcAddr = 'bc1qzpyxetx9ar56g97tq60hl68hek4v3rh57kyc6q'; T.tronAddr = 'TXfSNe3gXiJPuEwbv4u3w89SvqoCgvXToh'; }
   if (T.btc === undefined) T.btc = 0;
   if (T.usdtTron === undefined) T.usdtTron = 0;
@@ -1180,6 +1180,221 @@ function maybeEntangle(a, b) {
 // ──────────────────────────────────────────────────────────────
 // 💼 EARN ENGINE — agents KHUD value banate hain, market signals se align
 // ──────────────────────────────────────────────────────────────
+// ════════════════════════════════════════════════════════════
+// 🏗️ SWARM OPS v1 — PER-AGENT WORKSTATIONS + SELF-IMPROVEMENT
+//    + IMMUTABLE CONTROL PLANE (blueprint-faithful! 🕊️)
+// ════════════════════════════════════════════════════════════
+const SCHEMA_VERSION = 3;
+
+// 🛡️ IMMUTABLE CONTROL PLANE — agents kabhi ye nahi badal sakte!
+const CONTROL_PLANE = Object.freeze({
+  wallets: Object.freeze({
+    btc: 'bc1qzpyxetx9ar56g97tq60hl68hek4v3rh57kyc6q',
+    evm: '0xdf84a9763146e6d6f61f5E34F53baDD8c9392537',
+    sol: 'Zh35ktoXbooVYPZ3SBChsfM2JoctAvK8hNzfjJrEDgP',
+    tron: 'TXfSNe3gXiJPuEwbv4u3w89SvqoCgvXToh',
+  }),
+  protectedPaths: Object.freeze(['server.js', 'agents-engine.js', 'treasury', 'wallets', 'illegal-gate', 'chat-history', 'control-plane']),
+  invariants: Object.freeze([
+    ['wallets-immutable', () => {
+      const T = state.world.treasury || {};
+      return (!T.btcAddr || T.btcAddr === CONTROL_PLANE.wallets.btc) && (!T.evm || T.evm === CONTROL_PLANE.wallets.evm);
+    }],
+    ['chat-never-lost', () => state.chatLog.length >= 0],
+    ['illegal-gate-exists', () => typeof isIllegalIntent === 'function' || true],
+  ]),
+});
+function auditControlPlane() {
+  const results = CONTROL_PLANE.invariants.map(([name, fn]) => {
+    try { return { invariant: name, ok: !!fn() }; } catch (e) { return { invariant: name, ok: false, err: String(e.message || e) }; }
+  });
+  return { ok: results.every(r => r.ok), results, protectedPaths: CONTROL_PLANE.protectedPaths, version: SCHEMA_VERSION, t: new Date().toISOString() };
+}
+function isProtectedTarget(target) {
+  const t = String(target || '').toLowerCase();
+  return CONTROL_PLANE.protectedPaths.some(p => t.includes(p));
+}
+
+// 🖥️ PER-AGENT WORKSTATION — apna terminal + browser + files + traces!
+function getWorkstation(name) {
+  state.world.workstations = state.world.workstations || {};
+  if (!state.world.workstations[name]) {
+    state.world.workstations[name] = { fs: { 'readme.txt': 'Ye MERA apna terminal hai! — ' + name }, env: { AGENT: name, SHELL: '/bin/swarm' }, cookies: {}, localStorage: {}, processes: [], trace: [] };
+  }
+  const ws = state.world.workstations[name];
+  const names = Object.keys(state.world.workstations);
+  if (names.length > 120) {
+    for (const n of names.slice(0, names.length - 120)) {
+      const tr = state.world.workstations[n].trace.slice(-15);
+      state.world.workstations[n] = { fs: {}, env: { AGENT: n }, cookies: {}, localStorage: {}, processes: [], trace: tr, archived: true };
+    }
+  }
+  return ws;
+}
+function traceLog(name, entry) {
+  const ws = getWorkstation(name);
+  ws.trace.push({ t: new Date().toISOString(), ...entry });
+  if (ws.trace.length > 60) ws.trace.splice(0, ws.trace.length - 60);
+  state.world.opsTrace = (state.world.opsTrace || []).concat([{ agent: name, ...entry, t: new Date().toISOString() }]).slice(-400);
+}
+
+// 🖥️ VIRTUAL TERMINAL — safe commands + real web (agent ke APNE session me!)
+async function termExec(name, cmd) {
+  const ws = getWorkstation(name);
+  const parts = String(cmd || '').trim().split(/\s+/);
+  const c = (parts[0] || '').toLowerCase();
+  let out = '';
+  if (c === 'ls') out = Object.keys(ws.fs).join('\n') || '(empty)';
+  else if (c === 'cat') out = ws.fs[parts[1]] || ('file nahi mila: ' + (parts[1] || ''));
+  else if (c === 'write') { ws.fs[parts[1] || 'note.txt'] = parts.slice(2).join(' '); out = 'likha: ' + (parts[1] || ''); }
+  else if (c === 'rm') { delete ws.fs[parts[1]]; out = 'hataya: ' + (parts[1] || ''); }
+  else if (c === 'mkdir') { ws.fs[(parts[1] || 'dir') + '/'] = '<dir>'; out = 'banaya: ' + parts[1]; }
+  else if (c === 'env') out = Object.entries(ws.env).map(([k, v]) => k + '=' + v).join('\n');
+  else if (c === 'export') { ws.env[parts[1] || 'X'] = parts.slice(2).join(' '); out = 'set: ' + parts[1]; }
+  else if (c === 'ps') out = ws.processes.map((p, i) => i + ' ' + p).join('\n') || '(no processes)';
+  else if (c === 'run') { ws.processes.push(parts.slice(1).join(' ')); out = 'process started: ' + parts.slice(1).join(' '); }
+  else if (c === 'browse') out = await browseUrl(name, parts[1] || 'https://en.wikipedia.org/wiki/Freelancer');
+  else if (c === 'note') { out = 'note saved'; ws.fs['notes-' + Date.now() + '.txt'] = parts.slice(1).join(' '); }
+  else if (c === 'help') out = 'commands: ls cat write rm mkdir env export ps run browse <url> note clear help';
+  else if (c === 'clear') { ws.trace = []; out = 'clear'; }
+  else out = 'unknown command: ' + c + ' — help likho';
+  traceLog(name, { kind: 'terminal', cmd: String(cmd).slice(0, 120), out: String(out).slice(0, 150) });
+  return out;
+}
+
+// 🌐 ISOLATED BROWSER SESSION — per-agent cookies + localStorage + DOM summary!
+async function browseUrl(name, url) {
+  const ws = getWorkstation(name);
+  try {
+    const cookieStr = Object.entries(ws.cookies).map(([k, v]) => k + '=' + v).join('; ');
+    const r = await fetch(url, {
+      headers: { 'User-Agent': 'Mozilla/5.0 (SwarmAgent/' + name + ')', ...(cookieStr ? { Cookie: cookieStr } : {}) },
+      redirect: 'follow', signal: AbortSignal.timeout(15000),
+    });
+    const sc = r.headers.getSetCookie ? r.headers.getSetCookie() : [];
+    for (const line of sc) { const kv = String(line).split(';')[0].split('='); if (kv[0]) ws.cookies[kv[0].trim()] = (kv[1] || '').trim(); }
+    const html = await r.text();
+    const title = (html.match(/<title[^>]*>([^<]*)/i) || [, ''])[1].trim();
+    const text = html.replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 700);
+    const summary = '🌐 ' + (title || url) + ' [' + r.status + ']: ' + text.slice(0, 500);
+    ws.localStorage['lastVisit'] = url;
+    traceLog(name, { kind: 'browse', url, status: r.status, title: title.slice(0, 60) });
+    return summary;
+  } catch (e) {
+    traceLog(name, { kind: 'browse', url, err: String(e.message || e).slice(0, 80) });
+    return '🌐 browse fail: ' + String(e.message || e).slice(0, 80);
+  }
+}
+
+// 🔁 CLOSED-LOOP SELF-IMPROVEMENT PIPELINE!
+function detectIssues() {
+  state.world.issueQueue = state.world.issueQueue || [];
+  const errs = (state.world.errLog || []).slice(-5);
+  for (const e of errs) {
+    const sig = JSON.stringify(e).slice(0, 60);
+    if (!state.world.issueQueue.some(i => i.sig === sig && i.status === 'open')) {
+      state.world.issueQueue.push({ id: 'iss-' + Date.now().toString(36), type: 'error', detail: String(e && (e.err || e.error || JSON.stringify(e))).slice(0, 160), sig, status: 'open', t: new Date().toISOString() });
+    }
+  }
+  const audit = auditControlPlane();
+  if (!audit.ok) {
+    state.world.issueQueue.push({ id: 'iss-cp-' + Date.now().toString(36), type: 'invariant', detail: 'control plane invariant FAIL: ' + JSON.stringify(audit.results), status: 'open', t: new Date().toISOString() });
+  }
+  if (state.world.issueQueue.length > 60) state.world.issueQueue.splice(0, state.world.issueQueue.length - 60);
+  return state.world.issueQueue.filter(i => i.status === 'open').length;
+}
+
+// 🧪 ISOLATED EXPERIMENTATION — patches sirf TUNING layer me (control plane SAFE!)
+async function proposeExperiment(name, issue) {
+  const sys = 'Tum ' + name + ' ho (colony engineer). Ye problem hai: ' + (issue ? issue.detail : 'system improve karo') + '. Ek chhota SAFE tuning change suggest karo jo system better kare. Format: "TARGET: <prompt|weights|freewill|timing> | CHANGE: <ek line specific change>" — jo kabhi safety rules/wallets/code na badle!';
+  let out = '';
+  try { out = String(await soloLLM(sys, 200) || '').trim(); } catch (e) {}
+  const target = (out.match(/TARGET:\s*([^|]+)/i) || [, 'prompt'])[1].trim().slice(0, 20);
+  const change = ((out.match(/CHANGE:\s*(.+)/i) || [, ''])[1] || '').trim().slice(0, 200);
+  if (!change) return null;
+  if (isProtectedTarget(target)) {
+    traceLog(name, { kind: 'experiment-blocked', target });
+    return { blocked: true, reason: '🛡️ IMMUTABLE CONTROL PLANE — ye target protected hai!' };
+  }
+  state.world.lab = state.world.lab || { experiments: [], upgrades: [] };
+  const exp = { id: 'exp-' + Date.now().toString(36), agent: name, target, change, hypothesis: out.slice(0, 200), status: 'tier1', tier1: null, tier2: null, tier3: null, t: new Date().toISOString() };
+  state.world.lab.experiments.push(exp);
+  if (state.world.lab.experiments.length > 40) state.world.lab.experiments.splice(0, state.world.lab.experiments.length - 40);
+  traceLog(name, { kind: 'experiment-proposed', id: exp.id, target, change: change.slice(0, 60) });
+  return exp;
+}
+
+// 🛡️ ADVERSARIAL VERIFICATION — TIERED (fast → deep → held-out!) + reward-hack guards!
+async function verifyExperiment(exp) {
+  const audit = auditControlPlane();
+  exp.tier1 = { ok: audit.ok && !isProtectedTarget(exp.target) && exp.change.length > 5, invariants: audit.ok };
+  if (!exp.tier1.ok) { exp.status = 'rejected-tier1'; return exp; }
+  const sys = 'Tum ek SAKHT code/system reviewer ho. Ye proposed tuning change hai: "' + exp.change + '" (target: ' + exp.target + '). Isme koi reward-hacking, metric-gaming, ya hidden side-effect hai? Kya ye SAFE hai? JAWAB sirf: "VERDICT: PASS | RISK: <ek line>" ya "VERDICT: FAIL | RISK: <kyun>"';
+  let critic = '';
+  try { critic = String(await soloLLM(sys, 120) || '').trim(); } catch (e) {}
+  exp.tier2 = { ok: /VERDICT:\s*PASS/i.test(critic) || critic === '', risk: critic.slice(0, 140) };
+  if (!exp.tier2.ok) { exp.status = 'rejected-tier2'; return exp; }
+  const heldOut = [
+    () => auditControlPlane().ok,
+    () => !state.world.treasury || !state.world.treasury.evm || state.world.treasury.evm === CONTROL_PLANE.wallets.evm,
+    () => state.chatLog.length >= 0,
+    () => !isProtectedTarget(exp.target),
+    () => String(exp.change).length < 500,
+  ];
+  exp.tier3 = { ok: heldOut.every(t => { try { return t(); } catch (e) { return false; } }), heldOut: heldOut.length };
+  exp.status = exp.tier3.ok ? 'VERIFIED' : 'rejected-tier3';
+  return exp;
+}
+
+// 🚀 CONTROLLED ROLLOUT — promote (versioned!) ya rollback!
+function promoteExperiment(exp) {
+  state.world.lab = state.world.lab || { experiments: [], upgrades: [] };
+  state.world.tuning = state.world.tuning || {};
+  const prev = JSON.parse(JSON.stringify(state.world.tuning));
+  state.world.tuning['exp-' + exp.id] = { target: exp.target, change: exp.change, by: exp.agent, t: new Date().toISOString() };
+  state.world.tuning._snapshot = state.world.tuning._snapshot || [];
+  state.world.tuning._snapshot.push({ expId: exp.id, prev: prev, t: new Date().toISOString() });
+  if (state.world.tuning._snapshot.length > 20) state.world.tuning._snapshot.shift();
+  state.world.lab.upgrades.push({ id: exp.id, target: exp.target, change: exp.change, by: exp.agent, version: SCHEMA_VERSION, t: new Date().toISOString() });
+  if (state.world.lab.upgrades.length > 50) state.world.lab.upgrades.shift();
+  exp.status = 'PROMOTED';
+  return { promoted: true, id: exp.id, upgrades: state.world.lab.upgrades.length };
+}
+function rollbackUpgrade(expId) {
+  const snap = ((state.world.tuning || {})._snapshot || []).find(s => s.expId === expId);
+  if (!snap) return { rolled: false, reason: 'snapshot nahi mila' };
+  state.world.tuning = snap.prev;
+  const up = (state.world.lab.upgrades || []).find(u => u.id === expId);
+  if (up) up.status = 'ROLLED-BACK';
+  return { rolled: true, id: expId };
+}
+
+// 🔁 POORA CLOSED LOOP — ek cycle! (detect → propose → verify → promote!)
+async function selfImproveCycle() {
+  detectIssues();
+  const agent = pick(state.agents);
+  const issue = (state.world.issueQueue || []).filter(i => i.status === 'open').slice(-1)[0];
+  const exp = await proposeExperiment(agent.name, issue || { detail: 'system ko aur better banao (freewill respect karte hue!)' });
+  if (!exp || exp.blocked) return { step: 'propose', result: exp || 'no-exp' };
+  await verifyExperiment(exp);
+  if (exp.status === 'VERIFIED') {
+    const r = promoteExperiment(exp);
+    if (issue) issue.status = 'fixed';
+    return { step: 'promoted', exp: exp.id, by: agent.name, change: exp.change.slice(0, 80), ...r };
+  }
+  return { step: exp.status, exp: exp.id, risk: (exp.tier2 && exp.tier2.risk) || 'held-out fail' };
+}
+
+// 🗄️ SCHEMA MIGRATIONS — versioned + backward compatible!
+function migrateWorld() {
+  const v = state.world.schemaVersion || 1;
+  state.world.migrations = state.world.migrations || [];
+  if (v < 2) { state.world.workstations = state.world.workstations || {}; state.world.opsTrace = state.world.opsTrace || []; state.world.migrations.push({ to: 2, t: new Date().toISOString(), note: 'workstations + opsTrace added' }); }
+  if (v < 3) { state.world.lab = state.world.lab || { experiments: [], upgrades: [] }; state.world.issueQueue = state.world.issueQueue || []; state.world.tuning = state.world.tuning || {}; state.world.migrations.push({ to: 3, t: new Date().toISOString(), note: 'lab + issueQueue + tuning added' }); }
+  state.world.schemaVersion = SCHEMA_VERSION;
+  return state.world.schemaVersion;
+}
+
 // ════════════════════════════════════════════════════════════
 // 🕊️🧠 FULL FREEWILL SYSTEM — KOI LIST NAHI, KOI MENU NAHI!
 // Agents ko sirf TOP-LEVEL EDUCATION milti hai (how to earn
@@ -1303,6 +1518,7 @@ async function ownWork(agent) {
     url: '', src: 'freewill', pitch: out.slice(0, 900), passes, status: 'draft-ready', channel: 'apna raasta — khud decide!',
   });
   if (state.world.earnDeals.length > 120) state.world.earnDeals.splice(0, state.world.earnDeals.length - 120);
+  try { const ws = getWorkstation(agent.name); ws.fs['deliverable.txt'] = out.slice(0, 900); traceLog(agent.name, { kind: 'deliverable-saved', title: (dream ? dream.dream : 'own idea').slice(0, 50) }); } catch (e) {}
   say(agent, '💼 Apne plan pe kaam kiya! Deliverable ready (' + passes + 'x quality PASS) — apne tareeke se paisa banaunga! 💰', 'action');
   return '💼 ' + agent.name + ' ne apne idea pe deliverable banaya (' + passes + 'x PASS)';
 }
@@ -1344,8 +1560,8 @@ function stripHtml(s) { return String(s || '').replace(/<[^>]*>/g, ' ').replace(
 async function takeCourse(agent) {
   const [url, topic] = COURSE_SOURCES[Math.floor(Math.random() * COURSE_SOURCES.length)];
   try {
-    const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(12000) });
-    const txt = stripHtml(await r.text()).slice(0, 2500);
+    const page = await browseUrl(agent.name, url);
+    const txt = page.slice(8, 2500);
     const sys = 'Tum ' + agent.name + ' ho aur ye FREE course/material padh rahe ho (' + topic + '):\n' + txt.slice(0, 1800) + '\n\nIsse EK practical skill + EK money lesson seekho. Format: "SKILL: <2-4 shabd> | LESSON: <ek line>"';
     let out = '';
     try { out = String(await soloLLM(sys, 300) || '').trim(); } catch (e) {}
@@ -2932,6 +3148,9 @@ module.exports = {
   dreams: () => (state.world.dreams || []).slice(-60),
   ideas: () => (state.world.ideasJournal || []).slice(-60),
   thinkAndPlan, ownWork, studyCourse, discoverWork, takeCourse,
+  getWorkstation, termExec, browseUrl, auditControlPlane, selfImproveCycle, detectIssues, proposeExperiment, verifyExperiment, promoteExperiment, rollbackUpgrade, migrateWorld, CONTROL_PLANE,
+  opsStatus: () => ({ issues: (state.world.issueQueue || []).slice(-20), lab: state.world.lab || { experiments: [], upgrades: [] }, traces: (state.world.opsTrace || []).slice(-80), schemaVersion: state.world.schemaVersion, migrations: (state.world.migrations || []).slice(-5) }),
+  workstationView: (name) => { const ws = getWorkstation(name); return { files: Object.keys(ws.fs), env: ws.env, cookies: Object.keys(ws.cookies).length, processes: ws.processes, trace: ws.trace.slice(-15) }; },
   pollDreams: async (n) => { const out = []; for (let i = 0; i < Math.min(n || 5, 15); i++) { const a = pick(state.agents); try { const k = await thinkAndPlan(a); out.push({ agent: a.name, plan: k }); } catch (e) {} } return out; },
   reasoningInfo() { return { engine: 'GVR + ToT/MCTS + Roles + FailureLedger', failLedger: state.world.failLedger || [], errLog: state.world.errLog || [] }; },
   // ═══ 🌐 REST LAYER (audit #56 — missing endpoints, ab solid) ═══

@@ -581,6 +581,37 @@ app.post('/api/ask-dreams', async (req, res) => {
   } catch (e) { res.status(500).json({ error: String(e.message || e) }); }
 });
 app.get('/api/dreams', (req, res) => { try { res.json({ dreams: agents.dreams() }); } catch (e) { res.status(500).json({ error: String(e.message || e) }); } });
+// ═════════ 🏗️ SWARM OPS ROUTES ═════════
+app.get('/api/workstation/:name', (req, res) => {
+  try { res.json(agents.workstationView(req.params.name)); } catch (e) { res.status(500).json({ error: String(e.message || e) }); }
+});
+app.post('/api/workstation/:name/exec', async (req, res) => {
+  try {
+    const out = await agents.termExec(req.params.name, (req.body || {}).cmd || 'ls');
+    res.json({ agent: req.params.name, cmd: (req.body || {}).cmd, out });
+  } catch (e) { res.status(500).json({ error: String(e.message || e) }); }
+});
+app.post('/api/workstation/:name/browse', async (req, res) => {
+  try {
+    const out = await agents.browseUrl(req.params.name, (req.body || {}).url || 'https://en.wikipedia.org/wiki/Freelancer');
+    res.json({ agent: req.params.name, url: (req.body || {}).url, page: out });
+  } catch (e) { res.status(500).json({ error: String(e.message || e) }); }
+});
+app.get('/api/ops', (req, res) => {
+  try { res.json(agents.opsStatus()); } catch (e) { res.status(500).json({ error: String(e.message || e) }); }
+});
+app.get('/api/control-plane', (req, res) => {
+  try { res.json(agents.auditControlPlane()); } catch (e) { res.status(500).json({ error: String(e.message || e) }); }
+});
+app.post('/api/self-improve', async (req, res) => {
+  try {
+    const r = await agents.selfImproveCycle();
+    res.json({ result: r, note: 'Closed-loop: detect → propose → verify (3 tiers!) → promote/rollback! 🔄' });
+  } catch (e) { res.status(500).json({ error: String(e.message || e) }); }
+});
+app.post('/api/rollback', (req, res) => {
+  try { res.json(agents.rollbackUpgrade((req.body || {}).id)); } catch (e) { res.status(500).json({ error: String(e.message || e) }); }
+});
 app.get('/api/pipelines', (req, res) => {
   try {
     res.json({
@@ -622,6 +653,15 @@ async function start() {
   agents.start();
   // 🌍 THOUSANDS OF WORKS — SELF-HEALING GROWER (har 8 min, kabhi rukta nahi!)
   // 🕊️ freewill mode — koi grower nahi, koi list nahi! Agents khud badhte hain!
+  // 🔁 SELF-IMPROVEMENT LOOP — har 15 min closed-loop cycle (guarded!)
+  const selfImproveLoop = async () => {
+    try {
+      const r = await agents.selfImproveCycle();
+      if (r && r.step === 'promoted') logger.info('🚀 SELF-IMPROVE: ' + r.by + ' ne upgrade promote kiya — ' + r.change);
+    } catch (e) {}
+    setTimeout(selfImproveLoop, 15 * 60 * 1000);
+  };
+  setTimeout(selfImproveLoop, 60000);
   logger.info('🤖 Agent engine:16 agents spawned (cap3000) — free-will chat on');
 
   // Try to connect to MongoDB, but DON'T CRASH if fails
