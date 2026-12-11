@@ -306,6 +306,10 @@ def discover_work(agent):
 def freewill_cycle(agent):
     """🕊️ FULL FREEWILL — agent KHUD decide! Koi force nahi!"""
     r = random.random()
+    # 🙏 GOD ke MISSION me hissa — 8% chance jab mission active (koi force NAHI — apni marzi!)
+    if (state['world'].get('godMission') or {}).get('status') == 'active' and r < 0.08:
+        mc = contribute_to_mission(agent)
+        if mc: return {'action': 'mission-contribution', 'result': mc}
     if r < 0.22: return study_course(agent)
     if r < 0.36: return take_course(agent)
     if r < 0.56: return think_and_plan(agent)
@@ -556,6 +560,66 @@ def learn_money_fact(fact):
     state['world']['learnFacts'] = state['world']['learnFacts'][-20:]
 
 # ══════════════ GOD DECREES ══════════════
+def god_mission(goal):
+    """🙏 GOD ne poori colony ke liye MISSION di! Agents milke karenge — apni marzi se!"""
+    w = state['world']
+    w['godMission'] = {
+        'goal': goal[:600], 'by': 'GOD 🙏', 'at': now(), 'status': 'active',
+        'contributions': [], 'finalResult': None,
+    }
+    w.setdefault('decreeLog', []).append(
+        {'at': now(), 'by': 'GOD 🙏', 'text': f'🙏🙏🙏 COLONY MISSION (GOD se): "{goal[:200]}" — jo chahe apna hissa daalo! Milke banayenge! 🤝', 'mission': True})
+    if len(w['decreeLog']) > 200: w['decreeLog'] = w['decreeLog'][-200:]
+    return w['godMission']
+
+
+def contribute_to_mission(agent):
+    """Agent apni MARZI se mission me apna hissa deta hai (koi force NAHI!)."""
+    w = state['world']
+    mission = w.get('godMission') or {}
+    if not mission.get('goal') or mission.get('status') != 'active':
+        return None
+    # same agent do baar nahi (ek hissa hi!)
+    if any(c.get('agent') == agent['name'] for c in mission.get('contributions', [])):
+        return None
+    goal_txt = str(mission.get('goal', ''))[:300]
+    prompt = (
+        f"Tum {agent['name']} ho! Colony ka MISSION (GOD se): [{goal_txt}]\n"
+        f"Tumhara skill: {agent.get('skill','')} | Tumhara goal: {agent.get('goal','')}\n"
+        f"MISSION me apna CHHOTA-SA hissa do — ek idea, ek suggestion, ek step, ya ek draft line. "
+        f"30 words me. Hindi/Hinglish.")
+    resp = llm_message(agent, prompt)
+    text = smart((resp or 'Mera hissa: apni skills se mission me madad karunga! 🤝'), 160)
+    entry = {'agent': agent['name'], 'contribution': text, 'at': now(), 'skill': agent.get('skill', '')}
+    mission.setdefault('contributions', []).append(entry)
+    if len(mission['contributions']) > 800: mission['contributions'] = mission['contributions'][-800:]
+    nudge_to(agent['name'], 'all', f'🙏 {agent["name"]} ne GOD ke MISSION me apna hissa daala: "{text[:80]}" — milke karenge! 🤝')
+    return entry
+
+
+def collect_mission():
+    """🙏 Colony ke SAARE contributions ko MILAKAR final result banana!"""
+    w = state['world']
+    mission = w.get('godMission') or {}
+    if not mission.get('goal'):
+        return {'ok': False, 'err': 'koi mission nahi hai!'}
+    contribs = mission.get('contributions', [])
+    if not contribs:
+        return {'ok': False, 'err': 'abhi koi contribution nahi aaya!'}
+    joined = '\n'.join(f"- {c['agent']} ({c.get('skill','')}): {c['contribution']}" for c in contribs[-250:])
+    prompt = (
+        f"GOD ka MISSION tha: [{str(mission.get('goal',''))[:400]}]\n"
+        f"Colony ke {len(contribs)} agents ne apne hisse diye:\n{joined[:15000]}\n\n"
+        f"Sab contributions ko MILAKAR ek STRONG FINAL RESULT banao (400 words me, Hinglish) — "
+        f"jo best ideas ho unhe combine karo, actionable plan ke saath!")
+    result = solo_llm(prompt, 1800) or f"(Combined from {len(contribs)} agents!)\n" + joined[:800]
+    mission['finalResult'] = result
+    mission['status'] = 'completed'
+    mission['completedAt'] = now()
+    nudge_to('all', 'all', f'🙏🏆 GOD ka MISSION COMPLETE! {len(contribs)} agents ne milkar final result banaya! 🤝')
+    return {'ok': True, 'finalResult': result, 'contributions': len(contribs)}
+
+
 def god_decree(text):
     state['msgId'] += 1
     state['chat'].append({'id': state['msgId'], 't': now(), 'agent': '🌀 GOD', 'aid': 'god', 'color': '#ffd700', 'vibe': 'god', 'text': '🙏 ' + str(text)[:500]})
