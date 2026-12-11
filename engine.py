@@ -140,6 +140,9 @@ def clean_llm(t):
                 'the user is' in low2 or 'i am an ai' in low2 or "i'm an ai" in low2 or
                 'described as' in low2 or 'name/identity' in low2 or 'the prompt is' in low2 or
                 'this appears to be' in low2 or 'appears to be a message' in low2 or
+                'placeholder' in low2 or "i'll ignore" in low2 or 'must be numbered' in low2 or
+                'deconstruct' in low2 or 'seems like a' in low2 or 'handle naturally' in low2 or
+                'i will ignore' in low2 or 'empty field' in low2 or
                 (s.startswith('- **') and ':' in s[:30])):
             continue
         final.append(line)
@@ -1234,6 +1237,12 @@ def action_loop():
                         say(agent, pick(CHAT_LINES), 'action')
                 if text and random.random() < 0.3:
                     pass  # text already said inside
+                # 🧠 BRAIN: kabhi kabhi experience se SEEKHNA!
+                if text and random.random() < 0.10:
+                    try:
+                        brain_learn(agent, f"dream/action: {str(text)[:90]}", 'naya experience mila')
+                    except Exception:
+                        pass
         except Exception as e:
             log_error('action_loop', e)
         spd = (state['world'].get('settings') or {}).get('chatSpeed', 'normal')
