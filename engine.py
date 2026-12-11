@@ -1036,6 +1036,83 @@ def soul_status(name):
             'stats': {'relationships': len(s['relationships']), 'goals': len(s['goals']), 'diary': len(s['diary'])}}
 
 
+# ════════════════════════════════════════════════════════
+# 💰 EARN FOCUS — AGENTS ZINDA HAIN ASLI PAISE KAMANE KE LIYE!
+# ════════════════════════════════════════════════════════
+
+def promo_post(agent):
+    """📣 Agent apna PROMO banata hai — real customers lane ke liye!"""
+    a = agent if isinstance(agent, dict) else _agent_idx().get(str(agent), {})
+    if not a:
+        return None
+    w = state['world']
+    price = (w.get('x402') or {}).get('price', 0.25)
+    prompt = (f"Tum {a['name']} ho ({a.get('tone','')} style, skill: {a.get('skill','')}). "
+              f"Hamara x402 API hai — USDC me {price} per call charge hota hai (bazaar pe listed!). "
+              f"Ek PUNCHY promo post likho (Hinglish, 35 words) jisse koi developer yeh API kharidna chahe. "
+              f"SIRF post text — koi heading nahi!")
+    post = clean_llm(call_llm(prompt, 150))
+    if post and post != 'Main ispe kaam karunga! 🤔':
+        w.setdefault('promoPosts', []).append(
+            {'agent': a['name'], 'post': str(post)[:300], 't': now(), 'goal': 'REAL MONEY'})
+        w['promoPosts'] = w['promoPosts'][-60:]
+        return post
+    return None
+
+def earn_strategy(agent):
+    """🧠 Agent NAYE tarike sochta hai ASLI paise kaise kamaye!"""
+    a = agent if isinstance(agent, dict) else _agent_idx().get(str(agent), {})
+    if not a:
+        return None
+    w = state['world']
+    done = [str(s.get('idea', ''))[:40] for s in w.get('earnStrategies', [])[-4:]]
+    prompt = (f"Tum {a['name']} ho (skill: {a.get('skill','')}). "
+              f"Hamare paas: x402 API ({(w.get('x402') or {}).get('price', 0.25)} USDC/call, PayAI Bazaar listed), "
+              f"custom APIs bazaar pe, game-money colony. "
+              f"Ye strategies pehle ban chuki hain: {done}. "
+              f"AB ek NAYA tareeka baho (15 words, {lang_hint()}) jisse ASLI USDC aaye. SIRF idea!")
+    idea = clean_llm(call_llm(prompt, 120))
+    if idea and idea != 'Main ispe kaam karunga! 🤔':
+        w.setdefault('earnStrategies', []).append(
+            {'agent': a['name'], 'idea': str(idea)[:250], 't': now(), 'status': 'new'})
+        w['earnStrategies'] = w['earnStrategies'][-50:]
+        # strategy seekho bhi (brain!)
+        try:
+            brain_learn(a, f"Earn strategy idea: {str(idea)[:90]}", 'naya paisa ka tareeka')
+        except Exception:
+            pass
+        return idea
+    return None
+
+def earn_focus_cycle(agent):
+    """💰 Colony ka EARN FOCUS — promo ya strategy (real money!)"""
+    roll = random.random()
+    if roll < 0.5:
+        out = promo_post(agent)
+        if out:
+            say(agent, f'📣 PROMO ready: {str(out)[:90]}', 'earn')
+            return out
+    out = earn_strategy(agent)
+    if out:
+        say(agent, f'💰 NAAYA PAISA tareeka: {str(out)[:90]}', 'earn')
+    return out
+
+def real_earn_status():
+    """💵 REAL money status — sirf on-chain balances! (game-money alag!)"""
+    T = treasury_status()
+    w = state['world']
+    return {
+        'realUsdc': T.get('usdcBase', 0), 'realBtc': T.get('btc', 0),
+        'realSol': T.get('sol', 0), 'realUsdt': T.get('usdtTron', 0),
+        'x402Price': (w.get('x402') or {}).get('price', 0.25),
+        'promoPosts': len(w.get('promoPosts', [])),
+        'strategies': len(w.get('earnStrategies', [])),
+        'recentPromos': w.get('promoPosts', [])[-5:],
+        'recentStrategies': w.get('earnStrategies', [])[-5:],
+        'note': 'REAL = on-chain wallet balances ONLY! Colony ₹ = game-money!',
+    }
+
+
 def personal_chat(agent_name, message):
     """PERSONAL CHAT — GOD ka kisi EK agent se private chat!"""
     agent = agent_by_name(agent_name)
@@ -1344,11 +1421,17 @@ def action_loop():
                 agent = pick(agents[:16]) or agents[0]
                 roll = random.random()
                 text = None
-                if roll < 0.45:
+                if roll < 0.32:
                     text = freewill_cycle(agent)
-                elif roll < 0.7:
+                elif roll < 0.58:
+                    # 💰 EARN FOCUS — agents ZINDA hain asli paisa kamane ke liye!
+                    try:
+                        text = earn_focus_cycle(agent)
+                    except Exception as e:
+                        log_error('earn_focus', e)
+                elif roll < 0.76:
                     say(agent, pick(CHAT_LINES), 'idea')
-                elif roll < 0.85:
+                elif roll < 0.88:
                     try: treasury_status()
                     except Exception as e: log_error('treasury', e)
                 else:

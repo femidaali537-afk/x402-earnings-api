@@ -1122,7 +1122,28 @@ def earn_status():
         'topEarners': [{'name': a['name'], 'earned': round(a.get('energy', 50) / 10, 2)} for a in engine.state['agents'][:10]],
         'deals': engine.state['world'].get('earnDeals', [])[-15:],
         'treasuryStatus': T, 'internet': engine.state['world'].get('inetLog', [])[-10:],
+        'promoPosts': engine.state['world'].get('promoPosts', [])[-8:],
+        'strategies': engine.state['world'].get('earnStrategies', [])[-8:],
     })
+
+@app.route('/api/earn/real')
+def api_earn_real():
+    """💵 REAL money status — on-chain balances + promo/strategy counts!"""
+    return jsonify(engine.real_earn_status())
+
+@app.route('/api/earn/promo', methods=['POST'])
+def api_earn_promo():
+    """📣 Agent promo post banata hai — real customers ke liye!"""
+    b = (request.get_json(silent=True) or {})
+    out = engine.promo_post(b.get('agent', ''))
+    return jsonify({'ok': bool(out), 'post': out})
+
+@app.route('/api/earn/strategy', methods=['POST'])
+def api_earn_strategy():
+    """🧠 Agent naya paisa tareeka sochta hai!"""
+    b = (request.get_json(silent=True) or {})
+    out = engine.earn_strategy(b.get('agent', ''))
+    return jsonify({'ok': bool(out), 'idea': out})
 
 @app.route('/api/chat/personal', methods=['GET', 'POST'])
 def personal_chat_route():
