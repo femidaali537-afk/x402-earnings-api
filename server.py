@@ -1062,11 +1062,25 @@ def health():
 @app.route('/api/stats')
 def stats():
     st = engine.state
+    w = st['world']
     return jsonify({
-        'mode': 'llm', 'runtime': 'python 🐍', 'agents': len(st['agents']), 'messages': len(st['chat']),
-        'msgId': st['msgId'], 'llmStats': st['world'].get('llmStats', {}),
-        'uptime': time.time() - START, 'schemaVersion': st['world'].get('schemaVersion'),
+        'mode': 'llm', 'runtime': 'python 🐍', 'agents': len(st['agents']), 'messages': st['msgId'],
+        'msgId': st['msgId'], 'llmStats': w.get('llmStats', {}),
+        'uptime': time.time() - START, 'schemaVersion': w.get('schemaVersion'),
+        'liveBuffer': len(st['chat']), 'archived': st.get('archiveN', 0),
+        'dreams': len(w.get('dreams', [])), 'skills': len(w.get('skills', [])),
+        'deals': len(w.get('earnDeals', [])), 'valueEvents': len(w.get('valueEvents', [])),
+        'customApis': len(w.get('customApis', [])), 'tasks': len(w.get('godTasks', [])),
+        'colonyName': (w.get('settings') or {}).get('colonyName', 'X402 COLONY'),
+        'topEarners': [{'agent': k, 'amt': v} for k, v in sorted(w.get('topEarners', {}).items(), key=lambda x: -x[1])[:5]],
     })
+
+
+@app.route('/api/custom-apis/<name>/call', methods=['POST'])
+def custom_api_call(name):
+    """Custom API ko yahan se CALL karo (server proxy!)"""
+    b = request.get_json(silent=True) or {}
+    return jsonify(engine.call_custom_api(name, b))
 
 @app.route('/api/chat')
 def chat():

@@ -34,14 +34,34 @@ def agent_by_name(name):
     return None
 
 
+def lang_hint():
+    lg = (state['world'].get('settings') or {}).get('language', 'Hinglish')
+    return str(lg)[:30]
+
+
 def clean_llm(t):
-    """LLM ke meta-text artifacts hatao!"""
+    """LLM ke meta-text artifacts hatao — SIRF asli jawab!"""
     t = str(t or '').strip()
-    for junk in ("Here's a thinking process:", "Here is a thinking process:", "Thinking process:", "We need to respond", "We need respond"):
-        if t.startswith(junk):
-            t = t[len(junk):].strip()
-    lines = [l for l in t.split(chr(10)) if not any(x in l for x in ('Analyze User Input', 'Persona/Context', 'User writes:', 'User Input:'))]
-    return chr(10).join(lines).strip() or t[:120]
+    starters = ["Here's a thinking process:", "Here is a thinking process:", "Thinking process:",
+                "Here's my response:", "Here is my response:", "My response:", "Response:",
+                "We need to respond", "We need respond", "As an AI", "As a language model",
+                "Sure!", "Sure.", "Certainly!", "Bilkul!", "Of course!"]
+    changed = True
+    while changed:
+        changed = False
+        for junk in starters:
+            if t.lower().startswith(junk.lower()):
+                t = t[len(junk):].strip()
+                changed = True
+    lines = []
+    for l in t.split(chr(10)):
+        bad = ('Analyze User Input' in l or 'Persona/Context' in l or 'User writes:' in l or
+               'User Input:' in l or 'thinking process' in l.lower())
+        if not bad:
+            lines.append(l)
+    t = chr(10).join(lines).strip()
+    if t.startswith(':'): t = t[1:].strip()
+    return t or 'Main ispe kaam karunga!'
 
 
 def nudge_to(sender, target, text):
@@ -681,7 +701,7 @@ def personal_chat(agent_name, message):
     conv.append({'from': 'GOD 🙏', 'text': str(message)[:400], 'at': now()})
     prompt = (f"Tum {agent['name']} ho (skill: {agent.get('skill','')}, goal: {agent.get('goal','')}). "
               f"Ye TUMHARE GOD ne personally message kiya hai: [{str(message)[:300]}] "
-              f"Apne character me, apni marzi se jawab do (35 words, Hinglish). SIRF jawab, koi process nahi.")
+              f"Apne character me, apni marzi se jawab do (35 words, {lang_hint()}). SIRF seedha jawab — koi heading, koi process, koi explanation NAHI.")
     reply = clean_llm(call_llm(prompt, 120)) or 'Ji GOD! 🙏 Main sun raha hoon...'
     conv.append({'from': agent['name'], 'text': reply, 'at': now()})
     if len(conv) > 100: chats[agent['name']] = conv[-100:]
@@ -713,7 +733,7 @@ def god_task_contribute(agent):
         return None
     prompt = (f"Tum {agent['name']} ho! GOD ka TASK: [{str(active['task'])[:300]}] "
               f"Tumhara skill: {agent.get('skill','')}. "
-              f"Is task me apna CHHOTA hissa do (30 words, Hinglish). SIRF jawab.")
+              f"Is task me apna CHHOTA hissa do (30 words, {lang_hint()}). SIRF seedha jawab.")
     resp = clean_llm(call_llm(prompt, 120))
     entry = {'agent': agent['name'], 'contribution': smart(resp or 'Main is task pe kaam karunga!', 180), 'at': now()}
     active.setdefault('contributions', []).append(entry)
@@ -751,6 +771,26 @@ def add_custom_api(data):
     apis[:] = [a for a in apis if a.get('name') != api['name']]
     apis.append(api)
     return {'ok': True, 'api': api}
+
+
+def call_custom_api(name, payload=None):
+    """➕ Custom API ko SERVER ke through CALL karo (proxy!)"""
+    api = next((a for a in custom_apis() if a.get('name') == name), None)
+    if not api:
+        return {'ok': False, 'err': 'API nahi mili!'}
+    try:
+        headers = dict(api.get('headers') or {})
+        headers.setdefault('User-Agent', 'x402-colony')
+        method = api.get('method', 'GET')
+        if method == 'GET':
+            r = requests.get(api['url'], headers=headers, timeout=20)
+        else:
+            r = requests.request(method, api['url'], headers={**headers, 'Content-Type': 'application/json'},
+                                 data=json.dumps(payload or {}), timeout=25)
+        body = r.text[:3000]
+        return {'ok': True, 'status': r.status_code, 'body': body}
+    except Exception as e:
+        return {'ok': False, 'err': str(e)[:120]}
 
 
 def remove_custom_api(name):
@@ -812,7 +852,7 @@ def contribute_to_mission(agent):
         f"Tum {agent['name']} ho! Colony ka MISSION (GOD se): [{goal_txt}]\n"
         f"Tumhara skill: {agent.get('skill','')} | Tumhara goal: {agent.get('goal','')}\n"
         f"MISSION me apna CHHOTA-SA hissa do — ek idea, ek suggestion, ek step, ya ek draft line. "
-        f"30 words me. Hindi/Hinglish.")
+        f"30 words me, {lang_hint()} me. SIRF seedha jawab.")
     resp = call_llm(prompt, 120)
     text = smart((resp or 'Mera hissa: apni skills se mission me madad karunga! 🤝'), 160)
     entry = {'agent': agent['name'], 'contribution': text, 'at': now(), 'skill': agent.get('skill', '')}
@@ -947,7 +987,8 @@ def action_loop():
                     pass  # text already said inside
         except Exception as e:
             log_error('action_loop', e)
-        time.sleep(7)
+        spd = (state['world'].get('settings') or {}).get('chatSpeed', 'normal')
+        time.sleep({'fast': 3, 'slow': 16, 'turbo': 1.5}.get(spd, 7))
 
 def snapshot_loop():
     # ⚡ 5-min saves + boot pe early save — free-tier restarts se bachav!
