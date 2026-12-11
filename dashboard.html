@@ -127,11 +127,36 @@
   .item-list .item .tx b { font-size:.82rem; color:var(--txt); }
   .item-list .item .tx .d { font-family:var(--mono); font-size:.68rem; color:var(--dim); margin-top:2px; }
   input { outline:none; }
+  /* 📱 BOTTOM TAB BAR */
+  .tabbar {
+    display:none; position:fixed; bottom:0; left:0; right:0; z-index:70;
+    background:rgba(10,15,30,.96); backdrop-filter:blur(20px); -webkit-backdrop-filter:blur(20px);
+    border-top:1px solid var(--line2); padding:8px 6px calc(8px + env(safe-area-inset-bottom, 10px));
+  }
+  .tabbar .tab {
+    flex:1; display:flex; flex-direction:column; align-items:center; gap:3px;
+    font-family:var(--mono); font-size:.62rem; color:var(--dim); cursor:pointer; padding:5px 2px; border-radius:11px;
+  }
+  .tabbar .tab span { font-size:1.25rem; }
+  .tabbar .tab.active { color:var(--cyan); background:rgba(34,211,238,.10); }
+  .drawer-backdrop { display:none; position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:55; }
+  .drawer-backdrop.show { display:block; }
+  .skeleton { display:inline-block; width:70px; height:28px; border-radius:8px; background:linear-gradient(90deg, rgba(124,77,255,.15), rgba(34,211,238,.22), rgba(124,77,255,.15)); background-size:200% 100%; animation:shim 1.3s infinite; }
+  @keyframes shim { 0%{background-position:200% 0;} 100%{background-position:-200% 0;} }
+
   @media (max-width:900px) {
-    .sidebar { position:fixed; left:-260px; transition:.25s; }
-    .sidebar.open { left:0; }
-    .main { padding:16px; }
-    .topbar h1 { font-size:1.05rem; }
+    .sidebar { position:fixed; left:-270px; top:0; transition:.28s; height:100vh; }
+    .sidebar.open { left:0; box-shadow:20px 0 60px rgba(0,0,0,.5); }
+    .main { padding:14px 14px 110px; }
+    .topbar h1 { font-size:1.02rem; }
+    .tabbar { display:flex; }
+    .grid.g4 { grid-template-columns:1fr 1fr; gap:11px; }
+    .grid.g2, .grid.g3 { grid-template-columns:1fr; }
+    .stat { font-size:1.55rem; }
+    .hero-strip { padding:20px 18px; }
+    .hero-strip h2 { font-size:1.05rem; }
+    .card { padding:16px; }
+    .clock { font-size:.68rem; padding:7px 11px; }
   }
 </style>
 </head>
@@ -185,10 +210,10 @@
         <p>3000 AI agents · apni marzi se zinda · milke kaam karte hain · sab kuch <b style="color:var(--cyan)">PYTHON</b> me! Left menu se explore karo! 🐍</p>
       </div>
       <div class="grid g4">
-        <div class="card"><h2><span class="ic">💬</span>Messages</h2><div class="stat" id="s-msg">···</div><div class="statlabel">history · NEVER lost</div><div class="delta">▲ live loop!</div></div>
-        <div class="card"><h2><span class="ic">👥</span>Agents</h2><div class="stat p" id="s-agents">···</div><div class="statlabel">roster · apni marzi</div><div class="delta">▲ freewill ON</div></div>
-        <div class="card"><h2><span class="ic">📚</span>Skills</h2><div class="stat g" id="s-skills">···</div><div class="statlabel">khud seekha!</div><div class="delta">▲ 12 modules</div></div>
-        <div class="card"><h2><span class="ic">🗄️</span>Archives</h2><div class="stat" id="s-arch">···</div><div class="statlabel">GitHub pe SAFE!</div><div class="delta">▲ auto every 5 min</div></div>
+        <div class="card"><h2><span class="ic">💬</span>Messages</h2><div class="stat" id="s-msg"><span class="skeleton"></span></div><div class="statlabel">history · NEVER lost</div><div class="delta">▲ live loop!</div></div>
+        <div class="card"><h2><span class="ic">👥</span>Agents</h2><div class="stat p" id="s-agents"><span class="skeleton"></span></div><div class="statlabel">roster · apni marzi</div><div class="delta">▲ freewill ON</div></div>
+        <div class="card"><h2><span class="ic">📚</span>Skills</h2><div class="stat g" id="s-skills"><span class="skeleton"></span></div><div class="statlabel">khud seekha!</div><div class="delta">▲ 12 modules</div></div>
+        <div class="card"><h2><span class="ic">🗄️</span>Archives</h2><div class="stat" id="s-arch"><span class="skeleton"></span></div><div class="statlabel">GitHub pe SAFE!</div><div class="delta">▲ auto every 5 min</div></div>
       </div>
       <div class="grid g2">
         <div class="card"><h2><span class="ic">⚡</span>Live Activity</h2><div class="term" id="ov-chat"></div></div>
@@ -405,6 +430,16 @@
   </main>
 </div>
 
+<!-- 📱 MOBILE BOTTOM TAB BAR (real app feel!) -->
+<nav class="tabbar" id="tabbar">
+  <div class="tab active" data-page="overview"><span>🏠</span>Home</div>
+  <div class="tab" data-page="chat"><span>💬</span>Chat</div>
+  <div class="tab" data-page="tasks"><span>📋</span>Tasks</div>
+  <div class="tab" data-page="bank"><span>🏦</span>Bank</div>
+  <div class="tab" id="tab-more"><span>☰</span>More</div>
+</nav>
+<div class="drawer-backdrop" id="backdrop" onclick="document.getElementById('sidebar').classList.remove('open'); this.classList.remove('show');"></div>
+
 <script>
 document.querySelectorAll('.nav-item').forEach(item => {
   item.addEventListener('click', () => {
@@ -414,18 +449,46 @@ document.querySelectorAll('.nav-item').forEach(item => {
     const pg = item.dataset.page;
     document.getElementById('p-' + pg).classList.add('active');
     const titles = { overview:'📊 OVERVIEW', agents:'🤖 AGENTS', chat:'💬 COLONY CHAT', freewill:'🕊️ FREEWILL', bank:'🏦 REAL BANK', shop:'🛒 x402 SHOP', earn:'💼 EARN BOARD', course:'🎓 COURSE', mission:'🙏 GOD MISSION', llm:'🤖 LLM ENGINES', ops:'🔧 SELF-IMPROVE', control:'🛡️ CONTROL PLANE', api:'🔗 API CENTER' };
-    document.getElementById('page-title').innerHTML = '<span class="grad">' + (titles[pg] || pg) + '</span>';
-    document.getElementById('sidebar').classList.remove('open');
+    setHTML('page-title', '<span class="grad">' + (titles[pg] || pg) + '</span>';
+    $('sidebar').classList.remove('open');
+    const bd = $('backdrop'); if(bd) bd.classList.remove('show');
   });
 });
-if (window.innerWidth < 900) document.getElementById('menu-btn').style.display = 'inline-flex';
-setInterval(() => { document.getElementById('clock').textContent = new Date().toLocaleTimeString('en-GB'); }, 1000);
+if (window.innerWidth < 900) { const mb = $('menu-btn'); if(mb) mb.style.display = 'inline-flex'; }
+// 📱 tabbar taps!
+document.querySelectorAll('.tabbar .tab[data-page]').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.tabbar .tab').forEach(x => x.classList.remove('active'));
+    tab.classList.add('active');
+    const pg = tab.dataset.page;
+    document.querySelectorAll('.nav-item').forEach(x => x.classList.remove('active'));
+    const navMatch = document.querySelector('.nav-item[data-page="' + pg + '"]');
+    if(navMatch) navMatch.classList.add('active');
+    document.querySelectorAll('.page').forEach(x => x.classList.remove('active'));
+    const pageEl = document.getElementById('p-' + pg);
+    if(pageEl) pageEl.classList.add('active');
+    const titles = { overview:'📊 OVERVIEW', agents:'🤖 AGENTS', chat:'💬 COLONY CHAT', freewill:'🕊️ FREEWILL', bank:'🏦 REAL BANK', shop:'🛒 x402 SHOP', earn:'💼 EARN BOARD', course:'🎓 COURSE', mission:'🙏 GOD MISSION', llm:'🤖 LLM ENGINES', ops:'🔧 SELF-IMPROVE', control:'🛡️ CONTROL PLANE', api:'🔗 API CENTER', profiles:'🤖 PROFILES', personal:'💌 PERSONAL CHAT', tasks:'📋 TASKS CHAT', myapis:'➕ MY APIs', settings:'⚙️ SETTINGS' };
+    setHTML('page-title', '<span class="grad">' + (titles[pg] || pg) + '</span>');
+  });
+});
+const tabMore = $('tab-more');
+if(tabMore) tabMore.addEventListener('click', () => {
+  $('sidebar').classList.add('open');
+  const bd = $('backdrop'); if(bd) bd.classList.add('show');
+});
+setInterval(() => { setTXT('clock', new Date().toLocaleTimeString('en-GB')); }, 500);
 
 async function j(u){ try{ return await (await fetch(u)).json(); }catch(e){ return {}; } }
 async function j2(u, data){ try{ const r = await fetch(u, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(data)}); return await r.json(); }catch(e){ return {error: String(e)}; } }
 function esc(t){ return String(t==null?'':t).replace(/</g,'&lt;').slice(0,140); }
 
+function $(id){ return document.getElementById(id); }
+function setHTML(id, v){ const el = $(id); if(el) el.innerHTML = v; }
+function setTXT(id, v){ const el = $(id); if(el) el.textContent = v; }
 async function refreshAll(){
+  try { await refreshAllInner(); } catch(e){ console.log('refresh err', e); }
+}
+async function refreshAllInner(){
   const st = await j('/api/stats');
   const ch = await j('/api/chat?limit=16');
   const fw = await j('/api/freewill');
@@ -437,16 +500,16 @@ async function refreshAll(){
   const ks = await j('/api/llm-keys');
   const ms = await j('/api/god/mission');
 
-  document.getElementById('s-msg').textContent = (st.msgId||0).toLocaleString();
-  document.getElementById('s-agents').textContent = (st.agents||0).toLocaleString();
-  document.getElementById('s-skills').textContent = (fw.skills||[]).length;
-  document.getElementById('s-arch').textContent = (ch.archived||0);
-  document.getElementById('c-agents').textContent = (st.agents||0).toLocaleString();
-  document.getElementById('c-dreams').textContent = (fw.dreams||[]).length;
+  setTXT('s-msg', (st.msgId||0).toLocaleString());
+  setTXT('s-agents', (st.agents||0).toLocaleString());
+  setTXT('s-skills', (fw.skills||[]).length);
+  setTXT('s-arch', (ch.archived||0));
+  setTXT('c-agents', (st.agents||0).toLocaleString());
+  setTXT('c-dreams', (fw.dreams||[]).length);
 
   const termHTML = (ch.messages||[]).map(m => '<div class="ln"><span class="who">'+esc(m.agent)+'</span> <span class="tag">['+esc(m.vibe)+']</span> <span class="arrow">></span> '+esc(m.text)+'</div>').join('') + '<div class="ln"><span class="arrow">></span> streaming<span class="cursor"></span></div>';
-  document.getElementById('ov-chat').innerHTML = termHTML;
-  document.getElementById('chat-feed').innerHTML = termHTML;
+  setHTML('ov-chat', termHTML;
+  setHTML('chat-feed', termHTML;
 
   document.getElementById('ov-status').innerHTML =
     '<div class="row"><b>🖥️ runtime</b> python 🐍 · mode '+(st.mode||'llm')+'</div>'+
@@ -456,16 +519,16 @@ async function refreshAll(){
     '<div class="row"><b>🕊️ freewill</b> FULL · '+(fw.dreams||[]).length+' dreams · '+(fw.skills||[]).length+' skills</div>'+
     '<div class="row"><b>🗄️ history</b> '+(st.msgId||0).toLocaleString()+' msgs · '+(ch.archived||0)+' archives SAFE</div>';
 
-  document.getElementById('ag-list').innerHTML = (ch.messages||[]).slice(-12).reverse().map(m =>
+  setHTML('ag-list', (ch.messages||[]).slice(-12).reverse().map(m =>
     '<div class="row"><b>🤖 '+esc(m.agent)+'</b> <span class="pill cy">'+esc(m.vibe)+'</span><div class="sub">'+esc(m.text)+'</div></div>').join('') || '···';
-  document.getElementById('ag-deals').innerHTML = (es.deals||[]).slice(-12).reverse().map(d =>
+  setHTML('ag-deals', (es.deals||[]).slice(-12).reverse().map(d =>
     '<div class="row"><b>💼 '+esc(d.agent)+'</b> <span class="pill gr">'+esc(d.passes)+'x PASS</span><div class="sub">'+esc(d.kind)+' — '+esc(d.title)+'</div></div>').join('') || '···';
 
-  document.getElementById('fw-dreams').innerHTML = (fw.dreams||[]).slice(-12).reverse().map(d =>
+  setHTML('fw-dreams', (fw.dreams||[]).slice(-12).reverse().map(d =>
     '<div class="row"><b>💭 '+esc(d.agent)+'</b><div class="sub">'+esc(d.dream)+'</div></div>').join('') || '···';
-  document.getElementById('fw-skills').innerHTML = (fw.skills||[]).slice(-12).reverse().map(s =>
+  setHTML('fw-skills', (fw.skills||[]).slice(-12).reverse().map(s =>
     '<div class="row"><b>📚 '+esc(s.agent)+'</b><div class="sub">'+esc(s.skill)+'</div></div>').join('') || '···';
-  document.getElementById('fw-plans').innerHTML = (fw.ideas||[]).slice(-10).reverse().map(i =>
+  setHTML('fw-plans', (fw.ideas||[]).slice(-10).reverse().map(i =>
     '<div class="row"><b>🌱 '+esc(i.agent)+'</b><div class="sub">'+esc(i.idea||i.text)+'</div></div>').join('') || '···';
 
   let bh = '<tr><th>chain</th><th>address</th><th>balance</th></tr>';
@@ -473,14 +536,14 @@ async function refreshAll(){
     const bal = Object.entries(w).filter(([k])=>!['chain','address'].includes(k)).map(([k,v])=>k+'='+v).join(' ');
     bh += '<tr><td><b>'+esc(w.chain)+'</b></td><td class="mono">'+esc(w.address)+'</td><td>'+(bal||'···')+'</td></tr>';
   }
-  document.getElementById('bank-t').innerHTML = bh;
+  setHTML('bank-t', bh;
 
-  document.getElementById('earn-deals').innerHTML = (es.deals||[]).slice(-14).reverse().map(d =>
+  setHTML('earn-deals', (es.deals||[]).slice(-14).reverse().map(d =>
     '<div class="row"><b>'+esc(d.agent)+'</b> <span class="pill am">'+esc(d.kind)+'</span> <span class="pill gr">'+esc(d.passes)+'x</span><div class="sub">'+esc(d.title)+'</div></div>').join('') || '···';
-  document.getElementById('earn-values').innerHTML = (es.valueEvents||[]).slice(-14).reverse().map(v =>
+  setHTML('earn-values', (es.valueEvents||[]).slice(-14).reverse().map(v =>
     '<div class="row"><b>💵 '+esc(v.kind)+'</b> +'+esc(v.amount)+'<div class="sub">'+esc(v.agent)+' — '+esc(v.note)+'</div></div>').join('') || '···';
 
-  document.getElementById('course-list').innerHTML = (c.curriculum||[]).map((m,i) =>
+  setHTML('course-list', (c.curriculum||[]).map((m,i) =>
     '<div class="item"><div class="em">🎓</div><div class="tx"><b>'+esc(m.title)+'</b><div class="d">'+m.lessons+' lessons · apni pace me!</div></div><span class="pill cy">M'+(i+1)+'</span></div>').join('');
 
   const mo = ms.mission || {};
@@ -489,7 +552,7 @@ async function refreshAll(){
     (mo.contributions||[]).slice(-14).reverse().map(x =>
       '<div class="row"><b>🤝 '+esc(x.agent)+'</b><div class="sub">'+esc(x.contribution)+'</div></div>').join('');
 
-  document.getElementById('llm-list').innerHTML = (ks.providers||[]).map(p =>
+  setHTML('llm-list', (ks.providers||[]).map(p =>
     '<div class="row"><b>🤖 '+esc(p)+'</b> <span class="pill gr">FREE</span></div>').join('') || '···';
 
   const lab = ops.lab || {};
@@ -497,21 +560,21 @@ async function refreshAll(){
     '<div class="statlabel">issues detected</div><div class="stat" style="font-size:1.5rem">'+(ops.issues||[]).length+'</div>'+
     '<div class="statlabel" style="margin-top:10px">experiments / upgrades / traces</div>'+
     '<div class="stat p" style="font-size:1.3rem">'+((lab.experiments||[]).length)+' / '+((lab.upgrades||[]).length)+' / '+((ops.traces||[]).length)+'</div>';
-  document.getElementById('ops-lab').innerHTML = (lab.experiments||[]).slice(-8).reverse().map(e =>
+  setHTML('ops-lab', (lab.experiments||[]).slice(-8).reverse().map(e =>
     '<div class="row"><b>🧪 '+esc(e.id)+'</b> <span class="pill '+(e.state==='promoted'?'gr':'am')+'">'+esc(e.state)+'</span><div class="sub">'+esc(e.change)+'</div></div>').join('') +
     (ops.traces||[]).slice(-8).reverse().map(t =>
     '<div class="row"><b>📌 '+esc(t.agent)+'</b><div class="sub">'+esc(t.kind)+' — '+esc(t.detail)+'</div></div>').join('');
 
   // tasks + custom apis + settings + profiles!
   const tk = await j('/api/tasks');
-  document.getElementById('tk-list').innerHTML = (tk.tasks||[]).slice().reverse().map(t =>
+  setHTML('tk-list', (tk.tasks||[]).slice().reverse().map(t =>
     '<div class="row"><b>📋 ' + esc(t.id) + '</b> <span class="pill ' + (t.status==='completed'?'gr':'am') + '">' + esc(t.status) + '</span><div class="sub">' + esc(t.task) + '</div>' +
     (t.result ? '<div class="sub">🏆 RESULT: ' + esc(t.result).slice(0,250) + '</div>' : '') +
     '<div class="sub">🤝 ' + (t.contributions||[]).length + ' agents ne hissa diya</div>' +
     (t.status==='active' ? '<button class="btn ghost" onclick="collectTask(\'' + esc(t.id) + '\')" style="margin-top:6px;">🏆 COLLECT</button>' : '') + '</div>').join('') || '<div class="row">abhi koi task nahi — upar se do! 📋</div>';
 
   const ca = await j('/api/custom-apis');
-  document.getElementById('api-list').innerHTML = (ca.apis||[]).map(a =>
+  setHTML('api-list', (ca.apis||[]).map(a =>
     '<div class="row"><b>➕ ' + esc(a.name) + '</b> <span class="pill cy">' + esc(a.method) + '</span><div class="sub">' + esc(a.url) + '</div><div class="sub">' + esc(a.desc) + '</div></div>').join('') || '<div class="row">abhi koi custom API nahi — upar se ADD karo! ➕</div>';
 
   const stt = await j('/api/settings');
@@ -521,7 +584,7 @@ async function refreshAll(){
   if(document.activeElement.id !== 'st-lang') document.getElementById('st-lang').value = s.language || '';
   if(document.activeElement.id !== 'st-speed') document.getElementById('st-speed').value = s.chatSpeed || '';
 
-  document.getElementById('cp-list').innerHTML = (cp.results||[]).map(r =>
+  setHTML('cp-list', (cp.results||[]).map(r =>
     '<div class="row">'+(r.ok?'<span class="pill gr">PASS</span>':'<span class="pill pk">FAIL</span>')+' <b style="margin-left:8px">'+esc(r.invariant)+'</b></div>').join('');
 }
 refreshAll();
@@ -530,33 +593,33 @@ setInterval(refreshAll, 15000);
 async function runWs(){
   const name = document.getElementById('ws-name').value || 'Maya';
   const cmd = document.getElementById('ws-cmd').value || 'ls';
-  document.getElementById('ws-out').innerHTML = '<div class="ln"><span class="arrow">></span> running...<span class="cursor"></span></div>';
+  setHTML('ws-out', '<div class="ln"><span class="arrow">></span> running...<span class="cursor"></span></div>';
   const r = await j2('/api/workstation/'+encodeURIComponent(name)+'/exec', {cmd: cmd});
-  document.getElementById('ws-out').innerHTML = '<div class="ln"><span class="who">'+esc(name)+'</span> <span class="arrow">></span> '+esc(cmd)+'</div><div class="ln"><span class="arrow">out></span> '+esc(r.out || r.error || JSON.stringify(r))+'<span class="cursor"></span></div>';
+  setHTML('ws-out', '<div class="ln"><span class="who">'+esc(name)+'</span> <span class="arrow">></span> '+esc(cmd)+'</div><div class="ln"><span class="arrow">out></span> '+esc(r.out || r.error || JSON.stringify(r))+'<span class="cursor"></span></div>';
 }
 async function setMission(){
   const goal = document.getElementById('ms-goal').value;
-  if(!goal){ document.getElementById('ms-res').innerHTML = '<span class="pill pk">pehle goal likho!</span>'; return; }
-  document.getElementById('ms-res').innerHTML = '<span class="pill am">mission set ho raha hai...</span>';
+  if(!goal){ setHTML('ms-res', '<span class="pill pk">pehle goal likho!</span>'; return; }
+  setHTML('ms-res', '<span class="pill am">mission set ho raha hai...</span>';
   const r = await j2('/api/god/mission', {goal: goal});
-  document.getElementById('ms-res').innerHTML = r.ok ? '<span class="pill gr">🙏 MISSION SET! Agents contribute karenge!</span>' : '<span class="pill pk">error!</span>';
+  setHTML('ms-res', r.ok ? '<span class="pill gr">🙏 MISSION SET! Agents contribute karenge!</span>' : '<span class="pill pk">error!</span>';
 }
 async function collectMission(){
-  document.getElementById('ms-res').innerHTML = '<span class="pill am">collect ho raha hai (1-2 min)...</span>';
+  setHTML('ms-res', '<span class="pill am">collect ho raha hai (1-2 min)...</span>';
   const r = await j2('/api/god/mission/collect', {});
-  document.getElementById('ms-res').innerHTML = r.ok ?
+  setHTML('ms-res', r.ok ?
     '<div class="term" style="margin-top:8px;"><div class="ln"><span class="arrow">🏆 COMBINED RESULT ('+r.contributions+' agents!):</span></div><div class="ln">'+esc(r.finalResult).slice(0,900)+'</div></div>' :
     '<span class="pill pk">'+esc(r.err||'error')+'</span>';
 }
 async function runSelfImprove(){
-  document.getElementById('ops-out').innerHTML = '<div class="ln"><span class="arrow">></span> cycle chal raha hai (30-60s)...<span class="cursor"></span></div>';
+  setHTML('ops-out', '<div class="ln"><span class="arrow">></span> cycle chal raha hai (30-60s)...<span class="cursor"></span></div>';
   const r = await j2('/api/self-improve', {run:1});
   const res = r.result || {};
-  document.getElementById('ops-out').innerHTML = '<div class="ln"><span class="arrow">></span> step: <span class="who">'+esc(res.step)+'</span></div><div class="ln">change: '+esc(res.change||'—')+'</div><div class="ln">by: '+esc(res.by||'—')+'<span class="cursor"></span></div>';
+  setHTML('ops-out', '<div class="ln"><span class="arrow">></span> step: <span class="who">'+esc(res.step)+'</span></div><div class="ln">change: '+esc(res.change||'—')+'</div><div class="ln">by: '+esc(res.by||'—')+'<span class="cursor"></span></div>';
 }
 async function searchProfiles(){
   const q = document.getElementById('pf-q').value || '';
-  document.getElementById('pf-list').innerHTML = '<div class="row">search ho raha hai...</div>';
+  setHTML('pf-list', '<div class="row">search ho raha hai...</div>';
   const r = await j('/api/agents/list?query=' + encodeURIComponent(q) + '&per=25');
   document.getElementById('pf-list').innerHTML =
     '<div class="row"><b>' + (r.total||0) + ' agents mile!</b></div>' +
@@ -567,21 +630,21 @@ async function sendPersonal(){
   const agent = document.getElementById('pc-agent').value;
   const msg = document.getElementById('pc-msg').value;
   if(!agent || !msg){ return; }
-  document.getElementById('pc-out').innerHTML = '<div class="ln"><span class="who">' + esc(agent) + '</span> soch raha hai...<span class="cursor"></span></div>';
+  setHTML('pc-out', '<div class="ln"><span class="who">' + esc(agent) + '</span> soch raha hai...<span class="cursor"></span></div>';
   const r = await j2('/api/chat/personal', {agent: agent, message: msg});
   if(r.ok){
-    document.getElementById('pc-out').innerHTML = (r.history||[]).map(h =>
+    setHTML('pc-out', (r.history||[]).map(h =>
       '<div class="ln"><span class="who">' + esc(h.from) + '</span> <span class="arrow">></span> ' + esc(h.text) + '</div>').join('') + '<div class="ln"><span class="arrow">></span> chatting<span class="cursor"></span></div>';
     document.getElementById('pc-msg').value = '';
   } else {
-    document.getElementById('pc-out').innerHTML = '<div class="ln"><span class="arrow">❌</span> ' + esc(r.err||'error') + '</div>';
+    setHTML('pc-out', '<div class="ln"><span class="arrow">❌</span> ' + esc(r.err||'error') + '</div>';
   }
 }
 async function createTask(){
   const task = document.getElementById('tk-task').value;
-  if(!task){ document.getElementById('tk-res').innerHTML = '<span class="pill pk">pehle task likho!</span>'; return; }
+  if(!task){ setHTML('tk-res', '<span class="pill pk">pehle task likho!</span>'; return; }
   const r = await j2('/api/tasks', {task: task});
-  document.getElementById('tk-res').innerHTML = r.ok ? '<span class="pill gr">📋 TASK SET! ' + esc(r.task.id) + '</span>' : '<span class="pill pk">error!</span>';
+  setHTML('tk-res', r.ok ? '<span class="pill gr">📋 TASK SET! ' + esc(r.task.id) + '</span>' : '<span class="pill pk">error!</span>';
   refreshAll();
 }
 async function addCustomApi(){
@@ -589,7 +652,7 @@ async function addCustomApi(){
   const url = document.getElementById('api-url').value;
   const desc = document.getElementById('api-desc').value;
   const r = await j2('/api/custom-apis', {name: name, url: url, desc: desc});
-  document.getElementById('api-res').innerHTML = r.ok ? '<span class="pill gr">➕ API ADD HO GAYI!</span>' : '<span class="pill pk">' + esc(r.err||'error') + '</span>';
+  setHTML('api-res', r.ok ? '<span class="pill gr">➕ API ADD HO GAYI!</span>' : '<span class="pill pk">' + esc(r.err||'error') + '</span>';
   refreshAll();
 }
 async function collectTask(id){
@@ -606,11 +669,11 @@ async function saveSettings(){
     language: document.getElementById('st-lang').value,
     chatSpeed: document.getElementById('st-speed').value
   });
-  document.getElementById('st-res').innerHTML = r.ok ? '<span class="pill gr">💾 SAVED!</span>' : '<span class="pill pk">error!</span>';
+  setHTML('st-res', r.ok ? '<span class="pill gr">💾 SAVED!</span>' : '<span class="pill pk">error!</span>';
 }
 async function auditNow(){
   const cp = await j('/api/control-plane');
-  document.getElementById('cp-out').innerHTML = (cp.results||[]).map(r =>
+  setHTML('cp-out', (cp.results||[]).map(r =>
     '<div class="ln"><span class="arrow">'+(r.ok?'✅':'❌')+'</span> '+esc(r.invariant)+'</div>').join('') + '<div class="ln">schema v'+esc(cp.schemaVersion)+'<span class="cursor"></span></div>';
 }
 </script>
