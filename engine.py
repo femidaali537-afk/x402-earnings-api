@@ -711,8 +711,12 @@ def action_loop():
         time.sleep(7)
 
 def snapshot_loop():
+    # ⚡ 5-min saves + boot pe early save — free-tier restarts se bachav!
+    time.sleep(180)  # boot pe 3 min me PEHLA save!
+    try: save_history()
+    except Exception as e: log_error('snapshot_loop', e)
     while True:
-        time.sleep(15 * 60)
+        time.sleep(5 * 60)
         try: save_history()
         except Exception as e: log_error('snapshot_loop', e)
 
