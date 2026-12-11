@@ -40,6 +40,7 @@
   /* ═══ APP SHELL ═══ */
   .app { position:relative; z-index:1; display:flex; min-height:100vh; }
   .sidebar {
+    z-index:60;
     width:264px; flex-shrink:0; background:#0a0e1c; border-right:1px solid var(--line);
     display:flex; flex-direction:column; padding:20px 13px; gap:4px;
     position:sticky; top:0; height:100vh; overflow-y:auto; backdrop-filter:blur(22px); z-index:60;
@@ -223,7 +224,7 @@
   .tabbar .tab { flex:1; display:flex; flex-direction:column; align-items:center; gap:3px; font-family:var(--mono); font-size:.6rem; color:var(--dim); cursor:pointer; padding:6px 2px; border-radius:12px; transition:.15s; }
   .tabbar .tab span { font-size:1.32rem; }
   .tabbar .tab.active { color:var(--cyan); background:rgba(34,211,238,.11); }
-  .drawer-backdrop { display:none; position:fixed; inset:0; background:rgba(2,4,10,.82); z-index:55; }
+  .drawer-backdrop { display:none; position:fixed; inset:0; background:rgba(2,4,10,.78); z-index:50; }
   .drawer-backdrop.show { display:block; }
 
   @media (max-width:900px) {
@@ -596,8 +597,8 @@
       </div>
     </section>
   </main>
+  <div class="drawer-backdrop" id="backdrop"></div>
 </div>
-
 <nav class="tabbar" id="tabbar">
   <div class="tab active" data-page="overview"><span>🏠</span>Home</div>
   <div class="tab" data-page="chat"><span>💬</span>Chat</div>
@@ -605,7 +606,6 @@
   <div class="tab" data-page="bank"><span>🏦</span>Bank</div>
   <div class="tab" id="tab-more"><span>☰</span>More</div>
 </nav>
-<div class="drawer-backdrop" id="backdrop"></div>
 
 <script>
 function $(id){ return document.getElementById(id); }
