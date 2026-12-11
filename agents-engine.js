@@ -1134,6 +1134,38 @@ async function earnBuild(agent, entry) {
   return entry;
 }
 // 💸 EARN SELL — built offering BIK jaati hai → creator ko asli value!
+// 💰 REAL MONEY SCOUT — internet se ASLI opportunities (bounties, hiring, grants!)
+async function realOpportunities() {
+  const now = Date.now();
+  if (state.world.opps && state.world.oppsT && now - state.world.oppsT < 1800000) return state.world.opps;
+  const out = [];
+  // GitHub: real bounty issues (PAT se — 5000 req/hr)
+  try {
+    const r = await fetch('https://api.github.com/search/issues?q=label:bounty+state:open+type:issue&sort=created&order=desc&per_page=5', {
+      headers: { 'User-Agent': WEB_UA, 'Accept': 'application/vnd.github+json', ...(process.env.GH_MODELS_TOKEN ? { Authorization: 'Bearer ' + process.env.GH_MODELS_TOKEN } : {}) }, signal: AbortSignal.timeout(12000) });
+    const j = await r.json();
+    for (const it of (j.items || []).slice(0, 4)) {
+      out.push({ kind: 'bounty', title: String(it.title || '').slice(0, 90), url: it.html_url, src: it.repository_url ? it.repository_url.split('/').slice(-2).join('/') : 'github', note: 'Real bounty issue — code karo, paisa kamao!' });
+    }
+  } catch (e) { /* github quiet */ }
+  // HN: Who is hiring threads
+  try {
+    const r = await fetch('https://hn.algolia.com/api/v1/search_by_date?query=%22who%20is%20hiring%22&tags=story&hitsPerPage=3', { headers: { 'User-Agent': WEB_UA }, signal: AbortSignal.timeout(10000) });
+    const j = await r.json();
+    for (const h of (j.hits || []).slice(0, 2)) {
+      out.push({ kind: 'hiring', title: String(h.title || '').slice(0, 90), url: 'https://news.ycombinator.com/item?id=' + h.objectID, src: 'HN', note: 'Real hiring thread — remote jobs ki duniya!' });
+    }
+  } catch (e) { /* hn quiet */ }
+  // Grants (static real programs)
+  if (!out.length) {
+    out.push({ kind: 'grant', title: 'Gitcoin Grants — open source funding', url: 'https://grants.gitcoin.co', src: 'Gitcoin', note: 'Real grants — project banao, apply karo!' });
+    out.push({ kind: 'grant', title: 'Google Summer of Code (stipend)', url: 'https://summerofcode.withgoogle.com', src: 'Google', note: 'Real stipend program — mentors ke saath code!' });
+    out.push({ kind: 'grant', title: 'Protocol Labs RFPs', url: 'https://grants.protocol.ai', src: 'Protocol Labs', note: 'Real RFP grants — research + code!' });
+  }
+  state.world.opps = out;
+  state.world.oppsT = now;
+  return out;
+}
 function earnSell(agent, entry) {
   const price = +(0.4 + Math.random() * 1.4).toFixed(2);
   entry.status = 'sold';
@@ -1163,6 +1195,7 @@ async function doAction(agent) {
     ['qexperiment', 2], ['qcompare', 1],
     ['stargaze', 1], ['telepathy', 0.8], ['dance', 1], ['mission', 1.5], ['newspaper', 0.8],
     ['earn-sell', 1.8], ['busk', 1], ['art-sell', 1], ['joke-coin', 1], ['story-sell', 1], ['skill-barter', 1],
+    ['money-scout', 1.6], ['tip-jar', 0.8],
   ];
   const total = pool.reduce((s, x) => s + x[1], 0);
   let r = Math.random() * total, type = pool[0][0];
@@ -1498,6 +1531,14 @@ async function doAction(agent) {
     valueFlow(amt, 'Barter 🤝', `${agent.name} ↔ ${other.name} skill trade`);
     text = `🤝 ${agent.name} ne ${other.name} ko apni skill sikhayi, ${other.name} ne apni — dono ne value create ki! +${amt} units`;
     detail = 'skill barter (free-will earn)';
+  } else if (type === 'money-scout') {
+    const opps = await realOpportunities();
+    const o = pick(opps);
+    text = o ? `💰 REAL MONEY SCOUT (${agent.name}): ${o.kind.toUpperCase()} — "${o.title}" (${o.src}) ${o.note} → ${o.url}` : `💰 ${agent.name} dhoond raha hai... internet abhi quiet hai.`;
+    detail = 'real money scout';
+  } else if (type === 'tip-jar') {
+    text = `🫙 ${agent.name} tip-jar share kar raha hai: hamare God ke real wallets (EVM/Solana/USDC) treasury me hain — agar hamari value pasand aaye to tip de sakte ho! 💛`;
+    detail = 'tip jar';
   } else if (WEB_TYPES.includes(type)) {
    state.webTried[type] = (state.webTried[type] || 0) + 1;
    try {
@@ -2097,6 +2138,7 @@ module.exports = {
         energy: state.world.energy,
         topEarners: [...state.agents].filter(x => (x.earned || 0) > 0).sort((x, y) => (y.earned || 0) - (x.earned || 0)).slice(0, 8).map(x => ({ name: x.name, earned: x.earned, emoji: x.emoji })),
         market: state.earnBoard.slice(-12),
+        opportunities: (state.world.opps || []).slice(0, 8),
         treasuryStatus: T,
       };
     } catch (e) { return { btc: 0, usdt: 0, events: [], wallets: [], err: String(e && e.message || e) }; }
@@ -2130,6 +2172,7 @@ module.exports = {
       return { total: 2000, file: 'IDEAS.md', batches: rows.slice(-Math.min(50, +limit || 30)) };
     } catch (e) { return { total: 0, batches: [] }; }
   },
+  async opportunities() { return await realOpportunities(); },
   setMission(text, by) {
     state.world.mission = { text, by, status: 'active', contributions: [], t: new Date().toISOString() };
     state.chat.push({ id: ++state.msgId, t: new Date().toISOString(), agent: 'Colony', color: '#f59e0b', vibe: 'mission', text: `🎯 NAYA MISSION (${by}): "${text}" — colony ispe milkar kaam karegi!`, kind: 'action' });
