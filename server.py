@@ -1291,6 +1291,13 @@ def api_bench_train():
     b = (request.get_json(silent=True) or {})
     return jsonify(engine.bench_train(b.get('agent', ''), b.get('bench', '')))
 
+@app.route('/api/benchmarks/train-batch', methods=['POST'])
+def api_bench_train_batch():
+    """🏋️ BULK training — N agents weakest bench pe!"""
+    b = (request.get_json(silent=True) or {})
+    n = max(1, min(8, int(b.get('count', 3))))
+    return jsonify(engine.bench_train_batch(n))
+
 @app.route('/api/self-improve/history')
 def self_improve_history():
     """🔄 Self-improve HISTORY!"""

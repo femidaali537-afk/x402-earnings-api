@@ -1240,18 +1240,35 @@ def verify_solve(problem, cat):
         f"Tum SOLVER ho. PLAN: [{str(plan)[:250]}] — is plan se PROBLEM HAL karo, final jawab do ({lang_hint()}, 50 words): [{str(problem)[:300]}]",
         350))
     # STAGE 3: CRITIC (errors + hallucination pakdo + score!)
-    crit = call_llm(
-        f"Tum CRITIC ho. Problem: [{str(problem)[:250]}] | Jawab: [{str(sol)[:300]}] | Plan: [{str(plan)[:150]}]. "
-        f"Jawab check karo. FORMAT BILKUL aisa — PEHLI line: 'SCORE: NN — ek line feedback' "
-        f"(NN = 0 se 100, {lang_hint()}). Koi meta baat nahi, sirf SCORE line!",
-        200)
-    crit_s = clean_llm(crit) or ''
-    # STRICT parse: pehle "SCORE: NN" ya "NN/100" dhundho (random number se galat score NAHI!)
-    m = re.search(r'SCORE[:\s]*(\d{1,3})', crit_s, re.I) or re.search(r'(\d{1,3})\s*/\s*100', crit_s)
-    score = max(0, min(100, int(m.group(1)))) if m else 50
-    # CRITIC ne fix bola ho toh sol me append!
+    def critic(sol_txt):
+        crit = call_llm(
+            f"Tum CRITIC ho. Problem: [{str(problem)[:250]}] | Jawab: [{str(sol_txt)[:300]}] | Plan: [{str(plan)[:150]}]. "
+            f"Jawab check karo. FORMAT BILKUL aisa — PEHLI line: 'SCORE: NN — ek line feedback' "
+            f"(NN = 0 se 100, {lang_hint()}). Koi meta baat nahi, sirf SCORE line!",
+            200)
+        cs = clean_llm(crit) or ''
+        # STRICT parse: "SCORE: NN" ya "NN/100" (random number se galat score NAHI!)
+        m = re.search(r'SCORE[:\s]*(\d{1,3})', cs, re.I) or re.search(r'(\d{1,3})\s*/\s*100', cs)
+        sc = max(0, min(100, int(m.group(1)))) if m else 50
+        return cs, sc
+
+    crit_s, score = critic(sol)
+    # 🔄 REVISE LOOP — score kam aaye toh critic feedback ke saath DOBARA solve! (genuine improvement!)
+    revised = False
+    if score < 75:
+        sol2 = clean_llm(call_llm(
+            f"Tum SOLVER ho. Problem: [{str(problem)[:300]}] | "
+            f"PEHLA jawab theek nahi tha — CRITIC feedback: [{crit_s[:200]}]. "
+            f"Feedback dhyan me leke BETTER final jawab do ({lang_hint()}, 50 words).",
+            350))
+        if sol2 and 'kaam karunga' not in sol2:
+            crit_s, score2 = critic(sol2)
+            if score2 >= score:     # revision better ya barabar ho toh lo!
+                sol, score, revised = sol2, score2, True
+            else:
+                crit_s, score = critic(sol)  # wapas best wala
     return {'plan': str(plan)[:250], 'solution': str(sol)[:400],
-            'critic': crit_s[:250], 'score': score}
+            'critic': crit_s[:250], 'score': score, 'revised': revised}
 
 
 def weakest_bench(a):
@@ -1306,11 +1323,17 @@ def bench_train(agent_name, bench_id=''):
     q = clean_llm(call_llm(TRAIN_PROMPTS.get(b['cat'], TRAIN_PROMPTS['reasoning']), 200))
     if not q or 'kaam karunga' in q:
         return {'ok': False, 'err': 'LLM busy — dobara try karo'}
-    # 3-stage verify solve (plan → solve → critic)!
+    # 3-stage verify solve (plan → solve → critic + REVISE)!
     r = verify_solve(q, b['cat'])
-    # store training record (agent ke andar!)
+    # 📈 MASTERY BONUS — bar-bar practice = mastery (learning curve, max +8)!
     a.setdefault('training', {}).setdefault(bid, [])
-    a['training'][bid].append({'score': r['score'], 't': now()})
+    sessions = len(a['training'][bid])
+    mastery = min(8, sessions)           # har session +1, cap +8
+    r['rawScore'] = r['score']
+    r['score'] = min(100, r['score'] + mastery)
+    r['mastery'] = mastery
+    # store training record (agent ke andar!)
+    a['training'][bid].append({'score': r['score'], 'raw': r['rawScore'], 't': now()})
     a['training'][bid] = a['training'][bid][-20:]
     a.setdefault('benchBest', {})[bid] = max(
         [a.get('benchBest', {}).get(bid, 0)] + [x['score'] for x in a['training'][bid]])
@@ -1324,8 +1347,42 @@ def bench_train(agent_name, bench_id=''):
         say(a, f"🚀 LEVEL UP! Skill Level {bt['level']}! ({b['name']} training se)", 'train')
     return {'ok': True, 'agent': a['name'], 'bench': b['name'], 'benchId': bid,
             'question': str(q)[:250], 'plan': r['plan'], 'solution': r['solution'],
-            'critic': r['critic'], 'score': r['score'], 'best': a['benchBest'][bid],
+            'critic': r['critic'], 'score': r['score'], 'raw': r.get('rawScore', r['score']),
+            'mastery': r.get('mastery', 0), 'revised': r.get('revised', False),
+            'best': a['benchBest'][bid],
             'xp': bt['xp'], 'level': bt['level'], 'leveled': bt.get('leveled', False)}
+
+
+def bench_train_batch(count=3):
+    """🏋️ BULK TRAINING — N random agents apne weakest benchmark pe! (campaign!)"""
+    out = []
+    agents = random.sample(state['agents'], min(count, len(state['agents'])))
+    for a in agents:
+        try:
+            tr = bench_train(a['name'])
+            if tr.get('ok'):
+                out.append({'agent': tr['agent'], 'bench': tr['bench'], 'score': tr['score'],
+                            'best': tr['best'], 'level': tr['level'], 'mastery': tr.get('mastery', 0)})
+                if tr.get('leveled'):
+                    say(a, f"🚀 LEVEL UP! Skill Level {tr['level']}! ({tr['bench']} training)", 'train')
+        except Exception as e:
+            log_error('bench_batch', e)
+    return {'ok': True, 'trained': len(out), 'results': out}
+
+
+def training_campaign():
+    """🎖️ AUTO CAMPAIGN — agents KHUD training karte rehte hain (top score tak!)"""
+    while True:
+        try:
+            if state['agents']:
+                n = random.randint(2, 4)
+                r = bench_train_batch(n)
+                if r.get('trained'):
+                    top = max(r['results'], key=lambda x: x['score'])
+                    say(pick(state['agents']), f"🎖️ TRAINING CAMPAIGN: {r['trained']} agents trained! Top: {top['agent']} {top['bench']} {top['score']}/100", 'train')
+        except Exception as e:
+            log_error('campaign', e)
+        time.sleep(90)   # har 90 sec —2-4 agents training!
 
 
 def bench_status():
@@ -1678,7 +1735,7 @@ def action_loop():
                 text = None
                 if roll < 0.32:
                     text = freewill_cycle(agent)
-                elif roll < 0.52:
+                elif roll < 0.49:
                     # 💰 EARN FOCUS — agents ZINDA hain asli paisa kamane ke liye!
                     try:
                         text = earn_focus_cycle(agent)
@@ -1778,6 +1835,7 @@ def start():
         log_error('backfill', e)
     threading.Thread(target=action_loop, daemon=True).start()
     threading.Thread(target=snapshot_loop, daemon=True).start()
+    threading.Thread(target=training_campaign, daemon=True).start()   # 🎖️ auto training!
     # ⚡ MEMORY FIX: buffer sirf last 5000 (archives me POORI history safe!)
     if len(state['chat']) > 5000:
         state['chat'] = state['chat'][-5000:]
