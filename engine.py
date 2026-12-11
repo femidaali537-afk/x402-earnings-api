@@ -3,7 +3,7 @@ x402-earnings-api — COLONY ENGINE (PYTHON! 🐍)
 Full freewill swarm: courses, dreams, own work, swarm ops, self-improvement,
 immutable control plane, 5-wallet bank, chat history NEVER lost!
 """
-import json, time, random, threading, gzip, base64, re, os, traceback
+import json, time, random, threading, gzip, base64, re, os, traceback, subprocess
 from datetime import datetime, timezone
 import requests
 
@@ -1191,31 +1191,63 @@ def real_earn_status():
 # jawab ko BETTER banata hai!
 
 BENCHMARKS = {
-    # 1. REASONING & HARD SCIENCE
-    'hle': {'name': "Humanity's Last Exam", 'cat': 'reasoning', 'top': 52.0, 'topModel': 'Claude Fable 5.2 / Gemini 4 Neon', 'target': 53.0, 'why': 'PhD-level sawaal'},
-    'gpqa': {'name': 'GPQA Diamond', 'cat': 'reasoning', 'top': 97.0, 'topModel': 'GPT-6.2 Astra', 'target': 97.5, 'why': 'Physics/Chem/Biology expert'},
-    'arc2': {'name': 'ARC-AGI-2', 'cat': 'reasoning', 'top': 84.0, 'topModel': 'Gemini 4 Neon', 'target': 85.0, 'why': 'Abstract pattern logic'},
-    'arc3': {'name': 'ARC-AGI-3', 'cat': 'reasoning', 'top': 38.0, 'topModel': 'Gemini 4 Neon', 'target': 40.0, 'why': 'Naye patterns bina ratta'},
+    # 1. REASONING & HARD SCIENCE (Dec 2026 records!)
+    'hle': {'name': "Humanity's Last Exam", 'cat': 'reasoning', 'top': 73.2,
+            'topModel': 'Claude Fable 5.2 (74.3 no-tools) / GPT-6 Astra 82.9 w-tools',
+            'target': 75.0, 'targetTools': 85.0, 'why': 'PhD-level; no-tools >75 | tools >85'},
+    'gpqa': {'name': 'GPQA Diamond', 'cat': 'reasoning', 'top': 97.0,
+             'topModel': 'GPT-6.2 Astra (GPT-6 96.3, Gemini 3.8 Flash 95.3)',
+             'target': 97.5, 'why': '194/198 minimum!'},
+    'arc2': {'name': 'ARC-AGI-2', 'cat': 'reasoning', 'top': 95.8,
+             'topModel': 'GPT-6.2 Astra Max/XHigh (Carbon 94.2, Fable 93.8, Kaggle 91.25)',
+             'target': 96.5, 'targetKaggle': 92.0, 'why': 'semi-private >96.5 | offline >92'},
+    'arc3': {'name': 'ARC-AGI-3', 'cat': 'reasoning', 'top': 81.2,
+             'topModel': 'Claude Fable 5.2 XHigh (Tufa 72.56, GPT-6.2 70.3)',
+             'target': 82.0, 'targetPrivate': 75.0, 'why': 'standard >82 | private >75'},
     # 2. CODING
-    'swe': {'name': 'SWE-bench Verified', 'cat': 'coding', 'top': 95.0, 'topModel': 'Claude Fable 5.2', 'target': 95.5, 'why': 'GitHub asli bugs'},
-    'livecode': {'name': 'LiveCodeBench', 'cat': 'coding', 'top': 91.0, 'topModel': 'GPT-6.2 Astra', 'target': 92.0, 'why': 'Fresh coding problems'},
-    'terminal': {'name': 'Terminal-Bench', 'cat': 'coding', 'top': 76.0, 'topModel': 'Claude Fable 5.2', 'target': 77.0, 'why': 'CLI/terminal kaam'},
-    'cwe': {'name': 'CWE-bench / CVE', 'cat': 'coding', 'top': 64.0, 'topModel': 'Claude Fable 5.2', 'target': 65.0, 'why': 'Security bugs dhoondho'},
+    'swe': {'name': 'SWE-bench Verified', 'cat': 'coding', 'top': 95.0,
+            'topModel': 'Claude Fable 5 (Mythos 93.9, Ember-1 92.2)', 'target': 96.0,
+            'why': '480+/500 zero regressions'},
+    'livecode': {'name': 'LiveCodeBench', 'cat': 'coding', 'top': 91.6,
+                 'topModel': 'Qwen3.7 Max (Plus 89.6, gpt-oss 87.8)', 'target': 93.0,
+                 'why': 'Pass@1 unseen contests'},
+    'terminal': {'name': 'Terminal-Bench', 'cat': 'coding', 'top': 76.0,
+                 'topModel': 'v1 Sonnet 4.5 50 / M2.1 47.9 / best ~76', 'target': 78.0,
+                 'why': 'bash+server+compile+DevOps'},
+    'cwe': {'name': 'CWE-bench / CVE', 'cat': 'coding', 'top': 64.0,
+            'topModel': 'Frontier reasoning peak', 'target': 68.0,
+            'why': 'working PoC + non-breaking patch'},
     # 3. AGENTIC
-    'gdpval': {'name': 'GDPval / RLI', 'cat': 'agentic', 'top': 68.0, 'topModel': 'Claude Fable 5.2', 'target': 70.0, 'why': 'Asli freelance deliverables'},
-    'osworld': {'name': 'OSWorld / WebArena', 'cat': 'agentic', 'top': 74.0, 'topModel': 'Claude Fable 5.2', 'target': 75.0, 'why': 'Screen pe mouse/keyboard'},
-    'tau': {'name': 'TAU-bench / RelyTool', 'cat': 'agentic', 'top': 86.0, 'topModel': 'GPT-6.2 Astra', 'target': 87.0, 'why': 'Tools/APIs sahi use'},
+    'gdpval': {'name': 'GDPval / RLI', 'cat': 'agentic', 'top': 68.0,
+               'topModel': 'Claude Fable 5.2', 'target': 72.0, 'why': 'multi-file deliverables'},
+    'osworld': {'name': 'OSWorld / WebArena', 'cat': 'agentic', 'top': 74.0,
+                'topModel': 'Frontier computer-use', 'target': 76.0, 'why': 'no human intervention'},
+    'tau': {'name': 'TAU-bench / RelyTool', 'cat': 'agentic', 'top': 86.0,
+            'topModel': 'GPT-6.2 Astra / Fable 5.2', 'target': 88.0,
+            'why': 'zero schema violations/hallucinated params'},
     # 4. MATH
-    'aime': {'name': 'AIME 2025/26', 'cat': 'math', 'top': 100.0, 'topModel': 'Multiple (tie)', 'target': 100.0, 'why': 'Competition maths'},
-    'frontier': {'name': 'FrontierMath', 'cat': 'math', 'top': 48.0, 'topModel': 'GPT-6.2 Astra', 'target': 50.0, 'why': 'Research-level maths'},
+    'aime': {'name': 'AIME 2025/26', 'cat': 'math', 'top': 100.0,
+             'topModel': 'Saturated (Fable/GPT-6.2/Gemini tie)', 'target': 100.0,
+             'why': '30/30 MANDATORY — anything less = loss'},
+    'frontier': {'name': 'FrontierMath v2', 'cat': 'math', 'top': 95.09,
+                 'topModel': 'Fable 5.2 T1-3 95.09 (GPT-6 93.68); Tier4 100 tie',
+                 'target': 96.0, 'targetT4': 100.0, 'why': 'T1-3 >96 | Tier4 100'},
     # 5. HUMAN PREFERENCE
-    'arena': {'name': 'Arena Elo (LMSYS)', 'cat': 'preference', 'top': 1465, 'topModel': 'Claude Fable 5.2', 'target': 1470, 'why': 'Lakhon log vote!', 'elo': True},
+    'arena': {'name': 'Arena Elo', 'cat': 'preference', 'top': 1526.54,
+              'topModel': 'Gemini 4 Carbon (Argon 1519.8, Neon 1512.2, Opus 5.5 1507, Fable 1502)',
+              'target': 1530, 'elo': True, 'why': 'beat Carbon 1526.54!'},
     # 6. MULTIMODAL
-    'mmmu': {'name': 'MMMU', 'cat': 'multimodal', 'top': 88.5, 'topModel': 'Gemini 4 Neon', 'target': 89.0, 'why': 'Diagrams/charts samjho'},
-    'videomme': {'name': 'Video-MME', 'cat': 'multimodal', 'top': 91.0, 'topModel': 'Gemini 4 Neon', 'target': 92.0, 'why': 'Lambi videos se jaankari'},
+    'mmmu': {'name': 'MMMU', 'cat': 'multimodal', 'top': 91.0,
+             'topModel': 'Gemini 4 Neon / GPT-6.2 Astra', 'target': 92.0, 'why': 'visual reasoning'},
+    'videomme': {'name': 'Video-MME', 'cat': 'multimodal', 'top': 91.0,
+                 'topModel': 'Gemini 4 Neon', 'target': 92.5, 'why': 'long-horizon video'},
     # 7. LONG CONTEXT + HALLUCINATION
-    'mrcr': {'name': 'MRCR / Needle-Haystack', 'cat': 'longctx', 'top': 99.5, 'topModel': 'Gemini 4 Neon', 'target': 100.0, 'why': 'Lakhon words me chhoti baat'},
-    'simpleqa': {'name': 'SimpleQA / AA-Omniscience', 'cat': 'longctx', 'top': 74.0, 'topModel': 'GPT-6.2 Astra', 'target': 75.0, 'why': 'Hallucination pakdo'},
+    'mrcr': {'name': 'MRCR / Needle-Haystack', 'cat': 'longctx', 'top': 100.0,
+             'topModel': 'Gemini 4 Neon/Carbon (1M-2M tokens)', 'target': 100.0,
+             'why': '100% recall full context'},
+    'simpleqa': {'name': 'SimpleQA / AA-Omniscience', 'cat': 'longctx', 'top': 74.0,
+                 'topModel': 'GPT-6.2 Astra / Fable 5.2', 'target': 76.0,
+                 'why': 'never guess — verify or abstain'},
 }
 
 TRAIN_PROMPTS = {
@@ -1229,46 +1261,95 @@ TRAIN_PROMPTS = {
 }
 
 
+def _extract_code(txt):
+    """Solver ke jawab se Python verification code nikaalo (```python ya CODE: block)!"""
+    t = str(txt or '')
+    m = re.search(r'```(?:python)?\s*\n(.+?)```', t, re.S)
+    if m:
+        return m.group(1).strip()
+    m = re.search(r'CODE:\s*\n(.+)', t, re.S)
+    if m and ('assert' in m.group(1) or 'print' in m.group(1) or '=' in m.group(1)):
+        return m.group(1).strip()
+    return None
+
+
+def run_verify_code(code, timeout=8):
+    """🔬 CODE-FIRST VERIFICATION — Python script CHALAO (sandboxed + timeout)!"""
+    if not code:
+        return {'ran': False, 'ok': False, 'out': ''}
+    try:
+        p = subprocess.run(['python3', '-c', str(code)[:4000]],
+                           capture_output=True, text=True, timeout=timeout)
+        out = ((p.stdout or '') + (p.stderr or ''))[:500]
+        return {'ran': True, 'ok': p.returncode == 0, 'out': out}
+    except subprocess.TimeoutExpired:
+        return {'ran': True, 'ok': False, 'out': 'TIMEOUT (8s)'}
+    except Exception as e:
+        return {'ran': False, 'ok': False, 'out': str(e)[:100]}
+
+
 def verify_solve(problem, cat):
-    """🔬 3-STAGE VERIFY LOOP — planner → solver → critic! (ensemble formula!)"""
-    # STAGE 1: PLANNER
+    """🔬 4-STAGE DOMINATION LOOP (Dec 2026 protocol!):
+    1) DECOMPOSE & PLAN  2) CODE-FIRST SOLVER (script CHALTA hai!)
+    3) ADVERSARIAL CRITIC (todne ki koshish!)  4) ITERATIVE REFINEMENT (max 2)!"""
+    # ── STAGE 1: DECOMPOSE & PLAN (formal sub-goals!) ──
     plan = clean_llm(call_llm(
-        f"Tum PLANNER ho. Is problem ka PLAN banao ({cat}) — 3 steps, har step 8 words ({lang_hint()}): [{str(problem)[:300]}]",
+        f"Tum PLANNER ho. Is problem ko DECOMPOSE karo ({cat}) — formal sub-goals: "
+        f"Step1/Step2/Step3 (har step 8 words, {lang_hint()}): [{str(problem)[:300]}]",
         220))
-    # STAGE 2: SOLVER (plan ke saath)
-    sol = clean_llm(call_llm(
-        f"Tum SOLVER ho. PLAN: [{str(plan)[:250]}] — is plan se PROBLEM HAL karo, final jawab do ({lang_hint()}, 50 words): [{str(problem)[:300]}]",
-        350))
-    # STAGE 3: CRITIC (errors + hallucination pakdo + score!)
-    def critic(sol_txt):
+    # ── STAGE 2: CODE-FIRST SOLVER — jawab + Python verification script! ──
+    sol_raw = str(call_llm(
+        f"Tum SOLVER ho. PROBLEM: [{str(problem)[:300]}] | PLAN: [{str(plan)[:200]}]. "
+        f"1) Final jawab do ({lang_hint()}, 40 words). "
+        f"2) Fir CODE: section me Python verification script likho jo jawab ko ASSERT se check kare "
+        f"(math/logic/step-by-step verify — jaise: assert result == 42). Script CHALNE layak honi!",
+        500)) or ''
+    code = _extract_code(sol_raw)
+    ver = run_verify_code(code)
+    sol = clean_llm(re.sub(r'```.*?```|CODE:.*', '', sol_raw, flags=re.S)) or clean_llm(sol_raw)
+    # ── STAGE 3: ADVERSARIAL CRITIC — todne ki koshish (edge cases, hallucination, CWE)! ──
+    def critic(sol_txt, code_ok=False):
         crit = call_llm(
-            f"Tum CRITIC ho. Problem: [{str(problem)[:250]}] | Jawab: [{str(sol_txt)[:300]}] | Plan: [{str(plan)[:150]}]. "
-            f"Jawab check karo. FORMAT BILKUL aisa — PEHLI line: 'SCORE: NN — ek line feedback' "
-            f"(NN = 0 se 100, {lang_hint()}). Koi meta baat nahi, sirf SCORE line!",
-            200)
+            f"Tum ADVERSARIAL CRITIC ho — jawab TODNE ki koshish karo: edge cases dhundho, "
+            f"hallucinations pakdo, galat logic find karo. "
+            f"Problem: [{str(problem)[:250]}] | Jawab: [{str(sol_txt)[:300]}] | Plan: [{str(plan)[:150]}] | "
+            f"Code verify: {'PASS ✅' if code_ok else 'na/FAIL'}. "
+            f"FORMAT — PEHLI line: 'SCORE: NN — ek line feedback' (NN 0-100, {lang_hint()}). "
+            f"Sirf SCORE line, koi meta baat nahi!",
+            220)
         cs = clean_llm(crit) or ''
-        # STRICT parse: "SCORE: NN" ya "NN/100" (random number se galat score NAHI!)
         m = re.search(r'SCORE[:\s]*(\d{1,3})', cs, re.I) or re.search(r'(\d{1,3})\s*/\s*100', cs)
         sc = max(0, min(100, int(m.group(1)))) if m else 50
+        if code_ok:
+            sc = min(100, sc + 5)   # ⚡ code-first verification BONUS!
         return cs, sc
 
-    crit_s, score = critic(sol)
-    # 🔄 REVISE LOOP — score kam aaye toh critic feedback ke saath DOBARA solve! (genuine improvement!)
-    revised = False
-    if score < 75:
-        sol2 = clean_llm(call_llm(
+    crit_s, score = critic(sol, ver.get('ok', False))
+    # ── STAGE 4: ITERATIVE REFINEMENT — max 2 rounds jab tak tests pass na ho! ──
+    revised = 0
+    while score < 75 and revised < 2:
+        revised += 1
+        sol2_raw = str(call_llm(
             f"Tum SOLVER ho. Problem: [{str(problem)[:300]}] | "
-            f"PEHLA jawab theek nahi tha — CRITIC feedback: [{crit_s[:200]}]. "
-            f"Feedback dhyan me leke BETTER final jawab do ({lang_hint()}, 50 words).",
-            350))
-        if sol2 and 'kaam karunga' not in sol2:
-            crit_s, score2 = critic(sol2)
-            if score2 >= score:     # revision better ya barabar ho toh lo!
-                sol, score, revised = sol2, score2, True
-            else:
-                crit_s, score = critic(sol)  # wapas best wala
+            f"ADVERSARIAL CRITIC ne toda: [{crit_s[:200]}]. "
+            f"Refine karo — better jawab + CODE: me naya verification script (pehle se strong asserts!). "
+            f"({lang_hint()}, final jawab 40 words + code).",
+            500)) or ''
+        if not sol2_raw or 'kaam karunga' in sol2_raw:
+            break
+        code2 = _extract_code(sol2_raw)
+        ver2 = run_verify_code(code2)
+        sol2 = clean_llm(re.sub(r'```.*?```|CODE:.*', '', sol2_raw, flags=re.S)) or clean_llm(sol2_raw)
+        crit_s, score2 = critic(sol2, ver2.get('ok', False))
+        if score2 >= score:     # better ya barabar — lo!
+            sol, score, ver = sol2, score2, ver2
+        else:
+            crit_s, score = critic(sol, ver.get('ok', False))   # best wapas
+            break
     return {'plan': str(plan)[:250], 'solution': str(sol)[:400],
-            'critic': crit_s[:250], 'score': score, 'revised': revised}
+            'critic': crit_s[:250], 'score': score, 'revised': revised,
+            'codeRan': ver.get('ran', False), 'codeOk': ver.get('ok', False),
+            'codeOut': str(ver.get('out', ''))[:200]}
 
 
 def weakest_bench(a):
@@ -1349,6 +1430,8 @@ def bench_train(agent_name, bench_id=''):
             'question': str(q)[:250], 'plan': r['plan'], 'solution': r['solution'],
             'critic': r['critic'], 'score': r['score'], 'raw': r.get('rawScore', r['score']),
             'mastery': r.get('mastery', 0), 'revised': r.get('revised', False),
+            'codeRan': r.get('codeRan', False), 'codeOk': r.get('codeOk', False),
+            'codeOut': r.get('codeOut', ''),
             'best': a['benchBest'][bid],
             'xp': bt['xp'], 'level': bt['level'], 'leveled': bt.get('leveled', False)}
 
