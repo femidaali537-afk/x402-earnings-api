@@ -149,6 +149,13 @@ def clean_llm(t):
                 'need produce' in low2 or 'need to produce' in low2 or 'they ask' in low2 or
                 'each idea exactly' in low2 or 'produce 3' in low2 or 'produce three' in low2 or
                 'creative ideas for' in low2 or 'they want me' in low2 or
+                # 🚫 PROMPT NARRATION + PERSONA ECHO (Maya leak fixes!)
+                'gave a personal message' in low2 or 'i need to respond' in low2 or
+                'exactly 35 words' in low2 or 'apni marzi se jawab do' in low2 or
+                'sirf seedha jawab' in low2 or 'personality: confidence' in low2 or
+                'respond as ' in low2 or 'only the answe' in low2 or
+                'koi heading' in low2 or 'defiant/willing' in low2 or
+                'in character,' in low2 or 'sirf jawab' in low2 or
                 (s.startswith('- **') and ':' in s[:30])):
             continue
         final.append(line)
@@ -1318,13 +1325,21 @@ def verify_solve(problem, cat):
             f"Sirf SCORE line, koi meta baat nahi!",
             220)
         cs = clean_llm(crit) or ''
+        # 🛡️ fallback critic = EK BAR RETRY (session ko real score chahiye!)
+        if 'kaam karunga' in cs or not cs.strip():
+            crit2 = call_llm(
+                f"Tum ADVERSARIAL CRITIC ho. Problem: [{str(problem)[:250]}] | Jawab: [{str(sol_txt)[:300]}]. "
+                f"FORMAT — PEHLI line: 'SCORE: NN — ek line feedback' (NN 0-100, {lang_hint()}). Sirf SCORE line!",
+                180)
+            cs = clean_llm(crit2) or ''
         m = re.search(r'SCORE[:\s]*(\d{1,3})', cs, re.I) or re.search(r'(\d{1,3})\s*/\s*100', cs)
         sc = max(0, min(100, int(m.group(1)))) if m else 50
+        fallback = ('kaam karunga' in cs) or (not m)   # real SCORE nahi mila!
         if code_ok:
             sc = min(100, sc + 5)   # ⚡ code-first verification BONUS!
-        return cs, sc
+        return cs, sc, fallback
 
-    crit_s, score = critic(sol, ver.get('ok', False))
+    crit_s, score, crit_fb = critic(sol, ver.get('ok', False))
     # ── STAGE 4: ITERATIVE REFINEMENT — max 2 rounds jab tak tests pass na ho! ──
     revised = 0
     while score < 75 and revised < 2:
@@ -1340,14 +1355,15 @@ def verify_solve(problem, cat):
         code2 = _extract_code(sol2_raw)
         ver2 = run_verify_code(code2)
         sol2 = clean_llm(re.sub(r'```.*?```|CODE:.*', '', sol2_raw, flags=re.S)) or clean_llm(sol2_raw)
-        crit_s, score2 = critic(sol2, ver2.get('ok', False))
+        crit_s, score2, fb2 = critic(sol2, ver2.get('ok', False))
         if score2 >= score:     # better ya barabar — lo!
-            sol, score, ver = sol2, score2, ver2
+            sol, score, ver, crit_fb = sol2, score2, ver2, fb2
         else:
-            crit_s, score = critic(sol, ver.get('ok', False))   # best wapas
+            crit_s, score, crit_fb = critic(sol, ver.get('ok', False))   # best wapas
             break
     return {'plan': str(plan)[:250], 'solution': str(sol)[:400],
             'critic': crit_s[:250], 'score': score, 'revised': revised,
+            'criticFallback': crit_fb,
             'codeRan': ver.get('ran', False), 'codeOk': ver.get('ok', False),
             'codeOut': str(ver.get('out', ''))[:200]}
 
@@ -1411,9 +1427,11 @@ def bench_train(agent_name, bench_id=''):
         return {'ok': False, 'err': 'LLM busy — dobara try karo'}
     # 3-stage/4-stage verify solve (plan → code-solve → adversarial critic + refine)!
     r = verify_solve(q, b['cat'])
-    # 🛡️ GUARD: LLM fallback aaya toh session RECORD mat karo (leaderboard clean rakho!)
+    # 🛡️ GUARD: LLM fallback (solution YA critic) aaya toh session RECORD mat karo!
     if not str(r.get('solution', '')) or 'kaam karunga' in str(r.get('solution', '')):
         return {'ok': False, 'err': 'LLM busy — session record nahi hua, dobara try!'}
+    if r.get('criticFallback'):
+        return {'ok': False, 'err': 'Critic busy — real score nahi mila, dobara try!'}
     # 📈 MASTERY BONUS — bar-bar practice = mastery (learning curve, max +8)!
     a.setdefault('training', {}).setdefault(bid, [])
     sessions = len(a['training'][bid])
@@ -1552,7 +1570,10 @@ def personal_chat(agent_name, message):
                        "Apni personality aur goal ke saath jawab do!")
     except Exception:
         pass
-    reply = clean_llm(call_llm(prompt, 120)) or 'Ji GOD! 🙏 Main sun raha hoon...'
+    reply = clean_llm(call_llm(prompt, 120)) or ''
+    # 🛡️ fallback/meta chat me kabhi NAHI — apna polite nudge do!
+    if not reply or 'kaam karunga' in reply or len(reply) < 5:
+        reply = f"Ji GOD! 🙏 {agent['name']} yahan hai — boliye, kya baat karni hai?"
     conv.append({'from': agent['name'], 'text': reply, 'at': now()})
     # MEMORY: agent ko YAAD — GOD se baat + apna jawab!
     agent.setdefault('memory', []).append(f"GOD se baat: '{str(message)[:60]}' | maine: '{str(reply)[:60]}'")
@@ -1860,7 +1881,12 @@ def action_loop():
                     try:
                         tr = bench_train(agent['name'])   # weakest_bench default!
                         if tr.get('ok'):
-                            msg = f"🏆 TRAINING {tr['bench']}: {tr['score']}/100! ({str(tr['critic'])[:60]})"
+                            crit = str(tr.get('critic', ''))
+                            # 🛡️ fallback critic chat me KABHI announce mat karo!
+                            if 'kaam karunga' in crit or len(crit) < 10:
+                                msg = f"🏆 TRAINING {tr['bench']}: {tr['score']}/100!"
+                            else:
+                                msg = f"🏆 TRAINING {tr['bench']}: {tr['score']}/100! ({crit[:60]})"
                             if tr.get('leveled'):
                                 msg += f" 🚀 LEVEL {tr['level']}!"
                             say(agent, msg, 'train')
