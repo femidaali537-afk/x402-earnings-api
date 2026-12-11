@@ -1275,6 +1275,22 @@ def api_soul_goal(name):
     g = engine.soul_goal(name)
     return jsonify({'ok': bool(g), 'goal': g})
 
+@app.route('/api/benchmarks')
+def api_benchmarks():
+    """🏆 18 benchmarks + colony practice progress!"""
+    return jsonify(engine.bench_status())
+
+@app.route('/api/benchmarks/leaderboard')
+def api_bench_leaderboard():
+    """🥇 Top trainers!"""
+    return jsonify(engine.bench_leaderboard())
+
+@app.route('/api/benchmarks/train', methods=['POST'])
+def api_bench_train():
+    """🏆 Agent train karo — 3-stage verify loop (plan→solve→critic)!"""
+    b = (request.get_json(silent=True) or {})
+    return jsonify(engine.bench_train(b.get('agent', ''), b.get('bench', '')))
+
 @app.route('/api/self-improve/history')
 def self_improve_history():
     """🔄 Self-improve HISTORY!"""

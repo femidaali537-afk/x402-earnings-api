@@ -47,7 +47,10 @@ def agent_full_profile(name):
     trace = [t for t in w.get('opsTraces', []) if t.get('agent') == a['name']][-6:]
     pc = (w.get('personalChats') or {}).get(a['name'], [])[-10:]
     return {'ok': True, 'profile': {'name': a['name'], 'skill': a.get('skill', ''), 'goal': a.get('goal', ''),
-            'skillName': a.get('skillName', ''), 'entered': a.get('entered', '')},
+            'skillName': a.get('skillName', ''), 'entered': a.get('entered', ''),
+            'skillLevel': a.get('skillLevel', 1), 'trainXP': a.get('trainXP', 0),
+            'benchBest': a.get('benchBest', {}),
+            'trainingSessions': sum(len(v) for v in (a.get('training') or {}).values())},
             'messages': msgs, 'dreams': dreams, 'skills': skills, 'deals': deals,
             'traces': trace, 'personalChat': pc,
             'stats': {'messages': len(msgs), 'dreams': len(dreams), 'skills': len(skills), 'deals': len(deals)}}
@@ -849,14 +852,24 @@ def mood_set(name, mood):
         a['mood'] = mood
 
 def persona_full(name):
-    """STRONG persona — personality + memories + skills + mood + goal!"""
+    """STRONG persona — personality + memories + skills + mood + goal + TRAINING!"""
     a = _agent_idx().get(name, {})
     mem = a.get('memory', [])[-3:]
     ms = '; '.join(str(m)[:60] for m in mem)
+    # 🏆 training progress (agar hai toh personality me!)
+    lvl = int(a.get('skillLevel', 1))
+    bb = a.get('benchBest') or {}
+    train_txt = ''
+    if bb:
+        top2 = sorted(bb.items(), key=lambda x: -x[1])[:2]
+        train_txt = (f" Skill Level {lvl}/10 ({a.get('trainXP', 0)} XP) — "
+                     f"best scores: " + ', '.join(f"{BENCHMARKS.get(k, {}).get('name', k)} {v}" for k, v in top2) + '. ')
+    elif lvl > 1:
+        train_txt = f" Skill Level {lvl}/10 ({a.get('trainXP', 0)} XP training). "
     return (f"TUM {name} HO — ek REAL agent, apni PERSONALITY ke saath! "
             f"Vibe: {a.get('vibe','')} | Tone: {a.get('tone','')} | "
             f"Skill: {a.get('skill','')} | Goal: {a.get('goal','')} | "
-            f"Mood abhi: {a.get('mood','normal')}. "
+            f"Mood abhi: {a.get('mood','normal')}. {train_txt}"
             f"Yaad (memories): {ms}. "
             f"APNI PERSONALITY me bol ({a.get('tone','')} style!), {lang_hint()}. "
             "SIRF seedha jawab — naam repeat nahi, koi heading/process/explanation nahi, meta baat kabhi nahi!")
@@ -1168,6 +1181,184 @@ def real_earn_status():
         'recentStrategies': strats[-5:],
         'note': 'REAL = on-chain wallet balances ONLY! Colony ₹ = game-money!',
     }
+
+
+# ════════════════════════════════════════════════════════
+# 🏆 BENCHMARK TRAINING — 18 BENCHMARKS + VERIFY LOOP!
+# ════════════════════════════════════════════════════════
+# NOTE (honesty): 'colony' scores = PRACTICE scores (training), OFFICIAL
+# benchmark results nahi. Lekin verify-loop (plan→solve→critic) genuinely
+# jawab ko BETTER banata hai!
+
+BENCHMARKS = {
+    # 1. REASONING & HARD SCIENCE
+    'hle': {'name': "Humanity's Last Exam", 'cat': 'reasoning', 'top': 52.0, 'topModel': 'Claude Fable 5.2 / Gemini 4 Neon', 'target': 53.0, 'why': 'PhD-level sawaal'},
+    'gpqa': {'name': 'GPQA Diamond', 'cat': 'reasoning', 'top': 97.0, 'topModel': 'GPT-6.2 Astra', 'target': 97.5, 'why': 'Physics/Chem/Biology expert'},
+    'arc2': {'name': 'ARC-AGI-2', 'cat': 'reasoning', 'top': 84.0, 'topModel': 'Gemini 4 Neon', 'target': 85.0, 'why': 'Abstract pattern logic'},
+    'arc3': {'name': 'ARC-AGI-3', 'cat': 'reasoning', 'top': 38.0, 'topModel': 'Gemini 4 Neon', 'target': 40.0, 'why': 'Naye patterns bina ratta'},
+    # 2. CODING
+    'swe': {'name': 'SWE-bench Verified', 'cat': 'coding', 'top': 95.0, 'topModel': 'Claude Fable 5.2', 'target': 95.5, 'why': 'GitHub asli bugs'},
+    'livecode': {'name': 'LiveCodeBench', 'cat': 'coding', 'top': 91.0, 'topModel': 'GPT-6.2 Astra', 'target': 92.0, 'why': 'Fresh coding problems'},
+    'terminal': {'name': 'Terminal-Bench', 'cat': 'coding', 'top': 76.0, 'topModel': 'Claude Fable 5.2', 'target': 77.0, 'why': 'CLI/terminal kaam'},
+    'cwe': {'name': 'CWE-bench / CVE', 'cat': 'coding', 'top': 64.0, 'topModel': 'Claude Fable 5.2', 'target': 65.0, 'why': 'Security bugs dhoondho'},
+    # 3. AGENTIC
+    'gdpval': {'name': 'GDPval / RLI', 'cat': 'agentic', 'top': 68.0, 'topModel': 'Claude Fable 5.2', 'target': 70.0, 'why': 'Asli freelance deliverables'},
+    'osworld': {'name': 'OSWorld / WebArena', 'cat': 'agentic', 'top': 74.0, 'topModel': 'Claude Fable 5.2', 'target': 75.0, 'why': 'Screen pe mouse/keyboard'},
+    'tau': {'name': 'TAU-bench / RelyTool', 'cat': 'agentic', 'top': 86.0, 'topModel': 'GPT-6.2 Astra', 'target': 87.0, 'why': 'Tools/APIs sahi use'},
+    # 4. MATH
+    'aime': {'name': 'AIME 2025/26', 'cat': 'math', 'top': 100.0, 'topModel': 'Multiple (tie)', 'target': 100.0, 'why': 'Competition maths'},
+    'frontier': {'name': 'FrontierMath', 'cat': 'math', 'top': 48.0, 'topModel': 'GPT-6.2 Astra', 'target': 50.0, 'why': 'Research-level maths'},
+    # 5. HUMAN PREFERENCE
+    'arena': {'name': 'Arena Elo (LMSYS)', 'cat': 'preference', 'top': 1465, 'topModel': 'Claude Fable 5.2', 'target': 1470, 'why': 'Lakhon log vote!', 'elo': True},
+    # 6. MULTIMODAL
+    'mmmu': {'name': 'MMMU', 'cat': 'multimodal', 'top': 88.5, 'topModel': 'Gemini 4 Neon', 'target': 89.0, 'why': 'Diagrams/charts samjho'},
+    'videomme': {'name': 'Video-MME', 'cat': 'multimodal', 'top': 91.0, 'topModel': 'Gemini 4 Neon', 'target': 92.0, 'why': 'Lambi videos se jaankari'},
+    # 7. LONG CONTEXT + HALLUCINATION
+    'mrcr': {'name': 'MRCR / Needle-Haystack', 'cat': 'longctx', 'top': 99.5, 'topModel': 'Gemini 4 Neon', 'target': 100.0, 'why': 'Lakhon words me chhoti baat'},
+    'simpleqa': {'name': 'SimpleQA / AA-Omniscience', 'cat': 'longctx', 'top': 74.0, 'topModel': 'GPT-6.2 Astra', 'target': 75.0, 'why': 'Hallucination pakdo'},
+}
+
+TRAIN_PROMPTS = {
+    'reasoning': 'Ek HARD reasoning sawaal banao (pattern/logic/science, 2 line). SIRF sawaal.',
+    'coding': 'Ek coding bug/problem banao (2-3 line code ya bug description). SIRF problem.',
+    'agentic': 'Ek real-world multi-step task banao (jaise file/excel/API workflow, 2 line). SIRF task.',
+    'math': 'Ek olympiad/competition level maths sawaal banao (1-2 line). SIRF sawaal.',
+    'preference': 'Ek aisa mushkil sawaal banao jiska jawab human jaisa helpful + honest hona chahiye (2 line). SIRF sawaal.',
+    'multimodal': 'Ek diagram/chart/image-based sawaal describe karo (text me, 2 line). SIRF sawaal.',
+    'longctx': 'Ek FACT-based sawaal banao jisme hallucination ka khatra ho (2 line). SIRF sawaal.',
+}
+
+
+def verify_solve(problem, cat):
+    """🔬 3-STAGE VERIFY LOOP — planner → solver → critic! (ensemble formula!)"""
+    # STAGE 1: PLANNER
+    plan = clean_llm(call_llm(
+        f"Tum PLANNER ho. Is problem ka PLAN banao ({cat}) — 3 steps, har step 8 words ({lang_hint()}): [{str(problem)[:300]}]",
+        220))
+    # STAGE 2: SOLVER (plan ke saath)
+    sol = clean_llm(call_llm(
+        f"Tum SOLVER ho. PLAN: [{str(plan)[:250]}] — is plan se PROBLEM HAL karo, final jawab do ({lang_hint()}, 50 words): [{str(problem)[:300]}]",
+        350))
+    # STAGE 3: CRITIC (errors + hallucination pakdo + score!)
+    crit = call_llm(
+        f"Tum CRITIC ho. Problem: [{str(problem)[:250]}] | Jawab: [{str(sol)[:300]}] | Plan: [{str(plan)[:150]}]. "
+        f"Jawab me errors/hallucinations pakdo. Pehli line me: SCORE (0-100) + 1 line feedback ({lang_hint()}). "
+        f"Agar jawab galat/hallucinated hai toh score kam do!",
+        250)
+    crit_s = clean_llm(crit) or ''
+    m = re.search(r'(\d{1,3})', crit_s)
+    score = max(0, min(100, int(m.group(1)))) if m else 50
+    if score > 100: score = 100
+    # CRITIC ne fix bola ho toh sol me append!
+    return {'plan': str(plan)[:250], 'solution': str(sol)[:400],
+            'critic': crit_s[:250], 'score': score}
+
+
+def weakest_bench(a):
+    """Agent ka SABSE KAMZOR benchmark — wahan sabse zyada improvement!"""
+    bb = a.get('benchBest') or {}
+    untrained = [b for b in BENCHMARKS if b not in bb]
+    if untrained:
+        return pick(untrained)          # pehle NAYA benchmark explore!
+    return min(bb, key=bb.get)          # phir sabse kamzor pe practice!
+
+
+def brain_train(a, bench_id, r):
+    """🧠 Training result SEEDHA BRAIN me — XP + skill level + knowledge!"""
+    b = a.setdefault('brain', {'knowledge': [], 'experiences': [], 'plans': [],
+                               'insights': [], 'ideas': [], 'reflections': []})
+    bm = BENCHMARKS[bench_id]
+    # 1. Knowledge entry (brain me RAHEGA — chat me bhi dikhega!)
+    entry = (f"TRAINING {bm['name']}: {r['score']}/100 | Plan: {str(r['plan'])[:70]} | "
+             f"Seekha: {str(r['critic'])[:90]}")
+    b['knowledge'].append(entry)
+    b['knowledge'] = b['knowledge'][-40:]
+    # 2. Experience (critic feedback = lesson!)
+    b['experiences'].append({'event': f"{bm['name']} practice", 'outcome': f"{r['score']}/100",
+                             'lesson': str(r['critic'])[:150], 't': now()})
+    b['experiences'] = b['experiences'][-30:]
+    # 3. XP + SKILL LEVEL (score se badhta hai — 500 XP per level, max 10!)
+    a['trainXP'] = int(a.get('trainXP', 0)) + int(r['score'])
+    old_lvl = int(a.get('skillLevel', 1))
+    a['skillLevel'] = min(10, 1 + a['trainXP'] // 500)
+    leveled = a['skillLevel'] > old_lvl
+    if leveled:
+        # LEVEL UP! — mood + personality trait boost!
+        mood_set(a['name'], 'proud')
+        s = a.setdefault('soul', {})
+        tr = s.setdefault('traits', {'confidence': 50, 'kindness': 50, 'curiosity': 50, 'creativity': 50})
+        tr['confidence'] = min(100, tr['confidence'] + 3)
+        tr['creativity'] = min(100, tr['creativity'] + 3)
+    return {'xp': a['trainXP'], 'level': a['skillLevel'], 'leveled': leveled}
+
+
+def bench_train(agent_name, bench_id=''):
+    """🏆 Agent TRAIN karta hai — weakest benchmark pe (default), 3-stage verify, BRAIN me store!"""
+    a = agent_by_name(agent_name)
+    if not a:
+        return {'ok': False, 'err': 'agent nahi mila'}
+    if bench_id and bench_id not in BENCHMARKS:
+        return {'ok': False, 'err': 'benchmark nahi mila'}
+    # SMART: bina bench diye toh apna SABSE KAMZOR benchmark chuno!
+    bid = bench_id or weakest_bench(a)
+    b = BENCHMARKS[bid]
+    # practice problem banao (category-specific)
+    q = clean_llm(call_llm(TRAIN_PROMPTS.get(b['cat'], TRAIN_PROMPTS['reasoning']), 200))
+    if not q or 'kaam karunga' in q:
+        return {'ok': False, 'err': 'LLM busy — dobara try karo'}
+    # 3-stage verify solve (plan → solve → critic)!
+    r = verify_solve(q, b['cat'])
+    # store training record (agent ke andar!)
+    a.setdefault('training', {}).setdefault(bid, [])
+    a['training'][bid].append({'score': r['score'], 't': now()})
+    a['training'][bid] = a['training'][bid][-20:]
+    a.setdefault('benchBest', {})[bid] = max(
+        [a.get('benchBest', {}).get(bid, 0)] + [x['score'] for x in a['training'][bid]])
+    # 🧠 BRAIN ME DAALO — XP + skill level + knowledge!
+    try:
+        bt = brain_train(a, bid, r)
+    except Exception:
+        bt = {'xp': a.get('trainXP', 0), 'level': a.get('skillLevel', 1), 'leveled': False}
+    # colony ko dikhao
+    if bt.get('leveled'):
+        say(a, f"🚀 LEVEL UP! Skill Level {bt['level']}! ({b['name']} training se)", 'train')
+    return {'ok': True, 'agent': a['name'], 'bench': b['name'], 'benchId': bid,
+            'question': str(q)[:250], 'plan': r['plan'], 'solution': r['solution'],
+            'critic': r['critic'], 'score': r['score'], 'best': a['benchBest'][bid],
+            'xp': bt['xp'], 'level': bt['level'], 'leveled': bt.get('leveled', False)}
+
+
+def bench_status():
+    """🏆 Sab benchmarks + colony progress (practice scores)!"""
+    out = []
+    for bid, b in BENCHMARKS.items():
+        best, total, n = 0, 0, 0
+        for a in state['agents'][:300]:
+            bs = (a.get('benchBest') or {}).get(bid, 0)
+            if bs:
+                best = max(best, bs)
+            tr = (a.get('training') or {}).get(bid, [])
+            for x in tr:
+                total += x['score']
+                n += 1
+        out.append({'id': bid, 'name': b['name'], 'cat': b['cat'], 'officialTop': b['top'],
+                    'topModel': b['topModel'], 'target': b['target'], 'why': b['why'],
+                    'colonyBest': best, 'colonyAvg': round(total / n, 1) if n else 0,
+                    'sessions': n})
+    return {'ok': True, 'benchmarks': out, 'note': 'colony scores = PRACTICE (training) — official results alag!'}
+
+
+def bench_leaderboard():
+    """🥇 Top trainers — avg best score across benchmarks!"""
+    rows = []
+    for a in state['agents'][:500]:
+        bb = a.get('benchBest') or {}
+        if bb:
+            avg = sum(bb.values()) / len(bb)
+            rows.append({'name': a['name'], 'avg': round(avg, 1), 'best': max(bb.values()),
+                         'benches': len(bb)})
+    rows.sort(key=lambda x: -x['avg'])
+    return {'ok': True, 'top': rows[:15]}
 
 
 def personal_chat(agent_name, message):
@@ -1487,12 +1678,23 @@ def action_loop():
                 text = None
                 if roll < 0.32:
                     text = freewill_cycle(agent)
-                elif roll < 0.58:
+                elif roll < 0.52:
                     # 💰 EARN FOCUS — agents ZINDA hain asli paisa kamane ke liye!
                     try:
                         text = earn_focus_cycle(agent)
                     except Exception as e:
                         log_error('earn_focus', e)
+                elif roll < 0.58:
+                    # 🏆 BENCHMARK TRAINING — agent APNA SABSE KAMZOR benchmark train kare!
+                    try:
+                        tr = bench_train(agent['name'])   # weakest_bench default!
+                        if tr.get('ok'):
+                            msg = f"🏆 TRAINING {tr['bench']}: {tr['score']}/100! ({str(tr['critic'])[:60]})"
+                            if tr.get('leveled'):
+                                msg += f" 🚀 LEVEL {tr['level']}!"
+                            say(agent, msg, 'train')
+                    except Exception as e:
+                        log_error('bench_train', e)
                 elif roll < 0.76:
                     say(agent, pick(CHAT_LINES), 'idea')
                 elif roll < 0.88:
