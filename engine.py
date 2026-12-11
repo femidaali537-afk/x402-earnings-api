@@ -156,6 +156,12 @@ def clean_llm(t):
                 'respond as ' in low2 or 'only the answe' in low2 or
                 'koi heading' in low2 or 'defiant/willing' in low2 or
                 'in character,' in low2 or 'sirf jawab' in low2 or
+                # 🚫 PERSONA NARRATION (Sana/Priya leak fixes!)
+                'must embody' in low2 or 'embody the persona' in low2 or
+                'speak in character' in low2 or 'apni personality me bol' in low2 or
+                'persona \"' in low2 or 'becoming someone new' in low2 or
+                low2.startswith('- style') or low2.startswith('- must') or
+                'tum ' in low2[:30] and ' ho' in low2[:40] and low2.startswith('- ') or
                 (s.startswith('- **') and ':' in s[:30])):
             continue
         final.append(line)
@@ -1571,7 +1577,9 @@ def agent_smart_answer(agent, question, personality=True):
         f"SOCHKE, apni personality me 40 words ka jawab de ({lang_hint()}). "
         "SIRF jawab — meta baat nahi!",
         320))
-    if not ans or 'kaam karunga' in ans or len(ans) < 8:
+    if (not ans or 'kaam karunga' in ans or len(ans) < 8 or
+            any(x in ans.lower() for x in ('must embody', 'embody the persona', 'speak in character',
+                                           'apni personality me bol', 'the persona', '- style:'))):
         ans = f"{agent['name']} soch raha hai... {str(question)[:60]} — achha sawaal hai, thoda time do! 🤔"
     return ans
 
