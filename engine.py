@@ -138,7 +138,8 @@ def clean_llm(t):
         low2 = s.lower()
         if ('roleplay as' in low2 or 'personality traits' in low2 or 'they want' in low2 or
                 'the user is' in low2 or 'i am an ai' in low2 or "i'm an ai" in low2 or
-                'described as' in low2 or 'name/identity' in low2 or
+                'described as' in low2 or 'name/identity' in low2 or 'the prompt is' in low2 or
+                'this appears to be' in low2 or 'appears to be a message' in low2 or
                 (s.startswith('- **') and ':' in s[:30])):
             continue
         final.append(line)
