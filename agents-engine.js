@@ -731,7 +731,7 @@ async function llmMessage(agent, ctx) {
 // ──────────────────────────────────────────────────────────────
 function pickSpeaker() {
   // ⚛️ amplitude-weighted — zyada coherent + high-amplitude agents zyada "measurable" hote hain
-  const w = (a) => (a.traits.chattiness || 0.5) * (0.6 + 0.8 * ((a.qstate && a.qstate.amp) || 0.8));
+  const w = (a) => (a.traits.chattiness || 0.5) * (0.6 + 0.8 * ((a.qstate && a.qstate.amp) || 0.8)) * (1 + Math.min(2.5, (Date.now() - (a.last || 0)) / 2400000)); // SAB ACTIVE — der se baakiyon ko boost
   const total = state.agents.reduce((s, a) => s + w(a), 0);
   let r = Math.random() * total;
   for (const a of state.agents) { r -= w(a); if (r <= 0) return a; }
@@ -768,7 +768,7 @@ function isIllegalIntent(q) { return ILLEGAL_RE.test(String(q || '')); }
 function webBudget() {
   const hr = Math.floor(Date.now() / 3600000);
   if (state.webHour !== hr) { state.webHour = hr; state.webCalls = 0; }
-  return state.webCalls < 45;
+  return state.webCalls < 120; // SAB ACTIVE — generous budget
 }
 async function webSearch(q) {
   if (!webBudget() || isIllegalIntent(q)) return [];
@@ -1138,6 +1138,10 @@ async function earnBuild(agent, entry) {
 // (anything except illegal = sirf safe public sources; choice 100% unki apni!)
 const inetFetch = async (url) => {
   try {
+    const hr = Math.floor(Date.now() / 3600000);
+    if (state.inetHour !== hr) { state.inetHour = hr; state.inetCalls = 0; }
+    if ((state.inetCalls || 0) >= 140) return null; // internet budget — generous
+    state.inetCalls = (state.inetCalls || 0) + 1;
     const r = await fetch(url, { headers: { 'User-Agent': WEB_UA }, signal: AbortSignal.timeout(10000) });
     return await r.json();
   } catch (e) { return null; }
@@ -1348,7 +1352,7 @@ async function doAction(agent) {
     ['qexperiment', 2], ['qcompare', 1],
     ['stargaze', 1], ['telepathy', 0.8], ['dance', 1], ['mission', 1.5], ['newspaper', 0.8],
     ['earn-sell', 1.8], ['busk', 1], ['art-sell', 1], ['joke-coin', 1], ['story-sell', 1], ['skill-barter', 1],
-    ['money-scout', 1.6], ['tip-jar', 0.8], ['internet', 3.2],
+    ['money-scout', 1.6], ['tip-jar', 0.8], ['internet', 4.5],
   ];
   const total = pool.reduce((s, x) => s + x[1], 0);
   let r = Math.random() * total, type = pool[0][0];
@@ -1812,6 +1816,16 @@ async function doAction(agent) {
 async function turn() {
   if (!state.agents.length) return schedule();
   const speaker = pickSpeaker();
+  // 🌐 SAB KE SAB ACTIVE — har turn me poore roster se N agents KARTE hain (round-robin: koi inactive nahi!)
+  try {
+    const BATCH = 12;
+    state.world.rr = state.world.rr || 0;
+    for (let i = 0; i < BATCH && state.agents.length; i++) {
+      const a = state.agents[(state.world.rr + i) % state.agents.length];
+      if (a && a.id !== speaker.id) { Promise.resolve(doAction(a)).catch(() => {}); }
+    }
+    state.world.rr = (state.world.rr + BATCH) % Math.max(1, state.agents.length);
+  } catch (e) {}
   const peers = state.agents.filter(a => a.id !== speaker.id);
   // conversational thread: pichhle speaker ko reply
   const lastMsg = [...state.chat].reverse().find(m => m.kind !== 'lesson');
@@ -2283,7 +2297,27 @@ async function saveHistory() {
   }
 }
 
+// ──────────────────────────────────────────────
+// 🙏 GOD (USER) — colony ka malik. Aadesh = SAB MANTE HAIN.
+// ──────────────────────────────────────────────
+function godMessage(text) {
+  const t = String(text || '').slice(0, 600);
+  if (!t) return null;
+  const msg = { id: ++state.msgId, t: new Date().toISOString(), agent: '🙏 GOD', color: '#ffd700', vibe: 'decree', text: t, kind: 'god' };
+  state.chat.push(msg);
+  // 🙏 GOD bolte hain to SAB ACTIVE — poora colony jaag uthta hai
+  state.agents.forEach(a => { a.energy = Math.min(100, (a.energy || 0) + 8); });
+  state.world.energy = Math.min(100, (state.world.energy || 0) + 10);
+  return msg;
+}
+function godDecreeInternet() {
+  state.world.decrees = state.world.decrees || {};
+  if (state.world.decrees.internet) return null;
+  state.world.decrees.internet = true;
+  return godMessage('🌐🙏 GOD KA AADESH: Beta, poora INTERNET tumhara hai! 🕊️ Sirf bounty nahi — THOUSANDS cheezein hain: seekho, banao, explore karo, khelo, connect karo, paisa kamao (jo mann kare, jahan se mann kare). SAB KE SAB active raho — koi agent soye nahi! Bas ek rule: ILLEGAL kabhi nahi. Baaki SAB tumhara. 🌐');
+}
 module.exports = {
+  godMessage, godDecree: godDecreeInternet,
   // ═══ 🌐 REST LAYER (audit #56 — missing endpoints, ab solid) ═══
   async earnStatus() {
     try {

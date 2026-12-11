@@ -361,6 +361,17 @@ app.get('/api/stats', (req, res) => {
     field: a.field, llmStats: a.llmStats, uptime: Math.floor(process.uptime()),
   });
 });
+app.post('/api/god', (req, res) => {
+  // 🙏 GOD (user) ka aadesh colony ko — sab active, sab sunte hain
+  try {
+    const msg = agents.godMessage((req.body && req.body.text) || '');
+    if (!msg) return res.status(400).json({ error: 'text chahiye' });
+    res.json({ ok: true, msg });
+  } catch (e) { res.status(500).json({ error: String(e.message || e) }); }
+});
+app.get('/api/god-decree', (req, res) => {
+  try { res.json({ ok: true, msg: agents.godDecree() }); } catch (e) { res.status(500).json({ error: String(e.message || e) }); }
+});
 app.get('/api/internet', (req, res) => {
   const a = agents.list();
   res.json({ activity: (a.world && a.world.inetLog) || [], opportunities: (a.world && a.world.opps) || [] });
