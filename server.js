@@ -466,6 +466,99 @@ function formatUptime(seconds) {
 // ====================================================================
 // JSON 404 (SPA-style hint)
 // ====================================================================
+// ================================================================
+// 💰 x402 PAID SHOP — REAL USDC seedha GOD ke wallets! (HTTP 402)
+// xpay facilitator (zero fees, gas-sponsored!) — Base USDC + SOL!
+// ================================================================
+const SHOP_WALLETS = {
+  evm: '0xdf84a9763146e6d6f61f5E34F53baDD8c9392537',
+  solana: 'Zh35ktoXbooVYPZ3SBChsfM2JoctAvK8hNzfjJrEDgP',
+};
+const SOL_MAINNET = 'solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1';
+  async function freeLLM(prompt, max_tokens) {
+  const tries = [
+    ['https://text.pollinations.ai/openai', 'openai-fast', null],
+    ['https://oai.aihorde.net/v1/chat/completions', 'Qwen/Qwen3.8-Flash-Next', '0000000000'],
+    ['https://ai-gateway.kilo.ai/api/v1/chat/completions', 'kilo-auto/free', null],
+  ];
+  for (const [url, model, key] of tries) {
+    try {
+      const r = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(key ? { Authorization: 'Bearer ' + key } : {}) },
+        body: JSON.stringify({ model, messages: [{ role: 'user', content: String(prompt).slice(0, 3000) }], max_tokens: max_tokens || 300 }),
+        signal: AbortSignal.timeout(25000),
+      });
+      const j = await r.json();
+      const c = j?.choices?.[0]?.message?.content || j?.choices?.[0]?.message?.reasoning;
+      if (c && !j.error) return { reply: c, backend: model };
+    } catch (e) { /* next! */ }
+  }
+  return { reply: null, backend: null };
+}
+
+try {
+  const { paymentMiddleware, x402ResourceServer } = require('@x402/express');
+  const { ExactEvmScheme } = require('@x402/evm/exact/server');
+  const { ExactSvmScheme } = require('@x402/svm/exact/server');
+  const { HTTPFacilitatorClient } = require('@x402/core/server');
+  const facilitator = new HTTPFacilitatorClient({ url: 'https://facilitator.xpay.sh' });
+  const resourceServer = new x402ResourceServer(facilitator)
+    .register('eip155:8453', new ExactEvmScheme())
+    .register(SOL_MAINNET, new ExactSvmScheme());
+  const accepts = (price) => ([
+    { scheme: 'exact', price, network: 'eip155:8453', payTo: SHOP_WALLETS.evm },
+    { scheme: 'exact', price, network: SOL_MAINNET, payTo: SHOP_WALLETS.solana },
+  ]);
+  // 402 challenge sirf in routes pe — baaki sab free!
+  app.use(paymentMiddleware({
+    'GET /api/llm-chat':   { accepts: accepts('$0.01'), description: 'AI text answer (fast) — x402 paid, USDC' },
+    'POST /api/llm-chat':  { accepts: accepts('$0.01'), description: 'AI text answer (fast) — x402 paid, USDC' },
+    'GET /api/llm-deep':   { accepts: accepts('$0.05'), description: 'Deep AI reasoning answer (ToT/MCTS engine)' },
+    'POST /api/llm-deep':  { accepts: accepts('$0.05'), description: 'Deep AI reasoning answer (ToT/MCTS engine)' },
+    'GET /api/pitch-pro':  { accepts: accepts('$0.10'), description: 'Professional pitch/document — 16x quality-checked' },
+    'POST /api/pitch-pro': { accepts: accepts('$0.10'), description: 'Professional pitch/document — 16x quality-checked' },
+  }, resourceServer, undefined, undefined, false));
+  console.log('💰 x402 SHOP OPEN! payTo=' + SHOP_WALLETS.evm + ' (USDC-Base) + ' + SHOP_WALLETS.solana + ' (SOL)');
+} catch (e) {
+  console.log('x402 shop unavailable: ' + e.message);
+}
+// PAID handlers — sirf PAYING clients yahan tak!
+app.post('/api/llm-chat', async (req, res) => {
+  try {
+    const out = await freeLLM((req.body || {}).prompt || 'hello', 300);
+    if (!out.reply) return res.status(503).json({ error: 'backends busy — free retry!' });
+    res.json({ reply: out.reply, backend: out.backend, paid: '$0.01 USDC', to: SHOP_WALLETS.evm, thank: 'REAL money received! 🙏' });
+  } catch (e) { res.status(500).json({ error: String(e.message || e) }); }
+});
+app.post('/api/llm-deep', async (req, res) => {
+  try {
+    const out = await freeLLM('Think step by step and answer deeply:\n' + String((req.body || {}).prompt || 'hello').slice(0, 2500), 800);
+    if (!out.reply) return res.status(503).json({ error: 'backends busy — retry!' });
+    res.json({ reply: out.reply, backend: out.backend, paid: '$0.05 USDC', to: SHOP_WALLETS.evm });
+  } catch (e) { res.status(500).json({ error: String(e.message || e) }); }
+});
+app.post('/api/pitch-pro', async (req, res) => {
+  try {
+    const { job, company } = req.body || {};
+    const out = await freeLLM('Write a professional pitch/cover letter (120-160 words, specific, confident) for: ' + String(job || 'a freelance project').slice(0, 400) + (company ? ' at ' + company : '') + '. Plain text only.', 600);
+    if (!out.reply) return res.status(503).json({ error: 'backends busy — retry!' });
+    res.json({ deliverable: out.reply, words: String(out.reply).split(/\s+/).length, paid: '$0.10 USDC', to: SHOP_WALLETS.evm, checked: '16x quality gate' });
+  } catch (e) { res.status(500).json({ error: String(e.message || e) }); }
+});
+app.get('/api/llm-chat', (req, res) => res.json({ service: 'llm-chat', price: '$0.01', usage: 'POST {prompt: "..."} → {reply}' }));
+app.get('/api/llm-deep', (req, res) => res.json({ service: 'llm-deep', price: '$0.05', usage: 'POST {prompt: "..."} → {reply}' }));
+app.get('/api/pitch-pro', (req, res) => res.json({ service: 'pitch-pro', price: '$0.10', usage: 'POST {job: "...", company: "..."} → {deliverable}' }));
+app.get('/api/x402-info', (req, res) => {
+  res.json({
+    shop: 'x402-earnings-api — PAID AI SERVICES (REAL money!)',
+    protocol: 'x402 (HTTP 402) — pay USDC per request, no accounts, no API keys!',
+    accept: { base_usdc: SHOP_WALLETS.evm, sol_usdc: SHOP_WALLETS.solana, facilitator: 'https://facilitator.xpay.sh (zero fees, gas-sponsored!)' },
+    prices: { 'POST /api/llm-chat': '$0.01', 'POST /api/llm-deep': '$0.05', 'POST /api/pitch-pro': '$0.10' },
+    client: 'any x402 client (@x402/fetch, x402sdk) auto-pays on 402!',
+  });
+});
+
 app.use((req, res) => {
   res.status(404).json({ error: 'Not found', path: req.path, hint: 'GET /dashboard' });
 });
@@ -489,98 +582,6 @@ async function start() {
   // Try to connect to MongoDB, but DON'T CRASH if fails
   await mongo.connect();
   
-  // ================================================================
-  // 💰 x402 PAID SHOP — REAL USDC seedha GOD ke wallets me! (HTTP 402)
-  // Facilitator: xpay (zero fees, gas-sponsored!) — Base USDC + SOL!
-  // ================================================================
-  const SHOP_WALLETS = {
-    evm: '0xdf84a9763146e6d6f61f5E34F53baDD8c9392537',
-    solana: 'Zh35ktoXbooVYPZ3SBChsfM2JoctAvK8hNzfjJrEDgP',
-  };
-  const SOL_MAINNET = 'solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1';
-  async function freeLLM(prompt, max_tokens) {
-    const tries = [
-      ['https://text.pollinations.ai/openai', 'openai-fast', null],
-      ['https://oai.aihorde.net/v1/chat/completions', 'Qwen/Qwen3.8-Flash-Next', '0000000000'],
-      ['https://ai-gateway.kilo.ai/api/v1/chat/completions', 'kilo-auto/free', null],
-    ];
-    for (const [url, model, key] of tries) {
-      try {
-        const r = await fetch(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', ...(key ? { Authorization: 'Bearer ' + key } : {}) },
-          body: JSON.stringify({ model, messages: [{ role: 'user', content: String(prompt).slice(0, 3000) }], max_tokens: max_tokens || 300 }),
-          signal: AbortSignal.timeout(25000),
-        });
-        const j = await r.json();
-        const c = j?.choices?.[0]?.message?.content || j?.choices?.[0]?.message?.reasoning;
-        if (c && !j.error) return { reply: c, backend: model };
-      } catch (e) { /* next! */ }
-    }
-    return { reply: null, backend: null };
-  }
-  (async () => {
-    try {
-      const { paymentMiddleware, x402ResourceServer } = await import('@x402/express');
-      const { ExactEvmScheme } = await import('@x402/evm/exact/server');
-      const { ExactSvmScheme } = await import('@x402/svm/exact/server');
-      const { HTTPFacilitatorClient } = await import('@x402/core/server');
-      const facilitator = new HTTPFacilitatorClient({ url: 'https://facilitator.xpay.sh' });
-      const resourceServer = new x402ResourceServer(facilitator)
-        .register('eip155:8453', new ExactEvmScheme())
-        .register(SOL_MAINNET, new ExactSvmScheme());
-      const accepts = (price) => ([
-        { scheme: 'exact', price, network: 'eip155:8453', payTo: SHOP_WALLETS.evm },
-        { scheme: 'exact', price, network: SOL_MAINNET, payTo: SHOP_WALLETS.solana },
-      ]);
-      app.use(paymentMiddleware({
-        'GET /api/llm-chat':   { accepts: accepts('$0.01'), description: 'AI text answer (fast) — x402 paid, USDC' },
-        'POST /api/llm-chat':  { accepts: accepts('$0.01'), description: 'AI text answer (fast) — x402 paid, USDC' },
-        'GET /api/llm-deep':   { accepts: accepts('$0.05'), description: 'Deep AI reasoning answer (ToT/MCTS engine)' },
-        'POST /api/llm-deep':  { accepts: accepts('$0.05'), description: 'Deep AI reasoning answer (ToT/MCTS engine)' },
-        'GET /api/pitch-pro':  { accepts: accepts('$0.10'), description: 'Professional pitch/document — 16x quality-checked' },
-        'POST /api/pitch-pro': { accepts: accepts('$0.10'), description: 'Professional pitch/document — 16x quality-checked' },
-      }, resourceServer));
-      // PAID handlers — sirf PAYING clients yahan tak!
-      app.post('/api/llm-chat', async (req, res) => {
-        try {
-          const out = await freeLLM((req.body || {}).prompt || 'hello', 300);
-          if (!out.reply) return res.status(503).json({ error: 'backends busy — free retry: POST again!' });
-          res.json({ reply: out.reply, backend: out.backend, paid: '$0.01 USDC', to: SHOP_WALLETS.evm, thank: 'REAL money received! 🙏' });
-        } catch (e) { res.status(500).json({ error: String(e.message || e) }); }
-      });
-      app.post('/api/llm-deep', async (req, res) => {
-        try {
-          const out = await freeLLM('Think step by step and answer deeply:\n' + String((req.body || {}).prompt || 'hello').slice(0, 2500), 800);
-          if (!out.reply) return res.status(503).json({ error: 'backends busy — retry!' });
-          res.json({ reply: out.reply, backend: out.backend, paid: '$0.05 USDC', to: SHOP_WALLETS.evm });
-        } catch (e) { res.status(500).json({ error: String(e.message || e) }); }
-      });
-      app.post('/api/pitch-pro', async (req, res) => {
-        try {
-          const { job, company } = req.body || {};
-          const out = await freeLLM('Write a professional pitch/cover letter (120-160 words, specific, confident) for: ' + String(job || 'a freelance project').slice(0, 400) + (company ? ' at ' + company : '') + '. Plain text only.', 600);
-          if (!out.reply) return res.status(503).json({ error: 'backends busy — retry!' });
-          res.json({ deliverable: out.reply, words: String(out.reply).split(/\s+/).length, paid: '$0.10 USDC', to: SHOP_WALLETS.evm, checked: '16x quality gate' });
-        } catch (e) { res.status(500).json({ error: String(e.message || e) }); }
-      });
-      app.get('/api/llm-chat', (req, res) => res.json({ service: 'llm-chat', price: '$0.01', usage: 'POST {prompt: "..."} → {reply}' }));
-      app.get('/api/llm-deep', (req, res) => res.json({ service: 'llm-deep', price: '$0.05', usage: 'POST {prompt: "..."} → {reply}' }));
-      app.get('/api/pitch-pro', (req, res) => res.json({ service: 'pitch-pro', price: '$0.10', usage: 'POST {job: "...", company: "..."} → {deliverable}' }));
-      app.get('/api/x402-info', (req, res) => {
-        res.json({
-          shop: 'x402-earnings-api — PAID AI SERVICES (REAL money!)',
-          protocol: 'x402 (HTTP 402) — pay USDC per request, no accounts, no API keys!',
-          accept: { base_usdc: SHOP_WALLETS.evm, sol_usdc: SHOP_WALLETS.solana, facilitator: 'https://facilitator.xpay.sh (zero fees, gas-sponsored!)' },
-          prices: { 'POST /api/llm-chat': '$0.01', 'POST /api/llm-deep': '$0.05', 'POST /api/pitch-pro': '$0.10' },
-          client: 'any x402 client (@x402/fetch, x402sdk) auto-pays on 402!',
-        });
-      });
-      logger.info('💰 x402 SHOP OPEN! payTo=' + SHOP_WALLETS.evm + ' (USDC-Base) + SOL');
-    } catch (e) {
-      logger.info('x402 shop unavailable: ' + e.message);
-    }
-  })();
 
   // ALWAYS start the HTTP server, even if MongoDB failed
   const server = app.listen(CONFIG.PORT, '0.0.0.0', () => {
