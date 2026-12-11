@@ -583,6 +583,29 @@ def earn_status():
         'treasuryStatus': T, 'internet': engine.state['world'].get('inetLog', [])[-10:],
     })
 
+@app.route('/api/god/mission', methods=['GET', 'POST'])
+def god_mission_route():
+    """🙏 GOD ka COLONY MISSION — sab agents milkar karenge (apni marzi se!)"""
+    if request.method == 'POST':
+        b = request.get_json(silent=True) or {}
+        goal = b.get('goal', '').strip()
+        if not goal:
+            return jsonify({'ok': False, 'err': 'goal do! {"goal": "..."}'}), 400
+        m = engine.god_mission(goal)
+        return jsonify({'ok': True, 'mission': m,
+                        'note': '🙏 COLONY MISSION SET! Agents apni marzi se contribute karenge! POST /api/god/mission/collect se final combined result!'})
+    w = engine.state['world']
+    m = w.get('godMission') or {}
+    return jsonify({'ok': True, 'mission': m, 'contributions': len(m.get('contributions', []))})
+
+
+@app.route('/api/god/mission/collect', methods=['POST'])
+def god_mission_collect():
+    """🙏🏆 SAARE contributions MILAKAR final combined result!"""
+    r = engine.collect_mission()
+    return jsonify(r)
+
+
 @app.route('/api/god', methods=['POST'])
 def god():
     b = request.get_json(silent=True) or {}
