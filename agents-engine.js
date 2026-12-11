@@ -1255,8 +1255,19 @@ async function soloLLM(prompt, maxTokens) {
   }
   return '';
 }
+function goodKind(k) {
+  // 🧹 quality filter — garbage/meta-text hatao!
+  if (!k || !k.label) return false;
+  const t = (k.label + ' ' + (k.deliver || '')).replace(/[^\x20-\x7E]/g, '');
+  const orig = (k.label + ' ' + (k.deliver || ''));
+  const bad = /(must be|avoid|constraints|format:|language:|exactly|items\.|brainstorm|let's|ideas:|existing list|repeating|Hinglish|think)/i.test(orig);
+  const words = t.split(/\s+/).filter(w => w.length > 1).length;
+  const asciiRatio = t.length / Math.max(1, orig.length);
+  return !bad && words >= 2 && asciiRatio > 0.75 && k.label.length >= 5 && k.label.length <= 80;
+}
 function allKinds() {
-  return WORK_CATALOG.concat(state.world.workCatalog || []);
+  state.world.workCatalog = (state.world.workCatalog || []).filter(goodKind);
+  return WORK_CATALOG.concat(state.world.workCatalog);
 }
 function workKindMetaDyn(id) { return allKinds().find(w => w.id === id) || WORK_CATALOG[0]; }
 
@@ -1278,6 +1289,7 @@ async function generateWorkKinds(n) {
     if (label.length < 4) continue;
     const id = label.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 26);
     if (allKinds().some(k => k.id === id)) continue;
+    if (!goodKind({ label: '⚡ ' + label, deliver: parts[1] || '' })) continue;
     state.world.workCatalog.push({ id, label: '⚡ ' + label, price: '$5-80', deliver: (parts[1] || label) + ' — professional sample deliverable', auto: true });
     if (state.world.workCatalog.length > 900) break; // safety cap — "kabhi full na ho" 😄
   }
