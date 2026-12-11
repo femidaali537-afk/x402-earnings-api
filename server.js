@@ -372,6 +372,10 @@ app.post('/api/god', (req, res) => {
 app.get('/api/god-decree', (req, res) => {
   try { res.json({ ok: true, msg: agents.godDecree() }); } catch (e) { res.status(500).json({ error: String(e.message || e) }); }
 });
+app.get('/api/reasoning', (req, res) => {
+  // 🧠 Reasoning engine: fail-ledger + GVR/ToT status
+  try { res.json(agents.reasoningInfo()); } catch (e) { res.status(500).json({ error: String(e.message || e) }); }
+});
 app.get('/api/internet', (req, res) => {
   const a = agents.list();
   res.json({ activity: (a.world && a.world.inetLog) || [], opportunities: (a.world && a.world.opps) || [] });

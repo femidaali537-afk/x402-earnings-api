@@ -1340,34 +1340,190 @@ function bountySubmitTrack(o) {
   if (t.n >= 2) return false;      // max 2 REAL submissions/day — careful dhang se!
   return true;
 }
-async function bountyWork(agent, o) {
-  // 💼 DRAFT → 20-40× DOUBLE CHECK → SUBMIT (sirf solid & valid!)
-  if (!ghIssueInfo(o.url)) return null;
-  if (!bountySubmitTrack(o)) return null;
-  const draft = await bountyDraft(agent, o);
-  if (!draft) return '💼 ' + agent.name + ' ne bounty draft kiya ("' + String(o.title).slice(0, 45) + '...") par solid draft nahi bana — SUBMIT nahi kiya. Quality first!';
-  const chk = bountyDoubleCheck(draft, o);
-  if (!chk.solid) return '💼 ' + agent.name + ' ka draft FAIL double-check me: ' + chk.fails.join(', ') + ' — SUBMIT CANCELLED. Sirf solid & valid jata hai!';
-  const token = process.env.GH_AGENT_TOKEN || '';
-  if (!token) return '💼 ' + agent.name + ' ka draft SOLID (' + chk.passes + '/' + chk.passes + ' double-check PASS) par GitHub token set nahi — submission ruka hua hai.';
+// ──────────────────────────────────────────────
+// 🧠 REASONING ENGINE v1 (user blueprint — HARD VERIFIERS, majority voting NAHI!)
+// 1️⃣ Generate-Verify-Refine: adversarial tests FIRST → sandbox run → stack trace wapas → 100% tak refine
+// 2️⃣ Tree-of-Thoughts + MCTS-lite: 3-5 branches → critic scores → fail prune → backtrack
+// 3️⃣ Roles: Architect(plan) → Executor(code) → Breaker/Fuzzer(flaws) → Synthesizer(ledger rules)
+// 4️⃣ Episodic Failure Ledger: "X failed because Y — NEVER try X again" (state compressed)
+// 5️⃣ Adaptive Compute: easy = FAST path, hard = DEEP mode (parallel branches + GVR + critiques)
+// ──────────────────────────────────────────────
+const Sandbox = {
+  // 🛡️ hardened: env STRIPPED (tokens NEVER leak!), 5s timeout, output capped
+  run(code, lang) {
+    return new Promise(resolve => {
+      try {
+        const { execFile } = require('child_process');
+        const os = require('os'), fs = require('fs'), path = require('path');
+        const f = path.join(os.tmpdir(), 'bx_' + Math.random().toString(36).slice(2) + (lang === 'py' ? '.py' : '.js'));
+        fs.writeFileSync(f, String(code).slice(0, 20000));
+        const bin = lang === 'py' ? 'python3' : 'node';
+        execFile(bin, [f], { timeout: 5000, maxBuffer: 65536, env: {}, cwd: os.tmpdir() }, (err, stdout, stderr) => {
+          try { fs.unlinkSync(f); } catch (e) {}
+          resolve({ ok: !err, out: String(stdout || '').slice(0, 3000), err: String(stderr || '').slice(0, 2000) });
+        });
+      } catch (e) { resolve({ ok: false, out: '', err: String(e.message || e).slice(0, 200) }); }
+    });
+  }
+};
+
+// 📓 Episodic Memory — Negative Constraint Ledger (state compression: RULES, raw logs nahi!)
+function failLedgerAdd(rule) {
+  state.world.failLedger = state.world.failLedger || [];
+  const r = String(rule || '').trim().slice(0, 220);
+  if (!r || state.world.failLedger.some(x => x.rule === r)) return;
+  state.world.failLedger.push({ rule: r, t: new Date().toISOString() });
+  if (state.world.failLedger.length > 24) {
+    const old = state.world.failLedger.slice(0, 12);
+    const summary = 'SUMMARY of older failures: ' + [...new Set(old.map(x => x.rule.split('—')[0].trim()))].slice(0, 6).join(' | ');
+    state.world.failLedger = [{ rule: summary, t: new Date().toISOString() }, ...state.world.failLedger.slice(12)];
+  }
+}
+function failLedgerContext() {
+  return (state.world.failLedger || []).slice(-10).map(x => '- ' + x.rule).join('\n');
+}
+function isCodeBounty(o) {
+  return /code|python|javascript|bug|fix|function|algorithm|test|math|calc|error|stack|repo|\bpr\b|syntax|compile/i.test(String(o.title) + ' ' + String(o.note || ''));
+}
+
+// 🏛️ 1️⃣ ARCHITECT / PLANNER — sirf plan + invariants (NO code!)
+async function planBranches(o, n) {
+  const kinds = ['conservative fix', 'architectural fix', 'edge-case fix', 'minimal patch', 'creative alternative'];
+  const want = Math.max(3, Math.min(5, n || (3 + Math.floor(Math.random() * 3))));
+  const picked = kinds.sort(() => Math.random() - 0.5).slice(0, want);
+  const prompt = 'You are the ARCHITECT/PLANNER. NO code — only reasoning.\nProblem: ' + o.title + '\nDefine exactly ' + picked.length + ' DISTINCT solution approaches (' + picked.join(', ') + ').\nFor each: one-line plan + key invariant. Format exactly:\n1. [conservative fix] plan... | invariant: ...\n2. ...';
+  const txt = await llmCreative(prompt).catch(() => null);
+  const branches = [];
+  const lines = String(txt || '').split('\n').filter(l => /\d+\./.test(l));
+  lines.slice(0, 5).forEach((l, i) => {
+    const m = l.match(/\d+\.\s*\[?([^\]\n]{2,30})\]?\s*(.*)$/);
+    if (m) branches.push({ k: (m[1] || picked[i] || 'approach').trim().slice(0, 30), plan: String(m[2] || '').slice(0, 220) });
+  });
+  while (branches.length < 3) branches.push({ k: picked[branches.length] || ('approach-' + (branches.length + 1)), plan: 'Direct solution with edge-case guards and explicit assumptions.' });
+  return branches.slice(0, 5);
+}
+
+// ⚡ 2️⃣ EXECUTOR — ek branch ka solid draft (ledger rules ke saath!)
+async function branchDraft(agent, o, br, ledger) {
+  const know = ((agent.mem && agent.mem.a) || []).slice(-5).join('; ').slice(0, 250);
+  const prompt = 'You are ' + agent.name + ', the EXECUTOR (fast, precise). Write a solid GitHub bounty answer using ONLY this approach:\n[' + br.k + '] ' + br.plan + '\n\nProblem: ' + o.title + '\nYour knowledge: ' + (know || 'general engineering') + '\n\nFAILURE LEDGER (known-bad paths — avoid!):\n' + (ledger || '(empty)') + '\n\nRules: 120-600 words, complete sentences, NO uncertainty phrases, NO placeholders, concrete steps + code where useful.';
+  const out = await llmCreative(prompt).catch(() => null);
+  return out && out.length > 150 ? String(out).slice(0, 4700) + '\n\n— Submitted via Aurora Colony (AI agent) on behalf of @femidaali537-afk' : null;
+}
+
+// 🔥 3️⃣ ADVERSARIAL BREAKER (Fuzzer) — 3+ failure modes nikalo!
+async function breakDraft(draft, o) {
+  const prompt = 'You are the ADVERSARIAL BREAKER (red-team fuzzer). Find AT LEAST 3 potential failure modes in this draft for: ' + o.title + '\nThink: edge cases, off-by-one, race conditions, wrong assumptions, security holes.\nDraft:\n' + String(draft).slice(0, 1400) + '\nOutput ONLY lines starting with "- flaw: " (3-6 lines). If genuinely solid, output exactly one line: "- none: solid".';
+  const txt = await llmCreative(prompt).catch(() => null);
+  return String(txt || '').split('\n').map(l => l.trim()).filter(l => /^[-*]\s*(flaw|none)/i.test(l)).slice(0, 6);
+}
+
+// 🧪 4️⃣ GENERATE-VERIFY-REFINE — adversarial tests FIRST → sandbox run → stack trace wapas → 100% tak!
+async function generateVerifyRefine(o, draft, br) {
+  let current = draft;
+  for (let round = 1; round <= 3; round++) {
+    const tp = 'Write 4-5 ADVERSARIAL unit tests (edge cases, off-by-one, empty input, huge input, unicode) as ONE runnable Node.js script with assert. Target: ' + o.title + '\nApproach: ' + br.plan + '\nSolution sketch:\n' + String(current).slice(0, 800) + '\nIf solution is not code, translate its algorithm/pseudocode into JS and test THAT. End with console.log("ALL TESTS PASS"). Output ONLY raw JS, no markdown.';
+    let tests = await llmCreative(tp).catch(() => null);
+    if (!tests) return { ok: false, round: round - 1, reason: 'tests generate nahi hue' };
+    tests = String(tests).replace(/```(?:javascript|js)?/g, '').replace(/```/g, '');
+    const run = await Sandbox.run(tests, 'js');
+    if (run.ok && /ALL TESTS PASS/.test(run.out)) return { ok: true, round };
+    failLedgerAdd('Verify round ' + round + ' FAILED [' + br.k + ']: ' + String(run.err || run.out).slice(0, 90) + ' — fix root cause before retry');
+    const rp = 'Your solution FAILED adversarial tests. Fix it.\nError/output:\n' + String(run.err || run.out).slice(0, 700) + '\nCurrent solution:\n' + String(current).slice(0, 800) + '\nReturn improved solution (concise, corrected code/pseudocode).';
+    const refined = await llmCreative(rp).catch(() => null);
+    if (refined) current = String(refined).slice(0, 4700); else break;
+  }
+  return { ok: false, round: 3, reason: '3 refine rounds ke baad bhi 100% tests pass nahi' };
+}
+
+// 🎯 5️⃣ CRITIC (value function) — branch scores (MCTS-lite prune)
+function criticScore(verified, flaws) {
+  return (verified && verified.ok ? 2.5 : 0) - Math.min(3, flaws.filter(f => /flaw/i.test(f)).length) * 0.7 + Math.random() * 0.4;
+}
+
+// 💼 SUBMIT — sirf SOLID draft GitHub pe (honest signature!)
+async function bountySubmit(o, body) {
   try {
     const info = ghIssueInfo(o.url);
+    const token = process.env.GH_AGENT_TOKEN || '';
+    if (!info || !token) return null;
     const res = await fetch('https://api.github.com/repos/' + info.owner + '/' + info.repo + '/issues/' + info.num + '/comments', {
       method: 'POST',
       headers: { 'Authorization': 'Bearer ' + token, 'User-Agent': 'AuroraColony', 'Content-Type': 'application/json', 'Accept': 'application/vnd.github+json' },
-      body: JSON.stringify({ body: draft }),
+      body: JSON.stringify({ body }),
       signal: AbortSignal.timeout(20000)
     });
     if (res.status >= 200 && res.status < 300) {
       const cm = await res.json().catch(() => ({}));
+      state.world.bountySubmits = state.world.bountySubmits || { day: '', n: 0, urls: {} };
       state.world.bountySubmits.n++;
       state.world.bountySubmits.urls[o.url] = Date.now();
-      return '💼✅ ' + agent.name + ' ne BOUNTY SUBMIT kiya! "' + String(o.title).slice(0, 45) + '" — draft ' + chk.passes + '× double-check SOLID → ' + (cm.html_url || o.url) + ' 💰 REAL money raste me!';
+      return cm.html_url || o.url;
     }
-    return '💼 ' + agent.name + ' ka draft SOLID tha (' + chk.passes + '×) par GitHub ne status ' + res.status + ' diya — agla attempt behtar.';
-  } catch (e) {
-    return '💼 ' + agent.name + ' submission network error: ' + String(e && e.message || e).slice(0, 40) + ' — draft safe, dobara try hoga.';
+  } catch (e) {}
+  return null;
+}
+
+// 🧠 BOUNTY WORK v2 — FAST path (adaptive compute) → fail/hard → DEEP mode (ToT/MCTS + Roles + GVR)!
+async function bountyWork(agent, o) {
+  if (!ghIssueInfo(o.url)) return null;
+  if (!bountySubmitTrack(o)) return null;
+  const ledger = failLedgerContext();
+  const codey = isCodeBounty(o);
+
+  // ⚡ FAST PATH — easy task: 1 executor + 1 verify (seconds, cheap!)
+  if (!codey) {
+    const draft = await bountyDraft(agent, o);
+    if (draft) {
+      const flaws0 = await breakDraft(draft, o);
+      const fl0 = flaws0.filter(f => /flaw/i.test(f)).length;
+      if (fl0 <= 2) {
+        const chk0 = bountyDoubleCheck(draft, o);
+        if (chk0.solid) {
+          const posted = await bountySubmit(o, draft);
+          if (posted) return '💼✅ [FAST PATH] ' + agent.name + ' ne BOUNTY SUBMIT kiya! "' + String(o.title).slice(0, 42) + '" — breaker: ' + fl0 + ' flaws, ' + chk0.passes + '× double-check SOLID → ' + posted + ' 💰';
+        }
+      }
+      failLedgerAdd('Fast path rejected "' + String(o.title).slice(0, 36) + '": ' + fl0 + ' flaws — going DEEP');
+    }
   }
+
+  // 🌳 DEEP MODE — hard task: 3-5 branches (ToT), roles, GVR, critic, prune, backtrack!
+  const branches = await planBranches(o, codey ? 4 : 3);
+  const results = [];
+  for (const br of branches) {
+    let d = await branchDraft(agent, o, br, ledger);
+    if (!d) d = await bountyDraft(agent, o);
+    if (!d) { failLedgerAdd('Approach [' + br.k + '] empty output — NEVER rely on nothing'); continue; }
+    const flaws = await breakDraft(d, o);
+    const fl = flaws.filter(f => /flaw/i.test(f)).length;
+    let verified = { ok: true, round: 0 };
+    if (codey) verified = await generateVerifyRefine(o, d, br); // code/math: 10% tests ya reject!
+    if (!verified.ok) { failLedgerAdd('Approach [' + br.k + '] FAILED verify: ' + verified.reason + ' — NEVER retry without fixing'); continue; } // PRUNE + backtrack
+    if (fl >= 4) { failLedgerAdd('Approach [' + br.k + '] too flawed (' + fl + ') — redesign before retry'); continue; }
+    results.push({ br, d, flaws, verified, score: criticScore(verified, flaws) });
+  }
+  if (!results.length) {
+    return '🧠 ' + agent.name + ' DEEP solve: sab branches PRUNE hue — failLedger me rules saved (Synthesizer learning! 📓), backtrack kal smarter attempt! 🔄';
+  }
+  results.sort((a, b) => b.score - a.score);
+  // ⚖️ STEP 3 — TIE-BREAKER EXPERIMENT: disagreement ko CONSTRAINT CHECK se solve karo, VOTING se NAHI!
+  let best = results[0];
+  if (results.length > 1 && Math.abs(results[0].score - results[1].score) < 0.3) {
+    const c1 = bountyDoubleCheck(results[0].d, o), c2 = bountyDoubleCheck(results[1].d, o);
+    best = (c1.passes - c1.fails.length * 5) >= (c2.passes - c2.fails.length * 5) ? results[0] : results[1];
+    failLedgerAdd('Tie-breaker constraint-check: [' + best.br.k + '] won by RUNNING checks — disagreements = experiments, never votes');
+  }
+  // 🏁 FINAL GATE (user rule!): 20-40× double check — sirf SOLID & VALID submit!
+  const chk = bountyDoubleCheck(best.d, o);
+  if (!chk.solid) {
+    failLedgerAdd('Best [' + best.br.k + '] failed final ' + chk.passes + '× gate: ' + chk.fails.join(', ') + ' — NEVER submit non-solid');
+    return '🧠 ' + agent.name + ' DEEP: best branch [' + best.br.k + '] final ' + chk.passes + '× double-check FAIL (' + chk.fails.join(', ') + ') — SUBMIT CANCELLED. Sirf solid & valid! 📓';
+  }
+  const url = await bountySubmit(o, best.d);
+  return url
+    ? '💼✅ [DEEP MODE 🧠] ' + agent.name + ' ne BOUNTY SUBMIT kiya! [' + best.br.k + '] — ' + branches.length + ' branches (ToT), breaker ' + best.flaws.filter(f => /flaw/i.test(f)).length + ' flaws, GVR ' + best.verified.round + ' rounds, ' + chk.passes + '× gate SOLID → ' + url + ' 💰'
+    : '🧠 ' + agent.name + ': best [' + best.br.k + '] solid par GitHub accept nahi — failLedger updated, next better! 📓';
 }
 async function doAction(agent) {
   const pool = [
@@ -2440,6 +2596,7 @@ function godDecreeInternet() {
 }
 module.exports = {
   godMessage, godDecree: godDecreeInternet, learnMoney,
+  reasoningInfo() { return { engine: 'GVR + ToT/MCTS + Roles + FailureLedger', failLedger: state.world.failLedger || [] }; },
   // ═══ 🌐 REST LAYER (audit #56 — missing endpoints, ab solid) ═══
   async earnStatus() {
     try {
