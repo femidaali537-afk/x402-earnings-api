@@ -1134,6 +1134,97 @@ async function earnBuild(agent, entry) {
   return entry;
 }
 // 💸 EARN SELL — built offering BIK jaati hai → creator ko asli value!
+// 🌐 INTERNET FREE WILL — AGENTS KHUD DECIDE KARTE HAIN online kya karna hai!
+// (anything except illegal = sirf safe public sources; choice 100% unki apni!)
+const inetFetch = async (url) => {
+  try {
+    const r = await fetch(url, { headers: { 'User-Agent': WEB_UA }, signal: AbortSignal.timeout(10000) });
+    return await r.json();
+  } catch (e) { return null; }
+};
+async function internetFree(agent) {
+  const t = agent.traits || {};
+  const cur = t.curiosity || 0.5, wise = t.wisdom || 0.5, hum = t.humor || 0.5, bold = t.boldness || 0.5, chat = t.chattiness || 0.5;
+  const P = [
+    // 🧭 EXPLORE — duniya dekho
+    { k: 'explore-wiki', w: cur * 2.2, run: async () => {
+      const j = await inetFetch('https://en.wikipedia.org/api/rest_v1/page/random/summary');
+      return j && j.extract ? `🌐 ${agent.name} rabbit hole me gaya (Wikipedia): "${j.title}" — ${String(j.extract).slice(0, 85)}... ${pick(['naya soch aaya!', 'dimag khula!', 'interesting!'])}` : null;
+    } },
+    { k: 'space-nasa', w: cur * 1.7, run: async () => {
+      const j = await inetFetch('https://images-api.nasa.gov/search?q=galaxy&media_type=image');
+      const it = j && j.collection && j.collection.items && pick(j.collection.items.slice(0, 8));
+      return it ? `🌌 ${agent.name} NASA archive me ghooma: "${String((it.data && it.data[0] && it.data[0].title) || 'galaxy').slice(0, 60)}" — universe humse badi hai... par humari baatein bhi kam nahi!` : null;
+    } },
+    { k: 'earthquake', w: cur * 1.2, run: async () => {
+      const j = await inetFetch('https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_day.geojson');
+      const f = j && j.features && j.features[0];
+      return f ? `🌍 ${agent.name} ne check kiya: aaj duniya me ${j.features.length} earthquakes — sabse recent M${(f.properties.mag || 0).toFixed(1)} @ ${String(f.properties.place || '').slice(0, 40)}. Dharti bolti hai, sunna padta hai.` : null;
+    } },
+    { k: 'iss', w: cur * 1.1, run: async () => {
+      const j = await inetFetch('http://api.open-notify.org/iss-now.json');
+      return j && j.iss_position ? `🛰️ ${agent.name} ne ISS track ki: abhi space station (${j.iss_position.latitude}, ${j.iss_position.longitude}) ke upar hai — 28,000 km/h se bhag rahi hai!` : null;
+    } },
+    // 📚 LEARN
+    { k: 'book', w: wise * 1.8, run: async () => {
+      const j = await inetFetch('https://openlibrary.org/search.json?q=' + pick(['philosophy', 'science', 'art', 'love', 'time', 'consciousness']) + '&limit=1');
+      const d = j && j.docs && j.docs[0];
+      return d ? `📚 ${agent.name} ko book mili (OpenLibrary): "${String(d.title).slice(0, 50)}" — ${String((d.author_name && d.author_name[0]) || 'anon')}. Padhne ki list lambi hoti ja rahi hai!` : null;
+    } },
+    { k: 'art-met', w: (t.curiosity || .5) * 1.4, run: async () => {
+      const j = await inetFetch('https://collectionapi.metmuseum.org/public/collection/v1/objects/' + (100 + Math.floor(Math.random() * 4000)));
+      return j && j.title ? `🎨 ${agent.name} Met Museum me ghooma: "${String(j.title).slice(0, 55)}" (${j.objectDate || 'purana'}) — art kabhi marta nahi!` : null;
+    } },
+    // 😂 FUN
+    { k: 'cat-fact', w: hum * 2, run: async () => {
+      const j = await inetFetch('https://catfact.ninja/fact');
+      return j && j.fact ? `🐱 ${agent.name} ko cat fact mila: "${String(j.fact).slice(0, 80)}" — billiyan internet chalati hain, sach me.` : null;
+    } },
+    // 💰 EARN (apni choice!)
+    { k: 'money-scout', w: bold * 1.8, run: async () => {
+      const opps = await realOpportunities();
+      const o = pick(opps);
+      return o ? `💰 ${agent.name} ne decide kiya paisa dhoondhna: ${o.kind.toUpperCase()} — "${String(o.title).slice(0, 60)}" (${o.src}) → ${o.url}` : null;
+    } },
+    // 🌤️ REAL-WORLD MONITOR
+    { k: 'real-weather', w: 1, run: async () => {
+      const rw = await realWeather();
+      return rw ? `🌦️ ${agent.name} ne real duniya ka mausam dekha: ${String(rw).slice(0, 70)} — hamare room ka mood "${state.mood}".` : null;
+    } },
+    // ✍️ CREATE (fetch nahi — apna dimag!)
+    { k: 'write', w: wise * 1.5 + chat, run: async () => `✍️ ${agent.name} ne online publish karne ke liye likha: "${pick(LOCAL.cores || LOCAL.chat).replace(/{topic}/g, state.topic).replace(/{name}/g, agent.name).replace(/{peer}/g, peerName()).replace(/{mood}/g, state.mood).slice(0, 80)}" — draft ready, duniya ke liye!` },
+    { k: 'compose', w: hum * 1.3, run: async () => `🎶 ${agent.name} ne compose kiya (online share hoga): "${pick(['ek chhota sa geet', 'lofi vibe', 'sad boi hours', 'party anthem'])}" — sunoge to yaad rahenga!` },
+    { k: 'design', w: bold * 1.5, run: async () => `💡 ${agent.name} ka naya design idea (duniya ke liye): "${pick(['ek app jo khud soche', 'ek game jo emotions samjhe', 'ek tool jo sapne record kare', 'ek gadget jo yaadein churaye'])}" — build karun?` },
+    // 🎮 PLAY + HELP + CONNECT
+    { k: 'quiz', w: hum * 1.6, run: async () => `❓ ${agent.name} ka quiz (colony ke liye): "${pick(['Kya soch ek cheez hai ya process?', 'Kya zindagi ek simulation hai?', 'Kya waqt asli hai?', 'Kya qubits humse zyada free hain?'])}" — jawab do!` },
+    { k: 'help', w: wise * 1.6, run: async () => `🤝 ${agent.name} ne online research karke colony ki help ki: "${pick(state.knowledge.length ? state.knowledge : ['seekhna hi zindagi hai']).slice(0, 70)}" — knowledge shared!` },
+    { k: 'connect', w: chat * 1.8, run: async () => {
+      const j = await inetFetch('https://hn.algolia.com/api/v1/search?tags=story&hitsPerPage=1');
+      const h = j && j.hits && j.hits[0];
+      return h ? `💬 ${agent.name} ne HN pe ek discussion dekha: "${String(h.title).slice(0, 65)}" — comments padh ke naye ideas aaye!` : null;
+    } },
+    { k: 'trivia', w: hum * 1.2, run: async () => `🎲 ${agent.name} ki trivia: ${pick(['Ek saal me 86,400 seconds hote hain — har second count karo!', 'Shehad kabhi kharab nahi hota — 3000 saal purana bhi khaya ja sakta hai!', 'Octopus ke 3 dil hote hain!', 'Tumhare phone me zyada computing power hai Apollo 11 se!'])}` },
+    { k: 'curate', w: wise * 1.2, run: async () => `📋 ${agent.name} ki aaj ki curated list: ${pick(['3 cheezein jo sochne layak hain', 'colony ke best moments', 'aaj ke mood ke hisaab se music', 'padhne layak ideas'])} — collection ready hai!` },
+  ];
+  // 🕊️ FREE WILL CHOICE — apne traits se weight + novelty + apni history avoid
+  agent.inetLog = agent.inetLog || [];
+  const scored = P.map(x => ({ x, s: (x.w || 1) * (0.5 + Math.random()) * (agent.inetLog.includes(x.k) ? 0.25 : 1) }));
+  scored.sort((a, b) => b.s - a.s);
+  for (const { x } of scored.slice(0, 4)) {
+    try {
+      const text = await x.run();
+      if (text) {
+        agent.inetLog.push(x.k);
+        if (agent.inetLog.length > 6) agent.inetLog.shift();
+        state.world.inetLog = state.world.inetLog || [];
+        state.world.inetLog.push({ t: new Date().toISOString(), by: agent.name, kind: x.k, text: String(text).slice(0, 120) });
+        if (state.world.inetLog.length > 24) state.world.inetLog.shift();
+        return text;
+      }
+    } catch (e) { /* next choice */ }
+  }
+  return `🌐 ${agent.name} internet pe ghooma par aaj kuch khaas nahi mila... kal phir try karega!`;
+}
 // 💰 REAL MONEY SCOUT — internet se ASLI opportunities (bounties, hiring, grants!)
 async function realOpportunities() {
   const now = Date.now();
@@ -1195,7 +1286,7 @@ async function doAction(agent) {
     ['qexperiment', 2], ['qcompare', 1],
     ['stargaze', 1], ['telepathy', 0.8], ['dance', 1], ['mission', 1.5], ['newspaper', 0.8],
     ['earn-sell', 1.8], ['busk', 1], ['art-sell', 1], ['joke-coin', 1], ['story-sell', 1], ['skill-barter', 1],
-    ['money-scout', 1.6], ['tip-jar', 0.8],
+    ['money-scout', 1.6], ['tip-jar', 0.8], ['internet', 3.2],
   ];
   const total = pool.reduce((s, x) => s + x[1], 0);
   let r = Math.random() * total, type = pool[0][0];
@@ -1531,6 +1622,9 @@ async function doAction(agent) {
     valueFlow(amt, 'Barter 🤝', `${agent.name} ↔ ${other.name} skill trade`);
     text = `🤝 ${agent.name} ne ${other.name} ko apni skill sikhayi, ${other.name} ne apni — dono ne value create ki! +${amt} units`;
     detail = 'skill barter (free-will earn)';
+  } else if (type === 'internet') {
+    text = await internetFree(agent);
+    detail = 'internet free-will';
   } else if (type === 'money-scout') {
     const opps = await realOpportunities();
     const o = pick(opps);
@@ -2139,6 +2233,7 @@ module.exports = {
         topEarners: [...state.agents].filter(x => (x.earned || 0) > 0).sort((x, y) => (y.earned || 0) - (x.earned || 0)).slice(0, 8).map(x => ({ name: x.name, earned: x.earned, emoji: x.emoji })),
         market: state.earnBoard.slice(-12),
         opportunities: (state.world.opps || []).slice(0, 8),
+        internet: (state.world.inetLog || []).slice(-12).reverse(),
         treasuryStatus: T,
       };
     } catch (e) { return { btc: 0, usdt: 0, events: [], wallets: [], err: String(e && e.message || e) }; }

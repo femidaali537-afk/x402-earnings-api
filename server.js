@@ -361,6 +361,10 @@ app.get('/api/stats', (req, res) => {
     field: a.field, llmStats: a.llmStats, uptime: Math.floor(process.uptime()),
   });
 });
+app.get('/api/internet', (req, res) => {
+  const a = agents.list();
+  res.json({ activity: (a.world && a.world.inetLog) || [], opportunities: (a.world && a.world.opps) || [] });
+});
 app.get('/api/opportunities', async (req, res) => {
   try { res.json({ opportunities: await agents.opportunities() }); } catch (e) { res.json({ opportunities: [] }); }
 });
