@@ -147,7 +147,7 @@ def stats():
 @app.route('/api/chat')
 def chat():
     limit = min(int(request.args.get('limit', 50)), 500)
-    return jsonify({'mode': 'llm', 'runtime': 'python 🐍', 'total': len(engine.state['chat']),
+    return jsonify({'mode': 'llm', 'runtime': 'python 🐍', 'total': engine.state['msgId'], 'liveBuffer': len(engine.state['chat']), 'archived': engine.state.get('archiveN', 0),
                     'messages': engine.state['chat'][-limit:], 'knowledge': engine.state['knowledge'][-20:], 'lessons': engine.state['lessons'][-10:]})
 
 @app.route('/api/bank')
@@ -238,12 +238,12 @@ def dreams():
 @app.route('/api/ask-dreams', methods=['POST'])
 def ask_dreams():
     b = request.get_json(silent=True) or {}
-    n = min(int(b.get('n', 5)), 15)
+    n = min(int(b.get('n', 5)), 8)
     out = []
     for _ in range(n):
         a = engine.pick(engine.state['agents'])
         try:
-            r = engine.think_and_plan(a)
+            r = engine.think_and_plan(a)  # ~30s max per call (2 attempts)
             out.append({'agent': a['name'], 'plan': r})
         except Exception:
             pass
@@ -294,8 +294,18 @@ def control_plane():
 
 @app.route('/api/self-improve', methods=['POST'])
 def self_improve():
-    r = engine.self_improve_cycle()
-    return jsonify({'result': r, 'note': 'Closed-loop: detect → propose → verify (3 tiers!) → promote/rollback! 🔄'})
+    # background me chalega (LLM calls slow — 502 timeout se bachne ke liye!)
+    result_box = {}
+    def run():
+        try: result_box['r'] = engine.self_improve_cycle()
+        except Exception as e: result_box['r'] = {'step': 'error', 'err': str(e)[:80]}
+    import threading
+    th = threading.Thread(target=run, daemon=True)
+    th.start()
+    th.join(25)  # max 25s wait — phir bhi background me chalega!
+    if 'r' in result_box:
+        return jsonify({'result': result_box['r'], 'note': 'Closed-loop complete! 🔄'})
+    return jsonify({'result': {'step': 'running-async', 'note': 'cycle background me chal raha — /api/ops dekho! 🔄'}})
 
 @app.route('/api/rollback', methods=['POST'])
 def rollback():
