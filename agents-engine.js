@@ -1594,6 +1594,8 @@ async function doAction(agent) {
     detail = 'skill barter (free-will earn)';
   } else if (type === 'internet') {
     text = await internetFree(agent);
+    if (!text) text = '🌐 ' + agent.name + ' ne internet explore kiya — curiosity zinda hai!';
+    try { state.world.inetLog = (state.world.inetLog || []).concat([{ kind: 'internet', text, at: Date.now() }]).slice(-24); } catch (e) {}
     detail = 'internet free-will';
   } else if (type === 'money-scout') {
     const opps = await realOpportunities();
