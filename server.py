@@ -754,7 +754,7 @@ function $(id){ return document.getElementById(id); }
 function setHTML(id, v){ const el = $(id); if(el) el.innerHTML = v; }
 function setTXT(id, v){ const el = $(id); if(el) el.textContent = v; }
 function esc(t){ return String(t==null?'':t).replace(/</g,'&lt;').slice(0,150); }
-async function j(u){ try{ return await (await fetch(u)).json(); }catch(e){ return {}; } }
+async function j(u){ try{ return await (await fetch(u, {signal: (typeof AbortSignal!=='undefined' && AbortSignal.timeout) ? AbortSignal.timeout(20000) : undefined})).json(); }catch(e){ return {}; } }
 async function j2(u, data){ try{ const r = await fetch(u, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(data)}); return await r.json(); }catch(e){ return {error: String(e)}; } }
 
 function toast(msg, ok){
@@ -832,19 +832,13 @@ function drawSpark(id, key, color){
 
 async function refreshAll(){
   try {
-    const st = await j('/api/stats');
-    const ch = await j('/api/chat?limit=16');
-    const fw = await j('/api/freewill');
-    const bk = await j('/api/bank');
-    const es = await j('/api/earn/status');
-    const c = await j('/api/course');
-    const cp = await j('/api/control-plane');
-    const ops = await j('/api/ops');
-    const ks = await j('/api/llm-keys');
-    const ms = await j('/api/god/mission');
-    const tk = await j('/api/tasks');
-    const ca = await j('/api/custom-apis');
-    const stt = await j('/api/settings');
+    // ⚡ PARALLEL fetch — pehle SEQUENTIAL tha (on-chain slow = SAB khaali dikhta tha!)
+    const [st, ch, fw, bk, es, c, cp, ops, ks, ms, tk, ca, stt] = await Promise.all([
+      j('/api/stats'), j('/api/chat?limit=16'), j('/api/freewill'), j('/api/bank'),
+      j('/api/earn/status'), j('/api/course'), j('/api/control-plane'), j('/api/ops'),
+      j('/api/llm-keys'), j('/api/god/mission'), j('/api/tasks'), j('/api/custom-apis'),
+      j('/api/settings')
+    ]);
 
     setTXT('s-msg', (st.msgId||0).toLocaleString());
     setTXT('s-agents', (st.agents||0).toLocaleString());
@@ -909,8 +903,9 @@ async function refreshAll(){
       (mo.contributions||[]).slice(-14).reverse().map(x =>
         '<div class="row"><b>🤝 ' + esc(x.agent) + '</b><div class="sub">' + esc(x.contribution) + '</div></div>').join(''));
 
-    setHTML('llm-list', (ks.providers||[]).map(p =>
-      '<div class="row"><b>🧠 ' + esc(p) + '</b> <span class="pill gr">FREE</span></div>').join('') || '···');
+    const lk = ks.keys || {};
+    setHTML('llm-list', Object.keys(lk).map(k =>
+      '<div class="row"><b>🧠 ' + esc(k.replace(/_KEY$/, '')) + '</b> <span class="pill ' + (String(lk[k]).includes('free key') ? 'am' : 'gr') + '">' + (String(lk[k]).includes('free key') ? 'KEY DAALO' : 'ACTIVE') + '</span></div>').join('') || '···');
 
     const lab = ops.lab || {};
     setHTML('ops-body',
@@ -958,7 +953,7 @@ async function setMission(){
   if(!goal){ setHTML('ms-res', '<span class="pill pk">pehle goal likho!</span>'); return; }
   setHTML('ms-res', '<span class="pill am">mission set ho raha hai...</span>');
   const r = await j2('/api/god/mission', {goal: goal});
-  setHTML('ms-res', r.ok ? '<span class="pill gr">🙏 MISSION SET! Agents contribute karenge!</span>' : '<span class="pill pk">error!</span>');
+  setHTML('ms-res', r.ok ? '<span class="pill gr">🙏 MISSION SET! Agents contribute karenge!</span>' : '<span class="pill pk">' + esc(r.err||r.error||'error') + '</span>');
   if(r.ok) toast('Mission SET! Colony kaam karegi! 🙏', true);
 }
 async function collectMission(){
@@ -966,7 +961,7 @@ async function collectMission(){
   const r = await j2('/api/god/mission/collect', {});
   setHTML('ms-res', r.ok ?
     '<div class="term" style="margin-top:8px;"><div class="ln"><span class="arrow">🏆 COMBINED RESULT (' + r.contributions + ' agents!):</span></div><div class="ln">' + esc(r.finalResult).slice(0, 900) + '</div></div>' :
-    '<span class="pill pk">' + esc(r.err || 'error') + '</span>');
+    '<span class="pill pk">' + esc(r.err || r.error || 'error') + '</span>');
   if(r.ok) toast('Combined result ready! 🏆', true);
 }
 async function searchProfiles(){
@@ -989,7 +984,7 @@ async function sendPersonal(){
       '<div class="ln"><span class="who">' + esc(h.from) + '</span> <span class="arrow">&gt;</span> ' + esc(h.text) + '</div>').join('') + '<div class="ln"><span class="arrow">&gt;</span> chatting<span class="cursor"></span></div>');
     const pm = $('pc-msg'); if(pm) pm.value = '';
   } else {
-    setHTML('pc-out', '<div class="ln"><span class="arrow">❌</span> ' + esc(r.err || 'error') + '</div>');
+    setHTML('pc-out', '<div class="ln"><span class="arrow">❌</span> ' + esc(r.err || r.error || 'error') + '</div>');
     toast(r.err || 'Personal chat fail!', false);
   }
 }
@@ -997,7 +992,7 @@ async function createTask(){
   const task = ($('tk-task')||{}).value;
   if(!task){ setHTML('tk-res', '<span class="pill pk">pehle task likho!</span>'); return; }
   const r = await j2('/api/tasks', {task: task});
-  setHTML('tk-res', r.ok ? '<span class="pill gr">📋 TASK SET! ' + esc(r.task.id) + '</span>' : '<span class="pill pk">error!</span>');
+  setHTML('tk-res', r.ok ? '<span class="pill gr">📋 TASK SET! ' + esc(r.task.id) + '</span>' : '<span class="pill pk">' + esc(r.err||r.error||'error') + '</span>');
   if(r.ok) toast('Task SET — colony kaam karegi! 📋', true);
   refreshAll();
 }
@@ -1015,7 +1010,7 @@ async function addCustomApi(){
     url: ($('api-url')||{}).value,
     desc: ($('api-desc')||{}).value
   });
-  setHTML('api-res', r.ok ? '<span class="pill gr">➕ API ADD HO GAYI!</span>' : '<span class="pill pk">' + esc(r.err||'error') + '</span>');
+  setHTML('api-res', r.ok ? '<span class="pill gr">➕ API ADD HO GAYI!</span>' : '<span class="pill pk">' + esc(r.err||r.error||'error') + '</span>');
   if(r.ok) toast('Custom API ADD! ➕', true);
   refreshAll();
 }
@@ -1026,7 +1021,7 @@ async function saveSettings(){
     language: ($('st-lang')||{}).value,
     chatSpeed: ($('st-speed')||{}).value
   });
-  setHTML('st-res', r.ok ? '<span class="pill gr">💾 SAVED!</span>' : '<span class="pill pk">error!</span>');
+  setHTML('st-res', r.ok ? '<span class="pill gr">💾 SAVED!</span>' : '<span class="pill pk">' + esc(r.err||r.error||'error') + '</span>');
   if(r.ok) toast('Settings SAVED! ⚙️', true);
 }
 async function runSelfImprove(){

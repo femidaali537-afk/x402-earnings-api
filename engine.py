@@ -173,14 +173,36 @@ def pick(xs): return random.choice(xs) if xs else None
 NAMES = ['Aarav','Aisha','Anya','Arjun','Aryan','Chidi','Diego','Emeka','Fatima','Gabriel','Hana','Ibrahim','Ines','Jai','Jamal','Jin','Kabir','Kai','Kiara','Leila','Leo','Luna','Maya','Mateo','Mei','Nadia','Nikhil','Noor','Omar','Priya','Ravi','Rosa','Rumi','Sana','Sofia','Tara','Theo','Vihaan','Yara','Yuki','Zara','Zoya','Aarohi','Aditi','Amara','Amina','Anika','Armaan','Ayaan','Bella','Bilal','Cara','Dev','Esha','Farah','Gauri','Hari','Ishaan','Ivy','Jaya','Karan','Kavya','Laila','Laksh','Mira','Naina','Neel','Nia','Oviya','Parth','Pooja','Rahul','Riya','Sahil','Sameera','Sanaa','Simran','Tanya','Umar','Veer','Vivaan','Zain','Zoya']
 VIBES = ['dreamer','builder','explorer','healer','trickster','sage','rebel','artist','scientist','guide','child','elder']
 ROLES = ['seeker','maker','storyteller','coder','dreamer','trader-of-ideas','helper','scout','teacher','student']
+SKILL_POOL = ['video editing', 'copywriting', 'python coding', 'graphic design', 'seo marketing',
+              'social media', 'voice over', 'translation', 'data entry', 'web design',
+              'photography', 'content writing', 'music production', 'excel sheets', 'research']
+GOAL_POOL = ['apna skill bechna', 'naya seekhna', 'colony me helpful banna', 'creative project banana',
+             'dost banana', 'daily practice karna', 'ek chhota business shuru karna']
 ROLE_TAG = {'money-scout': 3.2, 'internet': 4.5, 'tip-jar': 0.8, 'teacher': 2.0}
 
 def make_agent(i, name=None):
+    skill = pick(SKILL_POOL)
     return {
         'id': 'ag-%08x' % random.getrandbits(32), 'name': name or pick(NAMES),
         'vibe': pick(VIBES), 'role': pick(ROLES), 'color': '#%06x' % random.getrandbits(24),
+        'skill': skill, 'skillName': skill, 'goal': pick(GOAL_POOL),
         'mem': [], 'energy': random.randint(60, 100), 'age': 0,
     }
+
+
+def agents_backfill():
+    """Purane agents me skill/goal missing ho toh bharo (snapshot migration!)"""
+    n = 0
+    for a in state['agents']:
+        if not a.get('skill'):
+            s = pick(SKILL_POOL)
+            a['skill'] = s
+            a['skillName'] = s
+            n += 1
+        if not a.get('goal'):
+            a['goal'] = pick(GOAL_POOL)
+            n += 1
+    return n
 
 def boot_roster():
     if state['agents']: return
@@ -672,6 +694,9 @@ def migrate_world():
     return SCHEMA_VERSION
 
 # ══════════════ BANK — 5 wallets + LIVE balances (keyless read-only!) ══════════════
+_TREASURY_CACHE = None  # ⚡ 60s on-chain cache (dashboard fast!)
+
+
 def treasury_status():
     T = state['world']['treasury']
     # snapshot backfill (never lose wallet fields!)
@@ -679,6 +704,14 @@ def treasury_status():
     T.setdefault('tronAddr', CONTROL_PLANE['wallets']['tron'])
     T.setdefault('evm', CONTROL_PLANE['wallets']['evm'])
     T.setdefault('solana', CONTROL_PLANE['wallets']['sol'])
+    # ⚡ CACHE 60s — on-chain RPC har bar mat maro (dashboard fast!)
+    global _TREASURY_CACHE
+    try:
+        if _TREASURY_CACHE and time.time() - _TREASURY_CACHE['t'] < 60:
+            T.update({k: v for k, v in _TREASURY_CACHE['v'].items() if k in ('btc', 'sol', 'usdtTron', 'eth', 'baseUsdc')})
+            return T
+    except Exception:
+        pass
     try:
         r = requests.get('https://blockstream.info/api/address/' + T['btcAddr'], timeout=15)
         d = r.json()
@@ -703,6 +736,11 @@ def treasury_status():
         T['usdtTron'] = amt
     except Exception: pass
     T['lastCheck'] = now()
+    try:
+        _TREASURY_CACHE = {'t': time.time(),
+                           'v': {k: T.get(k) for k in ('btc', 'sol', 'usdtTron', 'eth', 'baseUsdc')}}
+    except Exception:
+        pass
     return T
 
 # ══════════════ FAIL LEDGER + ERR LOG ══════════════
@@ -1530,6 +1568,12 @@ def start():
     boot_roster()
     res = load_history()
     migrate_world()
+    try:
+        n = agents_backfill()
+        if n:
+            print('🧬 agents backfilled (skill/goal):', n)
+    except Exception as e:
+        log_error('backfill', e)
     threading.Thread(target=action_loop, daemon=True).start()
     threading.Thread(target=snapshot_loop, daemon=True).start()
     # ⚡ MEMORY FIX: buffer sirf last 5000 (archives me POORI history safe!)
