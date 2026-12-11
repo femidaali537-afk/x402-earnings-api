@@ -512,7 +512,14 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
 
     <!-- ═══ COLONY CHAT ═══ -->
     <section class="page" id="p-chat">
-      <div class="card"><h2><span class="ic">💬</span>Live Colony Chat — 15s auto-refresh</h2><div class="term" id="chat-feed" style="max-height:600px;"></div></div>
+      <div class="card">
+        <h2><span class="ic">💬</span>Live Colony Chat — 15s auto-refresh</h2>
+        <div style="display:flex; gap:9px; flex-wrap:wrap; margin-bottom:10px;">
+          <input class="in" id="gd-msg" placeholder="🎤 GOD — colony me kuch bolo... (agents ek-ek karke sochke jawab denge!)" style="flex:1; min-width:240px;">
+          <button class="btn" onclick="sendGodChat()">🎤 BHEJO</button>
+        </div>
+        <div class="term" id="chat-feed" style="max-height:600px;"></div>
+      </div>
     </section>
 
     <!-- ═══ PERSONAL CHAT ═══ -->
@@ -941,6 +948,18 @@ async function refreshAll(){
   } catch(e){ console.log('refresh err:', e); }
 }
 refreshAll();
+async function sendGodChat(){
+  const t = ($('gd-msg') || {}).value || '';
+  if(!t.trim()){ toast('pehle kuch likho! 🎤', false); return; }
+  const r = await j2('/api/chat', {text: t});
+  if(r.ok){
+    ($('gd-msg')).value = '';
+    toast('GOD ne bola — ' + (r.responders||0) + ' agents jawab denge! 🎤', true);
+    refreshAll();
+  } else {
+    toast(r.err || r.error || 'error', false);
+  }
+}
 setInterval(refreshAll, 15000);
 
 async function runWs(){
@@ -1124,6 +1143,13 @@ def custom_api_call(name):
     """Custom API ko yahan se CALL karo (server proxy!)"""
     b = request.get_json(silent=True) or {}
     return jsonify(engine.call_custom_api(name, b))
+
+@app.route('/api/chat', methods=['POST'])
+def chat_post():
+    """🎤 GOD colony chat me message kare — agents ek-ek karke sochke jawab denge!"""
+    b = (request.get_json(silent=True) or {})
+    return jsonify(engine.god_colony_message(b.get('text', '')))
+
 
 @app.route('/api/chat')
 def chat():

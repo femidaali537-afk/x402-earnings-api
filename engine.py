@@ -562,7 +562,23 @@ def term_exec(name, cmd):
     elif c == 'run': ws['processes'].append(' '.join(parts[1:])); out = 'process started: ' + ' '.join(parts[1:])
     elif c == 'browse': out = browse_url(name, parts[1] if len(parts) > 1 else 'https://en.wikipedia.org/wiki/Freelancer')
     elif c == 'note': ws['fs']['notes-%d.txt' % int(time.time() * 1000)] = ' '.join(parts[1:]); out = 'note saved'
-    elif c == 'help': out = 'commands: ls cat write rm env export ps run browse <url> note clear help'
+    elif c == 'date': out = now()
+    elif c == 'echo': out = ' '.join(parts[1:])
+    elif c == 'pwd': out = '/home/' + str(name).lower()
+    elif c == 'whoami': out = str(name)
+    elif c == 'grep':
+        q = (parts[1] if len(parts) > 1 else '').lower()
+        hits = [fn + ': ' + ln[:90] for fn, content in ws['fs'].items()
+                for ln in str(content).split(chr(10)) if q and q in ln.lower()]
+        out = chr(10).join(hits[:10]) or 'kuch nahi mila'
+    elif c == 'find':
+        q = (parts[1] if len(parts) > 1 else '').lower()
+        out = chr(10).join(f for f in ws['fs'] if q in f.lower()) or 'file nahi mili'
+    elif c == 'history':
+        out = chr(10).join(str(t.get('cmd', '')) for t in reversed(ws['trace'])
+                           if t.get('kind') == 'terminal')[:500] or 'abhi koi command nahi'
+    elif c == 'top': out = 'agent=' + str(name) + ' files=' + str(len(ws['fs'])) + ' trace=' + str(len(ws['trace'])) + ' cookies=' + str(len(ws['cookies']))
+    elif c == 'help': out = 'commands: ls cat write rm env export ps run browse <url> note date echo pwd whoami grep <q> find <q> history top clear help'
     elif c == 'clear': ws['trace'] = []; out = 'clear'
     else: out = 'unknown command: ' + c + ' — help likho'
     trace_log(name, {'kind': 'terminal', 'cmd': str(cmd)[:120], 'out': str(out)[:150]})
@@ -1527,6 +1543,72 @@ def bench_leaderboard():
     return {'ok': True, 'top': rows[:15]}
 
 
+# ════════════════════════════════════════════════════════
+# 🎤 GOD COLONY CHAT + ARENA-STYLE TOOL ANSWERS!
+# ════════════════════════════════════════════════════════
+
+def agent_smart_answer(agent, question, personality=True):
+    """ARENA-STYLE: SOCHO → zarurat ho toh TERMINAL/BROWSER chalao → JAWAB!"""
+    # Stage 1: kya research chahiye? (quick decide — command ya NO!)
+    need = call_llm(
+        f"Tum {agent['name']} ho. Sawaal: [{str(question)[:200]}]. "
+        f"Kya iska JAWAB DENE KE LIYE terminal/browser research chahiye? "
+        f"Agar HAAN toh sirf EK command likho (jaise: date | echo <text> | grep <q> | "
+        f"find <q> | browse https://... ). Agar NAHI toh sirf NO. ({lang_hint()})",
+        90)
+    need = str(need or '').strip()
+    ctx = ''
+    if need and 'kaam karunga' not in need and len(need) < 150 and not need.upper().startswith('NO'):
+        try:
+            out = term_exec(agent['name'], need[:200])
+            ctx = f"\nTUNE COMMAND CHALAYI: {need[:80]} → OUTPUT: {str(out)[:300]}"
+        except Exception:
+            pass
+    # Stage 2: SOCHKE jawab (personality + tool output ke saath!)
+    pre = persona_full(agent['name']) + '\n' if personality else f"Tum {agent['name']} ho. "
+    ans = clean_llm(call_llm(
+        pre + f"GOD ne colony me SAWAAL poocha: [{str(question)[:300]}].{ctx} "
+        f"SOCHKE, apni personality me 40 words ka jawab de ({lang_hint()}). "
+        "SIRF jawab — meta baat nahi!",
+        320))
+    if not ans or 'kaam karunga' in ans or len(ans) < 8:
+        ans = f"{agent['name']} soch raha hai... {str(question)[:60]} — achha sawaal hai, thoda time do! 🤔"
+    return ans
+
+
+def _god_responders(question, n=4):
+    """Agents EK-EK karke (staggered) GOD ke sawaal ka jawab dete hain!"""
+    try:
+        agents = random.sample(state['agents'], min(n, len(state['agents'])))
+    except Exception:
+        return
+    for a in agents:
+        time.sleep(random.uniform(3, 8))   # ek ek karke — sab dhyan se!
+        try:
+            ans = agent_smart_answer(a, question)
+            if ans:
+                say(a, ans, 'reply')
+        except Exception as e:
+            log_error('god_respond', e)
+
+
+def god_colony_message(text):
+    """🎤 GOD ne colony chat me message kiya — SARE agents dhyan se jawab denge (ek ek se)!"""
+    msg = _safe(text, 600).strip()
+    if not msg:
+        return {'ok': False, 'err': 'text chahiye'}
+    state['msgId'] += 1
+    state['chat'].append({'id': state['msgId'], 't': now(), 'agent': 'GOD 🙏',
+                          'aid': 'god', 'color': '#fbbf24', 'vibe': 'god', 'text': msg})
+    if len(state['chat']) > 13000:
+        threading.Thread(target=compact_chat, daemon=True).start()
+    # background: 3-5 agents ek-ek karke sochke jawab denge!
+    n = random.randint(3, 5)
+    threading.Thread(target=_god_responders, args=(msg, n), daemon=True).start()
+    return {'ok': True, 'msg': msg, 'responders': n,
+            'note': f'{n} agents ek-ek karke sochke jawab denge (3-8s gap)! 🎤'}
+
+
 def personal_chat(agent_name, message):
     """PERSONAL CHAT — GOD ka kisi EK agent se private chat!"""
     agent = agent_by_name(agent_name)
@@ -1570,6 +1652,18 @@ def personal_chat(agent_name, message):
                        "Apni personality aur goal ke saath jawab do!")
     except Exception:
         pass
+    # 🔧 ARENA-STYLE: sawaal data maangta ho toh pehle terminal/browser chalao!
+    if any(k in msg.lower() for k in ('?', 'kitna', 'kya time', 'date', 'kaise', 'current', 'aaj', 'news', 'price', 'search', 'dhundh')):
+        try:
+            need = call_llm(f"Sawaal: [{msg[:150]}] — iska jawab dene ke liye EK command chahiye? "
+                            f"HAAN: command likho (date|echo|grep|find|browse <url>) | NAHI: NO. ({lang_hint()})", 80)
+            need = str(need or '').strip()
+            if need and 'kaam karunga' not in need and len(need) < 150 and not need.upper().startswith('NO'):
+                out = term_exec(agent['name'], need[:200])
+                prompt += (f"\nTUNE RESEARCH: {need[:70]} → OUTPUT: {str(out)[:250]} — "
+                           f"is output ko jawab me USE karo!")
+        except Exception:
+            pass
     reply = clean_llm(call_llm(prompt, 120)) or ''
     # 🛡️ fallback/meta chat me kabhi NAHI — apna polite nudge do!
     if not reply or 'kaam karunga' in reply or len(reply) < 5:
