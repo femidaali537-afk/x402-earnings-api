@@ -143,6 +143,9 @@ def clean_llm(t):
                 'placeholder' in low2 or "i'll ignore" in low2 or 'must be numbered' in low2 or
                 'deconstruct' in low2 or 'seems like a' in low2 or 'handle naturally' in low2 or
                 'i will ignore' in low2 or 'empty field' in low2 or
+                'need produce' in low2 or 'need to produce' in low2 or 'they ask' in low2 or
+                'each idea exactly' in low2 or 'produce 3' in low2 or 'produce three' in low2 or
+                'creative ideas for' in low2 or 'they want me' in low2 or
                 (s.startswith('- **') and ':' in s[:30])):
             continue
         final.append(line)
