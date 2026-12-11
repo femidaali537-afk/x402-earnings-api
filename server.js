@@ -498,14 +498,16 @@ const SOL_MAINNET = 'solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1';
 }
 
 try {
-  const { paymentMiddlewareFromConfig } = require('@x402/express');
+  const { paymentMiddleware, x402ResourceServer } = require('@x402/express');
+  const { ExactEvmScheme } = require('@x402/evm/exact/server');
+  const { ExactSvmScheme } = require('@x402/svm/exact/server');
   const { HTTPFacilitatorClient } = require('@x402/core/server');
-  // 🛟 3 KEYLESS mainnet facilitators — ek down ho to doosra settle karega!
-  const facilitators = [
-    new HTTPFacilitatorClient({ url: 'https://facilitator.payai.network' }),        // PayAI: 1000 free credits!
-    new HTTPFacilitatorClient({ url: 'https://facilitator.ultravioletadao.xyz' }),  // Ultravioleta DAO
-    new HTTPFacilitatorClient({ url: 'https://x402.dexter.cash' }),                 // Dexter (min $0.0006)
-  ];
+  // 🛟 PayAI: keyless mainnet facilitator (1000 free credits, gas-sponsored!)
+  //    backup: facilitator.ultravioletadao.xyz / x402.dexter.cash (agar PayAI down ho)
+  const facilitator = new HTTPFacilitatorClient({ url: 'https://facilitator.payai.network' });
+  const resourceServer = new x402ResourceServer(facilitator)
+    .register('eip155:8453', new ExactEvmScheme())
+    .register(SOL_MAINNET, new ExactSvmScheme());
   const accepts = (price) => ([
     { scheme: 'exact', price, network: 'eip155:8453', payTo: SHOP_WALLETS.evm },
     { scheme: 'exact', price, network: SOL_MAINNET, payTo: SHOP_WALLETS.solana },
@@ -518,7 +520,7 @@ try {
     'POST /api/llm-deep':  { accepts: accepts('$0.05'), description: 'Deep AI reasoning answer (ToT/MCTS engine)' },
     'GET /api/pitch-pro':  { accepts: accepts('$0.10'), description: 'Professional pitch/document — 16x quality-checked' },
     'POST /api/pitch-pro': { accepts: accepts('$0.10'), description: 'Professional pitch/document — 16x quality-checked' },
-  }, facilitators, undefined, undefined, undefined, false));
+  }, resourceServer, undefined, undefined, true));
   console.log('💰 x402 SHOP OPEN! payTo=' + SHOP_WALLETS.evm + ' (USDC-Base) + ' + SHOP_WALLETS.solana + ' (SOL)');
 } catch (e) {
   console.log('x402 shop unavailable: ' + e.message);
