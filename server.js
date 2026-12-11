@@ -618,15 +618,18 @@ app.use((err, req, res, next) => {
 async function start() {
   // 🤖 start agent social engine (free-will chat, no trading)
   agents.start();
-  // 🌍 THOUSANDS OF WORKS — boot pe catalog badao (background, non-blocking!)
-  setTimeout(async () => {
+  // 🌍 THOUSANDS OF WORKS — SELF-HEALING GROWER (har 8 min, kabhi rukta nahi!)
+  const growCatalog = async () => {
     try {
-      if (agents.catalog().length < 60) {
-        const t = await agents.generateWorkKinds(45);
-        logger.info('🌍 Work catalog expanded to ' + t + ' kinds (agents freewill ON!)');
+      const t = agents.catalog().length;
+      if (t < 250) {
+        const n = await agents.generateWorkKinds(25);
+        logger.info('🌍 Catalog grower: ab ' + n + ' kinds (target 250+)');
       }
     } catch (e) {}
-  }, 8000);
+    setTimeout(growCatalog, 8 * 60 * 1000);
+  };
+  setTimeout(growCatalog, 8000);
   logger.info('🤖 Agent engine:16 agents spawned (cap3000) — free-will chat on');
 
   // Try to connect to MongoDB, but DON'T CRASH if fails

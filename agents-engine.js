@@ -1241,7 +1241,10 @@ async function generateWorkKinds(n) {
   const have = allKinds().map(k => k.label.slice(0, 18)).join(', ');
   const sys = 'Online REAL paisa kamane ke ' + n + ' AUR naye alag-alag tareeke/kam batao (gig, freelance, digital products, services, micro-tasks, content, tech, local...). Pehle se ye hain: ' + have.slice(0, 700) + '. Har line me sirf: "kaam ka naam — chhota description". Sirf NAYE ideas!';
   let out = '';
-  try { out = String(await llmMessage({ name: 'the colony', vibe: 'creative', traits: { curiosity: 1, humor: 1, wisdom: 1 }, mem: [] }, { creative: sys }) || ''); } catch (e) {}
+  for (let att = 0; att < 3 && !out; att++) {
+    try { out = String(await llmMessage({ name: 'the colony', vibe: 'creative', traits: { curiosity: 1, humor: 1, wisdom: 1 }, mem: [] }, { creative: sys }) || ''); } catch (e) {}
+    if (!out) await new Promise(r => setTimeout(r, 4000));
+  }
   const lines = out.split('\n').map(s => s.trim()).filter(s => s.length > 10 && s.length < 160).slice(0, n);
   state.world.workCatalog = state.world.workCatalog || [];
   for (const ln of lines) {
