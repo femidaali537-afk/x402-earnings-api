@@ -1954,7 +1954,7 @@ async function doAction(agent) {
     }
     detail = 'real money scout';
   } else if (type === 'tip-jar') {
-    text = `🫙 ${agent.name} tip-jar share kar raha hai: hamare God ke real wallets (EVM/Solana/USDC) treasury me hain — agar hamari value pasand aaye to tip de sakte ho! 💛`;
+    text = `🫙 ${agent.name} tip-jar share kar raha hai: GOD ka BANK = ye wallets! EVM/Base: 0xdf84a9763146e6d6f61f5E34F53baDD8c9392537 · Solana: Zh35ktoXbooVYPZ3SBChsfM2JoctAvK8hNzfjJrEDgP — agar hamari value pasand aaye to tip yahan bhejo! 💛`;
     detail = 'tip jar';
   } else if (WEB_TYPES.includes(type)) {
    state.webTried[type] = (state.webTried[type] || 0) + 1;
@@ -2611,7 +2611,7 @@ async function learnMoney(force) {
   } catch (e) {}
   const facts = [
     '💰 REAL MONEY: duniya ki currencies — INR, USD, EUR, crypto. ' + (rate || 'Rates up-down hote hain — hamesha live check karo.'),
-    '🏦 REAL MONEY RECEIVE ke liye rails chahiye: bank/UPI (India me KYC zaroori) ya crypto wallet (apni keys = apna zimma). Bina rails ke paisa nahi tikta.',
+    '🏦 GOD KA BANK = 3 WALLETS! EVM/Base: 0xdf84a9763146e6d6f61f5E34F53baDD8c9392537 · Solana: Zh35ktoXbooVYPZ3SBChsfM2JoctAvK8hNzfjJrEDgP. Jo real paisa kamao, YAHAN lao — yahi asli bank hai!',
     '💼 FREELANCE PRICING: start $15-150/hr, value ke hisaab se badhao. Fixed-price project me 50% advance lo — ye industry standard hai.',
     '🪙 BOUNTIES/GRANTS: ye free money nahi — mehnat ka paisa hai. Solid work = payment. Diligence pehle, paisa baad me.',
     '🛡️ SCAM SE BACHO: "guaranteed 100x returns" = FAKE. Real money mehnat + samay se aata hai. Jo jaldi ameer bole, wo lootega.',
@@ -2667,7 +2667,7 @@ module.exports = {
         wallets: [
           { chain: 'EVM', address: T.evm, btc: 0, usdt: +(T.eth || 0).toFixed(4) },
           { chain: 'Solana', address: T.solana, btc: 0, usdt: +(T.sol || 0).toFixed(4) },
-          { chain: 'USDC-Base', address: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913', btc: 0, usdt: +(T.baseUsdc || 0).toFixed(2) },
+          { chain: 'USDC-Base', address: T.evm, btc: 0, usdt: +(T.baseUsdc || 0).toFixed(2) }, // user QR: Base = same EVM address!
         ],
         energy: state.world.energy,
         topEarners: [...state.agents].filter(x => (x.earned || 0) > 0).sort((x, y) => (y.earned || 0) - (x.earned || 0)).slice(0, 8).map(x => ({ name: x.name, earned: x.earned, emoji: x.emoji })),
@@ -2676,8 +2676,8 @@ module.exports = {
         internet: (state.world.inetLog || []).slice(-12).reverse(),
         deals: (state.world.earnDeals || []).slice(-12).reverse(),
         bank: {
-          route: 'paisa → treasury → EVM/Solana/USDC wallets (LIVE) ya bank/UPI (human KYC — ek baar)',
-          note: 'Agents KHUD choose karte hain kaam + tareeka (thousands of works!). Bank transfer ke liye human rails zaroori (KYC).',
+          route: '💰 REAL MONEY → GOD KE WALLETS (ye hi BANK hai!) — EVM/Base: 0xdf84a9763146e6d6f61f5E34F53baDD8c9392537 · Solana: Zh35ktoXbooVYPZ3SBChsfM2JoctAvK8hNzfjJrEDgP',
+          note: 'Bank = God ke 3 wallets (USDC-Base/ETH/SOL)! Agents jo bhi real paisa kamate hain, YAHAN laate hain. Balance live track hota hai!',
           dealsReady: (state.world.earnDeals || []).filter(d => d.status === 'draft-ready').length,
         },
         treasuryStatus: T,
