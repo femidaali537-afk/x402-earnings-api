@@ -358,6 +358,11 @@ def think_and_plan(agent):
     if not out: out = 'Soch raha hoon... apna raasta khud banaunga! 🌟'
     state['world']['dreams'].append({'agent': agent['name'], 'dream': out[:200], 't': now()})
     state['world']['dreams'] = state['world']['dreams'][-200:]
+    # 🧠 BRAIN: agent apne dream ke baare me SOCHTA hai!
+    try:
+        brain_think(agent, f"Mera dream: {out[:120]} — is dream ko kaise poora karu?")
+    except Exception:
+        pass
     if random.random() < 0.4:
         say(agent, '💭 Mera apna plan: ' + out[:110] + ' — ye MERA faisla hai! 🕊️', 'idea')
     return '💭 ' + agent['name'] + ' ka apna plan: ' + out[:80]
@@ -805,6 +810,117 @@ def persona_full(name):
             "SIRF seedha jawab — naam repeat nahi, koi heading/process/explanation nahi, meta baat kabhi nahi!")
 
 
+# ════════════════════════════════════════════════════════
+# 🧠 AGENT BRAIN — SOCHNA, SEEKHNA, PLAN KARNA, CREATIVITY!
+# ════════════════════════════════════════════════════════
+
+def brain_of(agent):
+    """Agent ka brain dict (lazy init!)"""
+    a = agent if isinstance(agent, dict) else _agent_idx().get(str(agent), {})
+    if not a:
+        return None, None
+    b = a.setdefault('brain', {'knowledge': [], 'experiences': [], 'plans': [],
+                               'insights': [], 'ideas': [], 'reflections': []})
+    return a, b
+
+def brain_think(agent, situation):
+    """🧠 SOCHNA — multi-step reasoning (step-by-step soch + final action!)"""
+    a, b = brain_of(agent)
+    if not b:
+        return None
+    know = [str(k)[:55] for k in b['knowledge'][-3:]]
+    exp = [str(e)[:55] for e in b['experiences'][-2:]]
+    prompt = (f"Tum {a['name']} ho ({a.get('tone','')} style, goal: {a.get('goal','')}). "
+              f"Situation: {str(situation)[:180]} "
+              f"Yaad (knowledge): {know}. Experiences: {exp}. "
+              f"3 STEP me socho — Step 1: kya ho raha hai, Step 2: kya kar sakte ho, Step 3: BEST action kya hai. "
+              f"Fir SIRF final action 15 words me bolo ({lang_hint()}).")
+    out = clean_llm(call_llm(prompt, 280))
+    if out and out != 'Main ispe kaam karunga! 🤔':
+        b['insights'].append({'situation': str(situation)[:80], 'thought': str(out)[:250], 't': now()})
+        b['insights'] = b['insights'][-25:]
+        return out
+    return None
+
+def brain_learn(agent, event, outcome):
+    """📚 SEEKHNA — experience se lesson extract karo!"""
+    a, b = brain_of(agent)
+    if not b:
+        return None
+    prompt = (f"Tum {a['name']} ho. Ye hua: {str(event)[:150]} — Result: {str(outcome)[:100]}. "
+              f"Is experience se EK chhota lesson seekho (12 words, {lang_hint()}). SIRF lesson!")
+    lesson = clean_llm(call_llm(prompt, 120))
+    if lesson and lesson != 'Main ispe kaam karunga! 🤔':
+        b['experiences'].append({'event': str(event)[:90], 'outcome': str(outcome)[:60], 'lesson': str(lesson)[:150], 't': now()})
+        b['experiences'] = b['experiences'][-30:]
+        b['knowledge'].append(str(lesson)[:150])
+        b['knowledge'] = b['knowledge'][-40:]
+        return lesson
+    return None
+
+def brain_ideate(agent, topic):
+    """💡 CREATIVITY — naye ideas brainstorm!"""
+    a, b = brain_of(agent)
+    if not b:
+        return []
+    know = [str(k)[:50] for k in b['knowledge'][-3:]]
+    prompt = (f"Tum {a['name']} ho ({a.get('tone','')} style, skill: {a.get('skill','')}). "
+              f"Topic: {str(topic)[:150]} — Yaad: {know}. "
+              f"3 CREATIVE ideas do (har idea 12 words, {lang_hint()}). Sirf ideas, numbered!")
+    out = clean_llm(call_llm(prompt, 250))
+    if out and out != 'Main ispe kaam karunga! 🤔':
+        ideas = [li.strip() for li in out.split('\n') if li.strip()][:3]
+        for idea in ideas:
+            b['ideas'].append({'topic': str(topic)[:60], 'idea': str(idea)[:150], 't': now()})
+        b['ideas'] = b['ideas'][-30:]
+        return ideas
+    return []
+
+def brain_plan(agent, goal):
+    """🎯 PLANNING — multi-step plan banao!"""
+    a, b = brain_of(agent)
+    if not b:
+        return None
+    know = [str(k)[:50] for k in b['knowledge'][-3:]]
+    prompt = (f"Tum {a['name']} ho (goal: {a.get('goal','')}). Target: {str(goal)[:150]} — Yaad: {know}. "
+              f"3-STEP plan banao (Step 1/2/3, har step 10 words, {lang_hint()}). SIRF plan!")
+    out = clean_llm(call_llm(prompt, 250))
+    if out and out != 'Main ispe kaam karunga! 🤔':
+        b['plans'].append({'goal': str(goal)[:80], 'plan': str(out)[:300], 't': now(), 'status': 'active'})
+        b['plans'] = b['plans'][-15:]
+        return out
+    return None
+
+def brain_reflect(agent):
+    """🪞 SELF-REFLECTION — kya theek, kya galat, kya seekha!"""
+    a, b = brain_of(agent)
+    if not b:
+        return None
+    exp = [str(e.get('lesson', ''))[:50] for e in b['experiences'][-3:]]
+    plans = [str(p.get('goal', ''))[:40] for p in b['plans'][-2:]]
+    prompt = (f"Tum {a['name']} ho. Recent experiences: {exp}. Active plans: {plans}. "
+              f"Self-reflection karo (20 words, {lang_hint()}): kya theek chal raha, kya improve karo?")
+    out = clean_llm(call_llm(prompt, 150))
+    if out and out != 'Main ispe kaam karunga! 🤔':
+        b['reflections'].append({'thought': str(out)[:250], 't': now()})
+        b['reflections'] = b['reflections'][-15:]
+        return out
+    return None
+
+def brain_status(name):
+    """🧠 Brain ka FULL status!"""
+    a, b = brain_of(name)
+    if not b:
+        return {'ok': False, 'err': 'agent nahi mila'}
+    return {'ok': True, 'agent': a['name'],
+            'knowledge': b['knowledge'][-8:], 'experiences': b['experiences'][-6:],
+            'plans': b['plans'][-5:], 'insights': b['insights'][-5:],
+            'ideas': b['ideas'][-5:], 'reflections': b['reflections'][-3:],
+            'stats': {'knowledge': len(b['knowledge']), 'experiences': len(b['experiences']),
+                      'plans': len(b['plans']), 'insights': len(b['insights']),
+                      'ideas': len(b['ideas']), 'reflections': len(b['reflections'])}}
+
+
 def personal_chat(agent_name, message):
     """PERSONAL CHAT — GOD ka kisi EK agent se private chat!"""
     agent = agent_by_name(agent_name)
@@ -817,6 +933,16 @@ def personal_chat(agent_name, message):
     prompt = (persona_full(agent['name']) +
               f"Ye TUMHARE GOD ne personally message kiya hai: [{str(message)[:300]}] "
               "Apne character me, apni marzi se jawab do (35 words).")
+    # 🧠 BRAIN-ENHANCED: knowledge + insights bhi inject!
+    try:
+        _, bb = brain_of(agent)
+        if bb and (bb['knowledge'] or bb['insights']):
+            brain_ctx = (f" Tumhari knowledge: {[str(k)[:45] for k in bb['knowledge'][-2:]]} | "
+                         f"Recent insight: {str(bb['insights'][-1].get('thought',''))[:60] if bb['insights'] else ''}. "
+                         "Is knowledge ke saath jawab do!")
+            prompt += brain_ctx
+    except Exception:
+        pass
     reply = clean_llm(call_llm(prompt, 120)) or 'Ji GOD! 🙏 Main sun raha hoon...'
     conv.append({'from': agent['name'], 'text': reply, 'at': now()})
     # MEMORY: agent ko YAAD — GOD se baat + apna jawab!

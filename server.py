@@ -1196,6 +1196,22 @@ def god_history_route():
     return jsonify({'ok': True, 'decrees': engine.decree_history()})
 
 
+@app.route('/api/brain/<name>')
+def api_brain(name):
+    return jsonify(engine.brain_status(name))
+
+@app.route('/api/brain/<name>/think', methods=['POST'])
+def api_brain_think(name):
+    b = (request.get_json(silent=True) or {})
+    out = engine.brain_think(name, b.get('situation', ''))
+    return jsonify({'ok': bool(out), 'thought': out})
+
+@app.route('/api/brain/<name>/ideate', methods=['POST'])
+def api_brain_ideate(name):
+    b = (request.get_json(silent=True) or {})
+    ideas = engine.brain_ideate(name, b.get('topic', ''))
+    return jsonify({'ok': bool(ideas), 'ideas': ideas})
+
 @app.route('/api/self-improve/history')
 def self_improve_history():
     """🔄 Self-improve HISTORY!"""
