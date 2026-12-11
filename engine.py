@@ -117,6 +117,30 @@ def clean_llm(t):
             lines.append(l)
     t = chr(10).join(lines).strip()
     if t.startswith(':'): t = t[1:].strip()
+    extra = ['the user is asking', 'the user wants', 'the user is speaking', 'the user is trying',
+             'i cannot roleplay', "i can't roleplay", 'as a language model', "i'm an ai",
+             'i am an ai', 'roleplay as', 'personality traits', 'they want:', 'they say:']
+    changed = True
+    while changed:
+        changed = False
+        for junk in extra:
+            low = t.lower()
+            if low.startswith(junk):
+                rest = t[len(junk):].lstrip(' :\n-')
+                if rest:
+                    t = rest
+                    changed = True
+    final = []
+    for line in t.split(chr(10)):
+        s = line.strip()
+        if s.startswith(('-', '*', chr(8226))) and len(s) < 75 and not any(c in s for c in ('!', '?', '.')):
+            continue
+        low2 = s.lower()
+        if ('roleplay as' in low2 or 'personality traits' in low2 or 'they want' in low2 or
+                'the user is' in low2 or 'i am an ai' in low2 or "i'm an ai" in low2):
+            continue
+        final.append(line)
+    t = chr(10).join(final).strip()
     return t or 'Main ispe kaam karunga!'
 
 
