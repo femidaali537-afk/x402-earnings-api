@@ -573,66 +573,6 @@ def learn_money_fact(fact):
     state['world']['learnFacts'] = state['world']['learnFacts'][-20:]
 
 # ══════════════ GOD DECREES ══════════════
-def god_mission(goal):
-    """🙏 GOD ne poori colony ke liye MISSION di! Agents milke karenge — apni marzi se!"""
-    w = state['world']
-    w['godMission'] = {
-        'goal': goal[:600], 'by': 'GOD 🙏', 'at': now(), 'status': 'active',
-        'contributions': [], 'finalResult': None,
-    }
-    w.setdefault('decreeLog', []).append(
-        {'at': now(), 'by': 'GOD 🙏', 'text': f'🙏🙏🙏 COLONY MISSION (GOD se): "{goal[:200]}" — jo chahe apna hissa daalo! Milke banayenge! 🤝', 'mission': True})
-    if len(w['decreeLog']) > 200: w['decreeLog'] = w['decreeLog'][-200:]
-    return w['godMission']
-
-
-def contribute_to_mission(agent):
-    """Agent apni MARZI se mission me apna hissa deta hai (koi force NAHI!)."""
-    w = state['world']
-    mission = w.get('godMission') or {}
-    if not mission.get('goal') or mission.get('status') != 'active':
-        return None
-    # same agent do baar nahi (ek hissa hi!)
-    if any(c.get('agent') == agent['name'] for c in mission.get('contributions', [])):
-        return None
-    goal_txt = str(mission.get('goal', ''))[:300]
-    prompt = (
-        f"Tum {agent['name']} ho! Colony ka MISSION (GOD se): [{goal_txt}]\n"
-        f"Tumhara skill: {agent.get('skill','')} | Tumhara goal: {agent.get('goal','')}\n"
-        f"MISSION me apna CHHOTA-SA hissa do — ek idea, ek suggestion, ek step, ya ek draft line. "
-        f"30 words me. Hindi/Hinglish.")
-    resp = call_llm(prompt, 120)
-    text = smart((resp or 'Mera hissa: apni skills se mission me madad karunga! 🤝'), 160)
-    entry = {'agent': agent['name'], 'contribution': text, 'at': now(), 'skill': agent.get('skill', '')}
-    mission.setdefault('contributions', []).append(entry)
-    if len(mission['contributions']) > 800: mission['contributions'] = mission['contributions'][-800:]
-    nudge_to(agent['name'], 'all', f'🙏 {agent["name"]} ne GOD ke MISSION me apna hissa daala: "{text[:80]}" — milke karenge! 🤝')
-    return entry
-
-
-def collect_mission():
-    """🙏 Colony ke SAARE contributions ko MILAKAR final result banana!"""
-    w = state['world']
-    mission = w.get('godMission') or {}
-    if not mission.get('goal'):
-        return {'ok': False, 'err': 'koi mission nahi hai!'}
-    contribs = mission.get('contributions', [])
-    if not contribs:
-        return {'ok': False, 'err': 'abhi koi contribution nahi aaya!'}
-    joined = '\n'.join(f"- {c['agent']} ({c.get('skill','')}): {c['contribution']}" for c in contribs[-250:])
-    prompt = (
-        f"GOD ka MISSION tha: [{str(mission.get('goal',''))[:400]}]\n"
-        f"Colony ke {len(contribs)} agents ne apne hisse diye:\n{joined[:15000]}\n\n"
-        f"Sab contributions ko MILAKAR ek STRONG FINAL RESULT banao (400 words me, Hinglish) — "
-        f"jo best ideas ho unhe combine karo, actionable plan ke saath!")
-    result = solo_llm(prompt, 1800) or f"(Combined from {len(contribs)} agents!)\n" + joined[:800]
-    mission['finalResult'] = result
-    mission['status'] = 'completed'
-    mission['completedAt'] = now()
-    nudge_to('all', 'all', f'🙏🏆 GOD ka MISSION COMPLETE! {len(contribs)} agents ne milkar final result banaya! 🤝')
-    return {'ok': True, 'finalResult': result, 'contributions': len(contribs)}
-
-
 def god_decree(text):
     state['msgId'] += 1
     state['chat'].append({'id': state['msgId'], 't': now(), 'agent': '🌀 GOD', 'aid': 'god', 'color': '#ffd700', 'vibe': 'god', 'text': '🙏 ' + str(text)[:500]})
@@ -711,6 +651,121 @@ def load_history():
     threading.Thread(target=snapshot_loop, daemon=True).start()
     print('🐍 COLONY ENGINE (PYTHON!) started —', res, '| schema v', SCHEMA_VERSION)
     return res
+
+
+def personal_chat(agent_name, message):
+    """PERSONAL CHAT — GOD ka kisi EK agent se private chat!"""
+    agent = agent_by_name(agent_name)
+    if not agent:
+        return {'ok': False, 'err': 'agent nahi mila!'}
+    w = state['world']
+    chats = w.setdefault('personalChats', {})
+    conv = chats.setdefault(agent['name'], [])
+    conv.append({'from': 'GOD 🙏', 'text': str(message)[:400], 'at': now()})
+    prompt = (f"Tum {agent['name']} ho (skill: {agent.get('skill','')}, goal: {agent.get('goal','')}). "
+              f"Ye TUMHARE GOD ne personally message kiya hai: [{str(message)[:300]}] "
+              f"Apne character me, apni marzi se jawab do (35 words, Hinglish). SIRF jawab, koi process nahi.")
+    reply = clean_llm(call_llm(prompt, 120)) or 'Ji GOD! 🙏 Main sun raha hoon...'
+    conv.append({'from': agent['name'], 'text': reply, 'at': now()})
+    if len(conv) > 100: chats[agent['name']] = conv[-100:]
+    return {'ok': True, 'agent': agent['name'], 'reply': reply, 'history': conv[-20:]}
+
+
+def god_tasks_list():
+    """GOD ke TASKS — jitne chaho utne tasks!"""
+    return state['world'].setdefault('godTasks', [])
+
+
+def god_task_create(task):
+    """Naya TASK — agents apni marzi se kaam karenge!"""
+    t = {'id': 'task-' + str(len(god_tasks_list()) + 1) + '-' + str(int(time.time()))[-5:],
+         'task': str(task)[:600], 'by': 'GOD 🙏', 'at': now(), 'status': 'active',
+         'contributions': [], 'result': None}
+    god_tasks_list().append(t)
+    if len(god_tasks_list()) > 50: state['world']['godTasks'] = god_tasks_list()[-50:]
+    nudge_to('GOD 🙏', 'all', f'NAYA TASK (GOD se): [{str(task)[:100]}] — jo chahe ispe kaam karo!')
+    return t
+
+
+def god_task_contribute(agent):
+    """Agent apni MARZI se active task pe kaam karta hai!"""
+    tasks = god_tasks_list()
+    active = next((t for t in reversed(tasks) if t.get('status') == 'active'), None)
+    if not active: return None
+    if any(c.get('agent') == agent['name'] for c in active.get('contributions', [])):
+        return None
+    prompt = (f"Tum {agent['name']} ho! GOD ka TASK: [{str(active['task'])[:300]}] "
+              f"Tumhara skill: {agent.get('skill','')}. "
+              f"Is task me apna CHHOTA hissa do (30 words, Hinglish). SIRF jawab.")
+    resp = clean_llm(call_llm(prompt, 120))
+    entry = {'agent': agent['name'], 'contribution': smart(resp or 'Main is task pe kaam karunga!', 180), 'at': now()}
+    active.setdefault('contributions', []).append(entry)
+    return entry
+
+
+def god_task_collect(task_id):
+    """Task ka COMBINED result!"""
+    t = next((x for x in god_tasks_list() if x.get('id') == task_id), None)
+    if not t: return {'ok': False, 'err': 'task nahi mila!'}
+    contribs = t.get('contributions', [])
+    if not contribs: return {'ok': False, 'err': 'abhi koi contribution nahi!'}
+    joined = chr(10).join(f"- {c['agent']}: {c['contribution']}" for c in contribs[-250:])
+    prompt = (f"GOD ka TASK: [{str(t['task'])[:400]}] {len(contribs)} agents ke hisse: {joined[:15000]} "
+              f"Sab MILAKAR strong final result banao (350 words, Hinglish). SIRF result.")
+    result = clean_llm(solo_llm(prompt, 1600)) or joined[:600]
+    t['result'] = result
+    t['status'] = 'completed'
+    t['completedAt'] = now()
+    return {'ok': True, 'result': result, 'contributions': len(contribs)}
+
+
+def custom_apis():
+    """USER ke CUSTOM APIS — jitne chaho add karo!"""
+    return state['world'].setdefault('customApis', [])
+
+
+def add_custom_api(data):
+    api = {'name': str(data.get('name', ''))[:80], 'method': str(data.get('method', 'GET')).upper(),
+           'url': str(data.get('url', ''))[:300], 'desc': str(data.get('desc', ''))[:200],
+           'headers': data.get('headers') or {}, 'by': 'GOD 🙏', 'at': now()}
+    if not api['name'] or not api['url']:
+        return {'ok': False, 'err': 'name aur url do!'}
+    apis = custom_apis()
+    apis[:] = [a for a in apis if a.get('name') != api['name']]
+    apis.append(api)
+    return {'ok': True, 'api': api}
+
+
+def remove_custom_api(name):
+    apis = custom_apis()
+    apis[:] = [a for a in apis if a.get('name') != name]
+    return {'ok': True}
+
+
+def agent_list(query='', page=1, per=20):
+    """Agent profiles — search + paginate!"""
+    agents = state['agents']
+    if query:
+        q = query.lower()
+        agents = [a for a in agents if q in a.get('name', '').lower() or q in str(a.get('skill', '')).lower() or q in str(a.get('goal', '')).lower()]
+    page = max(1, int(page))
+    start = (page - 1) * per
+    return {'ok': True, 'total': len(agents), 'page': page,
+            'agents': [{'name': a['name'], 'skill': a.get('skill', ''), 'goal': a.get('goal', ''),
+                        'skillName': a.get('skillName', ''), 'entered': a.get('entered', '')}
+                       for a in agents[start:start + per]]}
+
+
+def settings_get():
+    return state['world'].setdefault('settings', {'colonyName': 'X402 COLONY', 'mode': 'llm',
+                                                   'chatSpeed': 'normal', 'godName': 'GOD', 'language': 'Hinglish'})
+
+
+def settings_set(data):
+    s = settings_get()
+    for k in ('colonyName', 'mode', 'chatSpeed', 'godName', 'language'):
+        if k in data: s[k] = str(data[k])[:60]
+    return {'ok': True, 'settings': s}
 
 
 def god_mission(goal):

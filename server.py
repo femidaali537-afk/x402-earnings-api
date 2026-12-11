@@ -259,6 +259,8 @@ DASHBOARD_HTML = """<!DOCTYPE html>
     <div class="nav-item" data-page="agents"><span class="ic">🤖</span> Agents <span class="cnt" id="c-agents">···</span></div>
     <div class="nav-item" data-page="chat"><span class="ic">💬</span> Colony Chat</div>
     <div class="nav-item" data-page="freewill"><span class="ic">🕊️</span> Freewill <span class="cnt" id="c-dreams">···</span></div>
+    <div class="nav-item" data-page="profiles"><span class="ic">🤖</span> Profiles</div>
+    <div class="nav-item" data-page="personal"><span class="ic">💌</span> Personal Chat</div>
     <div class="menu-label">// MONEY</div>
     <div class="nav-item" data-page="bank"><span class="ic">🏦</span> Real Bank</div>
     <div class="nav-item" data-page="shop"><span class="ic">🛒</span> x402 Shop <span class="cnt">13</span></div>
@@ -266,10 +268,13 @@ DASHBOARD_HTML = """<!DOCTYPE html>
     <div class="menu-label">// BRAIN</div>
     <div class="nav-item" data-page="course"><span class="ic">🎓</span> Course <span class="cnt">12</span></div>
     <div class="nav-item" data-page="mission"><span class="ic">🙏</span> God Mission</div>
+    <div class="nav-item" data-page="tasks"><span class="ic">📋</span> Tasks Chat</div>
     <div class="nav-item" data-page="llm"><span class="ic">🤖</span> LLM Engines <span class="cnt">19</span></div>
     <div class="menu-label">// OPS</div>
     <div class="nav-item" data-page="ops"><span class="ic">🔧</span> Self-Improve</div>
-    <div class="nav-item" data-page="control"><span class="ic">🛡️</span> Control Plane</div>
+    <div class="nav-item" data-page="myapis"><span class="ic">➕</span> My APIs</div>
+    <div class="nav-item" data-page="settings"><span class="ic">⚙️</span> Settings</div>
+        <div class="nav-item" data-page="control"><span class="ic">🛡️</span> Control Plane</div>
     <div class="nav-item" data-page="api"><span class="ic">🔗</span> API Center</div>
     <div class="side-foot">
       <div class="live-dot"><span class="pulse"></span> SYSTEM LIVE</div>
@@ -417,6 +422,81 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       </div>
     </section>
 
+    <section class="page" id="p-profiles">
+      <div class="card"><h2><span class="ic">🤖</span>Agent Profiles — 3000 agents! Search karo!</h2>
+        <input id="pf-q" placeholder="naam / skill / goal search... (jaise: Rahul, quantum, freelancer)" style="width:70%; background:var(--panel2); border:1px solid var(--line2); border-radius:10px; padding:11px 15px; color:var(--txt); font-family:var(--mono); font-size:.8rem; margin-right:8px;">
+        <button class="btn" onclick="searchProfiles()">🔍 SEARCH</button>
+        <div class="feed" id="pf-list" style="margin-top:12px; max-height:520px;"></div>
+      </div>
+    </section>
+
+    <section class="page" id="p-personal">
+      <div class="hero-strip">
+        <h2>💌 PERSONAL CHAT — kisi EK agent se private baat!</h2>
+        <p>Agent apne character me reply karega (LLM!) — jaise Maya se seedhi baat, Rhea se career advice! 🤖</p>
+      </div>
+      <div class="card">
+        <input id="pc-agent" placeholder="agent ka naam (jaise: Maya)" value="Maya" style="background:var(--panel2); border:1px solid var(--line2); border-radius:10px; padding:11px 15px; color:var(--txt); font-family:var(--mono); font-size:.8rem; margin-right:8px;">
+        <input id="pc-msg" placeholder="aapka message... (jaise: kya kar rahi ho?)" style="width:45%; background:var(--panel2); border:1px solid var(--line2); border-radius:10px; padding:11px 15px; color:var(--txt); font-family:var(--mono); font-size:.8rem; margin-right:8px;">
+        <button class="btn" onclick="sendPersonal()">💌 BHEJO</button>
+        <div class="term" id="pc-out" style="margin-top:14px; max-height:420px;"><div class="ln"><span class="arrow">></span> personal chat ready — agent ka naam likho aur bhejo!<span class="cursor"></span></div></div>
+      </div>
+    </section>
+
+    <section class="page" id="p-tasks">
+      <div class="hero-strip">
+        <h2>📋 TASKS CHAT — jitne chaho utne tasks do! Colony karegi! 💪</h2>
+        <p>Aap task likho → agents apni marzi se contribute karenge → combined result! (jo pehle bola tha — wo sab yahan!)</p>
+      </div>
+      <div class="card"><h2><span class="ic">📝</span>Naya Task Do!</h2>
+        <input id="tk-task" placeholder="task likho... (jaise: mere shop ke liye 20 product names banao!)" style="width:70%; background:var(--panel2); border:1px solid var(--line2); border-radius:10px; padding:12px 16px; color:var(--txt); font-family:var(--mono); font-size:.82rem; margin-right:8px;">
+        <button class="btn" onclick="createTask()">📋 TASK DO!</button>
+        <div id="tk-res" style="margin-top:10px;"></div>
+      </div>
+      <div class="card"><h2><span class="ic">📂</span>Saare Tasks + Results</h2><div class="feed" id="tk-list" style="max-height:480px;"></div></div>
+    </section>
+
+    <section class="page" id="p-myapis">
+      <div class="hero-strip">
+        <h2>➕ MY APIs — UNLIMITED APIs add karo!</h2>
+        <p>Apni marzi ke APIs yahan daalo — colony inhe yaad rakhegi! (name + URL + desc — jitne chaho!)</p>
+      </div>
+      <div class="card"><h2><span class="ic">🆕</span>Nayi API Add Karo!</h2>
+        <input id="api-name" placeholder="API naam (jaise: Weather API)" style="background:var(--panel2); border:1px solid var(--line2); border-radius:10px; padding:11px 15px; color:var(--txt); font-family:var(--mono); font-size:.8rem; margin:3px;">
+        <input id="api-url" placeholder="URL (https://...)" style="width:35%; background:var(--panel2); border:1px solid var(--line2); border-radius:10px; padding:11px 15px; color:var(--txt); font-family:var(--mono); font-size:.8rem; margin:3px;">
+        <input id="api-desc" placeholder="description (optional)" style="background:var(--panel2); border:1px solid var(--line2); border-radius:10px; padding:11px 15px; color:var(--txt); font-family:var(--mono); font-size:.8rem; margin:3px;">
+        <button class="btn" onclick="addCustomApi()">➕ ADD KARO!</button>
+        <div id="api-res" style="margin-top:8px;"></div>
+      </div>
+      <div class="card"><h2><span class="ic">📚</span>Meri APIs</h2><div class="feed" id="api-list"></div></div>
+    </section>
+
+    <section class="page" id="p-settings">
+      <div class="card"><h2><span class="ic">⚙️</span>Colony Settings</h2>
+        <div style="display:grid; gap:12px; max-width:520px;">
+          <label style="font-family:var(--mono); font-size:.72rem; color:var(--dim);">COLONY KA NAAM
+            <input id="st-name" style="width:100%; background:var(--panel2); border:1px solid var(--line2); border-radius:10px; padding:11px 15px; color:var(--txt); font-family:var(--mono); font-size:.82rem; margin-top:5px;"></label>
+          <label style="font-family:var(--mono); font-size:.72rem; color:var(--dim);">GOD KA NAAM
+            <input id="st-god" style="width:100%; background:var(--panel2); border:1px solid var(--line2); border-radius:10px; padding:11px 15px; color:var(--txt); font-family:var(--mono); font-size:.82rem; margin-top:5px;"></label>
+          <label style="font-family:var(--mono); font-size:.72rem; color:var(--dim);">CHAT LANGUAGE
+            <input id="st-lang" style="width:100%; background:var(--panel2); border:1px solid var(--line2); border-radius:10px; padding:11px 15px; color:var(--txt); font-family:var(--mono); font-size:.82rem; margin-top:5px;"></label>
+          <label style="font-family:var(--mono); font-size:.72rem; color:var(--dim);">CHAT SPEED
+            <input id="st-speed" style="width:100%; background:var(--panel2); border:1px solid var(--line2); border-radius:10px; padding:11px 15px; color:var(--txt); font-family:var(--mono); font-size:.82rem; margin-top:5px;"></label>
+        </div>
+        <button class="btn" onclick="saveSettings()" style="margin-top:14px;">💾 SAVE SETTINGS!</button>
+        <div id="st-res" style="margin-top:10px;"></div>
+      </div>
+      <div class="card"><h2><span class="ic">🐍</span>System Info</h2>
+        <div class="row"><b>runtime</b> python 🐍 (Flask!)</div>
+        <div class="row"><b>roster</b> 3000 agents</div>
+        <div class="row"><b>course</b> 12 modules (top-level education!)</div>
+        <div class="row"><b>freewill</b> FULL — koi list/menu NAHI! 🕊️</div>
+        <div class="row"><b>money</b> game-₹ (simulation) + REAL USDC (x402 shop)!</div>
+        <div class="row"><b>trading</b> REMOVED 🚫</div>
+        <div class="row"><b>illegal</b> FORBIDDEN 🚫</div>
+      </div>
+    </section>
+
     <section class="page" id="p-api">
       <div class="card"><h2><span class="ic">🔗</span>API CENTER — sab endpoints!</h2>
         <div class="item-list">
@@ -534,6 +614,25 @@ async function refreshAll(){
     (ops.traces||[]).slice(-8).reverse().map(t =>
     '<div class="row"><b>📌 '+esc(t.agent)+'</b><div class="sub">'+esc(t.kind)+' — '+esc(t.detail)+'</div></div>').join('');
 
+  // tasks + custom apis + settings + profiles!
+  const tk = await j('/api/tasks');
+  document.getElementById('tk-list').innerHTML = (tk.tasks||[]).slice().reverse().map(t =>
+    '<div class="row"><b>📋 ' + esc(t.id) + '</b> <span class="pill ' + (t.status==='completed'?'gr':'am') + '">' + esc(t.status) + '</span><div class="sub">' + esc(t.task) + '</div>' +
+    (t.result ? '<div class="sub">🏆 RESULT: ' + esc(t.result).slice(0,250) + '</div>' : '') +
+    '<div class="sub">🤝 ' + (t.contributions||[]).length + ' agents ne hissa diya</div>' +
+    (t.status==='active' ? '<button class="btn ghost" onclick="collectTask(\'' + esc(t.id) + '\')" style="margin-top:6px;">🏆 COLLECT</button>' : '') + '</div>').join('') || '<div class="row">abhi koi task nahi — upar se do! 📋</div>';
+
+  const ca = await j('/api/custom-apis');
+  document.getElementById('api-list').innerHTML = (ca.apis||[]).map(a =>
+    '<div class="row"><b>➕ ' + esc(a.name) + '</b> <span class="pill cy">' + esc(a.method) + '</span><div class="sub">' + esc(a.url) + '</div><div class="sub">' + esc(a.desc) + '</div></div>').join('') || '<div class="row">abhi koi custom API nahi — upar se ADD karo! ➕</div>';
+
+  const stt = await j('/api/settings');
+  const s = stt.settings || {};
+  if(document.activeElement.id !== 'st-name') document.getElementById('st-name').value = s.colonyName || '';
+  if(document.activeElement.id !== 'st-god') document.getElementById('st-god').value = s.godName || '';
+  if(document.activeElement.id !== 'st-lang') document.getElementById('st-lang').value = s.language || '';
+  if(document.activeElement.id !== 'st-speed') document.getElementById('st-speed').value = s.chatSpeed || '';
+
   document.getElementById('cp-list').innerHTML = (cp.results||[]).map(r =>
     '<div class="row">'+(r.ok?'<span class="pill gr">PASS</span>':'<span class="pill pk">FAIL</span>')+' <b style="margin-left:8px">'+esc(r.invariant)+'</b></div>').join('');
 }
@@ -566,6 +665,60 @@ async function runSelfImprove(){
   const r = await j2('/api/self-improve', {run:1});
   const res = r.result || {};
   document.getElementById('ops-out').innerHTML = '<div class="ln"><span class="arrow">></span> step: <span class="who">'+esc(res.step)+'</span></div><div class="ln">change: '+esc(res.change||'—')+'</div><div class="ln">by: '+esc(res.by||'—')+'<span class="cursor"></span></div>';
+}
+async function searchProfiles(){
+  const q = document.getElementById('pf-q').value || '';
+  document.getElementById('pf-list').innerHTML = '<div class="row">search ho raha hai...</div>';
+  const r = await j('/api/agents/list?query=' + encodeURIComponent(q) + '&per=25');
+  document.getElementById('pf-list').innerHTML =
+    '<div class="row"><b>' + (r.total||0) + ' agents mile!</b></div>' +
+    (r.agents||[]).map(a =>
+    '<div class="row"><b>🤖 ' + esc(a.name) + '</b> <span class="pill cy">' + esc(a.skillName) + '</span><div class="sub">skill: ' + esc(a.skill) + '</div><div class="sub">goal: ' + esc(a.goal) + '</div></div>').join('');
+}
+async function sendPersonal(){
+  const agent = document.getElementById('pc-agent').value;
+  const msg = document.getElementById('pc-msg').value;
+  if(!agent || !msg){ return; }
+  document.getElementById('pc-out').innerHTML = '<div class="ln"><span class="who">' + esc(agent) + '</span> soch raha hai...<span class="cursor"></span></div>';
+  const r = await j2('/api/chat/personal', {agent: agent, message: msg});
+  if(r.ok){
+    document.getElementById('pc-out').innerHTML = (r.history||[]).map(h =>
+      '<div class="ln"><span class="who">' + esc(h.from) + '</span> <span class="arrow">></span> ' + esc(h.text) + '</div>').join('') + '<div class="ln"><span class="arrow">></span> chatting<span class="cursor"></span></div>';
+    document.getElementById('pc-msg').value = '';
+  } else {
+    document.getElementById('pc-out').innerHTML = '<div class="ln"><span class="arrow">❌</span> ' + esc(r.err||'error') + '</div>';
+  }
+}
+async function createTask(){
+  const task = document.getElementById('tk-task').value;
+  if(!task){ document.getElementById('tk-res').innerHTML = '<span class="pill pk">pehle task likho!</span>'; return; }
+  const r = await j2('/api/tasks', {task: task});
+  document.getElementById('tk-res').innerHTML = r.ok ? '<span class="pill gr">📋 TASK SET! ' + esc(r.task.id) + '</span>' : '<span class="pill pk">error!</span>';
+  refreshAll();
+}
+async function addCustomApi(){
+  const name = document.getElementById('api-name').value;
+  const url = document.getElementById('api-url').value;
+  const desc = document.getElementById('api-desc').value;
+  const r = await j2('/api/custom-apis', {name: name, url: url, desc: desc});
+  document.getElementById('api-res').innerHTML = r.ok ? '<span class="pill gr">➕ API ADD HO GAYI!</span>' : '<span class="pill pk">' + esc(r.err||'error') + '</span>';
+  refreshAll();
+}
+async function collectTask(id){
+  const r = await j2('/api/tasks/' + encodeURIComponent(id) + '/collect', {});
+  if(r.ok){
+    alert('🏆 TASK RESULT (' + r.contributions + ' agents):\n\n' + String(r.result||'').slice(0, 800));
+  } else { alert('❌ ' + (r.err||'error')); }
+  refreshAll();
+}
+async function saveSettings(){
+  const r = await j2('/api/settings', {
+    colonyName: document.getElementById('st-name').value,
+    godName: document.getElementById('st-god').value,
+    language: document.getElementById('st-lang').value,
+    chatSpeed: document.getElementById('st-speed').value
+  });
+  document.getElementById('st-res').innerHTML = r.ok ? '<span class="pill gr">💾 SAVED!</span>' : '<span class="pill pk">error!</span>';
 }
 async function auditNow(){
   const cp = await j('/api/control-plane');
@@ -669,6 +822,69 @@ def earn_status():
         'deals': engine.state['world'].get('earnDeals', [])[-15:],
         'treasuryStatus': T, 'internet': engine.state['world'].get('inetLog', [])[-10:],
     })
+
+@app.route('/api/chat/personal', methods=['GET', 'POST'])
+def personal_chat_route():
+    """💌 Personal chat — GOD ka kisi EK agent se private chat!"""
+    if request.method == 'POST':
+        b = request.get_json(silent=True) or {}
+        r = engine.personal_chat(b.get('agent', ''), b.get('message', ''))
+        return jsonify(r)
+    agent = request.args.get('agent', '')
+    chats = engine.state['world'].get('personalChats', {})
+    return jsonify({'ok': True, 'agent': agent, 'history': chats.get(agent, [])[-30:],
+                    'agents': sorted(chats.keys())})
+
+
+@app.route('/api/tasks', methods=['GET', 'POST'])
+def tasks_route():
+    """📋 Tasks — GOD jitne chaho utne tasks do, colony karegi!"""
+    if request.method == 'POST':
+        b = request.get_json(silent=True) or {}
+        task = b.get('task', '').strip()
+        if not task:
+            return jsonify({'ok': False, 'err': 'task do! {"task": "..."}'}), 400
+        t = engine.god_task_create(task)
+        return jsonify({'ok': True, 'task': t, 'note': '📋 TASK SET! Agents apni marzi se kaam karenge! /api/tasks/{id}/collect se result!'})
+    return jsonify({'ok': True, 'tasks': engine.god_tasks_list()[-20:]})
+
+
+@app.route('/api/tasks/<tid>/collect', methods=['POST'])
+def task_collect(tid):
+    """📋🏆 Task ka combined result!"""
+    return jsonify(engine.god_task_collect(tid))
+
+
+@app.route('/api/custom-apis', methods=['GET', 'POST'])
+def custom_apis_route():
+    """➕ Custom APIs — jitne chaho ADD karo! (unlimited!)"""
+    if request.method == 'POST':
+        b = request.get_json(silent=True) or {}
+        r = engine.add_custom_api(b)
+        return jsonify(r)
+    return jsonify({'ok': True, 'apis': engine.custom_apis()})
+
+
+@app.route('/api/custom-apis/<name>', methods=['DELETE'])
+def custom_api_remove(name):
+    return jsonify(engine.remove_custom_api(name))
+
+
+@app.route('/api/agents/list')
+def agents_list():
+    """🤖 Agent profiles — search + paginate!"""
+    return jsonify(engine.agent_list(request.args.get('query', ''),
+                                     request.args.get('page', 1),
+                                     min(int(request.args.get('per', 20)), 50)))
+
+
+@app.route('/api/settings', methods=['GET', 'POST'])
+def settings_route():
+    """⚙️ Settings!"""
+    if request.method == 'POST':
+        return jsonify(engine.settings_set(request.get_json(silent=True) or {}))
+    return jsonify({'ok': True, 'settings': engine.settings_get()})
+
 
 @app.route('/api/god/mission', methods=['GET', 'POST'])
 def god_mission_route():
