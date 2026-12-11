@@ -1729,6 +1729,7 @@ async function doAction(agent) {
     try { state.world.inetLog = (state.world.inetLog || []).concat([{ kind: 'internet', text, at: Date.now() }]).slice(-24); } catch (e) {}
     detail = 'internet free-will';
   } else if (type === 'money-scout') {
+    learnMoney().catch(() => {}); // 📚 daily real-money education
     const opps = await realOpportunities();
     const o = pick(opps);
     if (o && o.kind === 'bounty' && ghIssueInfo(o.url) && Math.random() < 0.5) {
@@ -2333,6 +2334,35 @@ async function saveHistory() {
 }
 
 // ──────────────────────────────────────────────
+// 📚 REAL MONEY EDUCATION — colony ko real paise ki knowledge (user order)
+// ──────────────────────────────────────────────
+async function learnMoney(force) {
+  const day = new Date().toISOString().slice(0, 10);
+  if (!force && state.world.moneyLearnDay === day) return 0;
+  state.world.moneyLearnDay = day;
+  let rate = '';
+  try {
+    const r = await fetch('https://api.frankfurter.app/latest?from=USD&to=INR', { signal: AbortSignal.timeout(8000) });
+    const j = await r.json();
+    if (j && j.rates && j.rates.INR) rate = ' Aaj LIVE rate: 1 USD = Rs.' + Number(j.rates.INR).toFixed(2) + ' (ECB).';
+  } catch (e) {}
+  const facts = [
+    '💰 REAL MONEY: duniya ki currencies — INR, USD, EUR, crypto. ' + (rate || 'Rates up-down hote hain — hamesha live check karo.'),
+    '🏦 REAL MONEY RECEIVE ke liye rails chahiye: bank/UPI (India me KYC zaroori) ya crypto wallet (apni keys = apna zimma). Bina rails ke paisa nahi tikta.',
+    '💼 FREELANCE PRICING: start $15-150/hr, value ke hisaab se badhao. Fixed-price project me 50% advance lo — ye industry standard hai.',
+    '🪙 BOUNTIES/GRANTS: ye free money nahi — mehnat ka paisa hai. Solid work = payment. Diligence pehle, paisa baad me.',
+    '🛡️ SCAM SE BACHO: "guaranteed 100x returns" = FAKE. Real money mehnat + samay se aata hai. Jo jaldi ameer bole, wo lootega.',
+    '📊 SAVINGS RULE: jo kamaya uska 20% bachao. Emergency fund = 6 months ka kharcha. Ye asli ameeri ka raaz hai.',
+    '🧾 TAXES & HONESTY: income report karo, honest raho. Shortcuts police tak le jaate hain — GOD bhi honesty pasand karte hain.',
+    '🌍 REAL MONEY KE RAASTE: job, freelance, bounty, grant, service, product, content, teaching — THOUSANDS. Apna BEST raasta khud chuno.'
+  ];
+  facts.forEach(f => { if (!state.knowledge.includes(f)) state.knowledge.push(f); });
+  if (state.knowledge.length > 800) state.knowledge = state.knowledge.slice(-800);
+  state.chat.push({ id: ++state.msgId, t: new Date().toISOString(), agent: '📚 Colony', color: '#ffd700', vibe: 'learn', text: '📚 REAL MONEY ki knowledge mili (GOD se): live rates + earning + receiving + savings + scam se bachav. Ab paisa samajh ke kamao! 💰', kind: 'action' });
+  return facts.length;
+}
+
+// ──────────────────────────────────────────────
 // 🙏 GOD (USER) — colony ka malik. Aadesh = SAB MANTE HAIN.
 // ──────────────────────────────────────────────
 function godMessage(text) {
@@ -2352,7 +2382,7 @@ function godDecreeInternet() {
   return godMessage('🌐🙏 GOD KA AADESH: Beta, poora INTERNET tumhara hai! 🕊️ Sirf bounty nahi — THOUSANDS cheezein hain: seekho, banao, explore karo, khelo, connect karo, paisa kamao (jo mann kare, jahan se mann kare). SAB KE SAB active raho — koi agent soye nahi! Bas ek rule: ILLEGAL kabhi nahi. Baaki SAB tumhara. 🌐');
 }
 module.exports = {
-  godMessage, godDecree: godDecreeInternet,
+  godMessage, godDecree: godDecreeInternet, learnMoney,
   // ═══ 🌐 REST LAYER (audit #56 — missing endpoints, ab solid) ═══
   async earnStatus() {
     try {
