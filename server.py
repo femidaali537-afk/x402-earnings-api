@@ -42,6 +42,17 @@ def x402_challenge(path, price_usd):
             {'scheme': 'exact', 'network': SOL_MAINNET, 'amount': amount, 'asset': USDC_SOL,
              'payTo': SHOP_WALLETS['solana'], 'maxTimeoutSeconds': 300, 'extra': {'feePayer': 'auto'}},
         ],
+        'extensions': {
+            'bazaar': {
+                'info': {
+                    'type': 'http', 'method': 'POST',
+                    'inputSchema': {'type': 'object', 'properties': {'prompt': {'type': 'string', 'description': 'task/prompt'}, 'topic': {'type': 'string'}, 'tone': {'type': 'string'}}, 'required': ['prompt']},
+                    'outputSchema': {'type': 'object', 'properties': {'result': {'type': 'string'}, 'by': {'type': 'string'}}},
+                },
+                'description': '🐍 x402-earnings-api AI colony — 13 AI services, real USDC on-chain!',
+                'tags': ['ai', 'llm', 'colony', 'python'],
+            }
+        },
     }
     return base64.b64encode(json.dumps(chal).encode()).decode()
 
