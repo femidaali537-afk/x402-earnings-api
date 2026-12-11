@@ -1664,10 +1664,33 @@ def agent_list(query='', page=1, per=20):
         agents = [a for a in agents if q in a.get('name', '').lower() or q in str(a.get('skill', '')).lower() or q in str(a.get('goal', '')).lower()]
     page = max(1, int(page))
     start = (page - 1) * per
-    return {'ok': True, 'total': len(agents), 'page': page,
-            'agents': [{'name': a['name'], 'skill': a.get('skill', ''), 'goal': a.get('goal', ''),
-                        'skillName': a.get('skillName', ''), 'entered': a.get('entered', '')}
-                       for a in agents[start:start + per]]}
+    out = []
+    for a in agents[start:start + per]:
+        bb = a.get('benchBest') or {}
+        top2 = sorted(bb.items(), key=lambda x: -x[1])[:2]
+        out.append({'name': a['name'], 'skill': a.get('skill', ''), 'goal': a.get('goal', ''),
+                    'skillName': a.get('skillName', ''), 'entered': a.get('entered', ''),
+                    'skillLevel': a.get('skillLevel', 1), 'trainXP': a.get('trainXP', 0),
+                    'mood': a.get('mood', 'normal'),
+                    'topScores': [{'bench': BENCHMARKS.get(k, {}).get('name', k), 'score': v} for k, v in top2]})
+    return {'ok': True, 'total': len(agents), 'page': page, 'agents': out}
+
+
+def training_stats():
+    """🏆 Colony-wide training aggregates (dashboard ke liye!)"""
+    sessions = 0
+    lvls = []
+    top = None
+    for a in state['agents'][:500]:
+        for v in (a.get('training') or {}).values():
+            sessions += len(v)
+        lvls.append(int(a.get('skillLevel', 1)))
+        avg = sum((a.get('benchBest') or {}).values())
+        if avg and (not top or avg > top[1]):
+            top = (a['name'], avg)
+    return {'sessions': sessions, 'avgLevel': round(sum(lvls) / len(lvls), 1) if lvls else 1,
+            'topTrainer': top[0] if top else '', 'topScore': top[1] if top else 0,
+            'trainedAgents': sum(1 for a in state['agents'][:500] if a.get('benchBest'))}
 
 
 def settings_get():

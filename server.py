@@ -868,6 +868,8 @@ async function refreshAll(){
       '<div class="row"><b>🔄 self-improve</b> ON · 15-min loop</div>' +
       '<div class="row"><b>💰 x402</b> 13 services · 402 verified!</div>' +
       '<div class="row"><b>🕊️ freewill</b> FULL · ' + (fw.dreams||[]).length + ' dreams · ' + (fw.skills||[]).length + ' skills</div>' +
+      '<div class="row"><b>🏆 training</b> ' + (((st.train||{}).sessions)||0) + ' sessions · avg LVL ' + (((st.train||{}).avgLevel)||1) + ((st.train||{}).topTrainer ? ' · 🥇 ' + esc(st.train.topTrainer) : '') + '</div>' +
+      '<div class="row"><b>🧠 brain</b> ' + (st.brainKnowledge||0) + ' knowledge · ' + (st.brainInsights||0) + ' insights</div>' +
       '<div class="row"><b>🗄️ history</b> ' + (st.msgId||0).toLocaleString() + ' msgs · ' + (ch.archived||0) + ' archives SAFE</div>');
 
     setHTML('ag-list', (ch.messages||[]).slice(-12).reverse().map(m =>
@@ -971,7 +973,12 @@ async function searchProfiles(){
   setHTML('pf-list',
     '<div class="row"><b>' + (r.total||0) + ' agents mile!</b></div>' +
     (r.agents||[]).map(a =>
-      '<div class="row"><b>🤖 ' + esc(a.name) + '</b> <span class="pill cy">' + esc(a.skillName) + '</span><div class="sub">skill: ' + esc(a.skill) + '</div><div class="sub">goal: ' + esc(a.goal) + '</div></div>').join(''));
+      '<div class="row"><b>🤖 ' + esc(a.name) + '</b> <span class="pill cy">' + esc(a.skillName || a.skill) + '</span>' +
+      ' <span class="pill ' + ((a.skillLevel||1) > 1 ? 'gr' : '') + '">⭐ LVL ' + (a.skillLevel||1) + '</span>' +
+      (a.trainXP ? ' <span class="pill am">' + a.trainXP + ' XP</span>' : '') +
+      (a.mood ? ' <span class="pill">' + esc(a.mood) + '</span>' : '') +
+      ((a.topScores||[]).length ? ' <span class="pill pk">🏆 ' + esc(a.topScores[0].bench) + ' ' + a.topScores[0].score + '</span>' : '') +
+      '<div class="sub">skill: ' + esc(a.skill) + ' · goal: ' + esc(a.goal) + '</div></div>').join(''));
 }
 async function sendPersonal(){
   const agent = ($('pc-agent')||{}).value;
@@ -1106,6 +1113,9 @@ def stats():
         'customApis': len(w.get('customApis', [])), 'tasks': len(w.get('godTasks', [])),
         'colonyName': (w.get('settings') or {}).get('colonyName', 'X402 COLONY'),
         'topEarners': [{'agent': k, 'amt': v} for k, v in sorted(w.get('topEarners', {}).items(), key=lambda x: -x[1])[:5]],
+        'brainInsights': sum(len(a.get('brain', {}).get('insights', [])) for a in st['agents'][:300]),
+        'brainKnowledge': sum(len(a.get('brain', {}).get('knowledge', [])) for a in st['agents'][:300]),
+        'train': engine.training_stats(),
     })
 
 
