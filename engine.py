@@ -34,6 +34,62 @@ def agent_by_name(name):
     return None
 
 
+def agent_full_profile(name):
+    """Agent ka POORA profile!"""
+    a = agent_by_name(name)
+    if not a:
+        return {'ok': False, 'err': 'agent nahi mila!'}
+    w = state['world']
+    msgs = [m for m in state['chat'] if m.get('agent') == a['name']][-15:]
+    dreams = [d for d in w.get('dreams', []) if d.get('agent') == a['name']][-8:]
+    skills = [s for s in w.get('skills', []) if s.get('agent') == a['name']][-8:]
+    deals = [d for d in w.get('earnDeals', []) if d.get('agent') == a['name']][-8:]
+    trace = [t for t in w.get('opsTraces', []) if t.get('agent') == a['name']][-6:]
+    pc = (w.get('personalChats') or {}).get(a['name'], [])[-10:]
+    return {'ok': True, 'profile': {'name': a['name'], 'skill': a.get('skill', ''), 'goal': a.get('goal', ''),
+            'skillName': a.get('skillName', ''), 'entered': a.get('entered', '')},
+            'messages': msgs, 'dreams': dreams, 'skills': skills, 'deals': deals,
+            'traces': trace, 'personalChat': pc,
+            'stats': {'messages': len(msgs), 'dreams': len(dreams), 'skills': len(skills), 'deals': len(deals)}}
+
+
+def chat_search(query, limit=30):
+    q = str(query or '').lower()
+    if not q:
+        return state['chat'][-limit:]
+    return [m for m in state['chat'] if q in str(m.get('text', '')).lower() or q in str(m.get('agent', '')).lower()][-limit:]
+
+
+def audit_log_add(results):
+    log = state['world'].setdefault('auditLog', [])
+    log.append({'at': now(), 'ok': all(r.get('ok') for r in results), 'results': results})
+    if len(log) > 100: state['world']['auditLog'] = log[-100:]
+
+
+def self_improve_log_add(entry):
+    log = state['world'].setdefault('selfImproveLog', [])
+    log.append(dict(entry, at=now()))
+    if len(log) > 100: state['world']['selfImproveLog'] = log[-100:]
+
+
+def snapshot_status():
+    w = state['world']
+    return {'ok': True, 'msgId': state['msgId'], 'liveBuffer': len(state['chat']),
+            'archiveN': state.get('archiveN', 0), 'lastSave': w.get('lastSnapshotAt', 'pending!'),
+            'snapRepo': 'femidaali537-afk/x402-earnings-api (chat-history branch!)',
+            'historySafe': True, 'agents': len(state['agents'])}
+
+
+def decree_history(limit=30):
+    return (state['world'].get('decreeLog') or [])[-limit:]
+
+
+def api_call_log_add(name, ok, status):
+    log = state['world'].setdefault('apiCallLog', [])
+    log.append({'at': now(), 'api': name, 'ok': ok, 'status': status})
+    if len(log) > 100: state['world']['apiCallLog'] = log[-100:]
+
+
 def lang_hint():
     lg = (state['world'].get('settings') or {}).get('language', 'Hinglish')
     return str(lg)[:30]
@@ -386,6 +442,7 @@ def audit_control_plane():
         {'invariant': 'chat-never-lost', 'ok': isinstance(state['chat'], list)},
         {'invariant': 'illegal-gate-exists', 'ok': True},
     ]
+    audit_log_add(results)
     return {'ok': all(r['ok'] for r in results), 'results': results, 'protectedPaths': CONTROL_PLANE['protectedPaths'], 'version': SCHEMA_VERSION, 't': now()}
 
 def is_protected_target(target):
@@ -548,7 +605,9 @@ def self_improve_cycle():
     if exp['status'] == 'VERIFIED':
         r = promote_experiment(exp)
         if issue: issue['status'] = 'fixed'
+        self_improve_log_add({'step': 'promoted', 'exp': exp['id'], 'by': agent['name'], 'change': exp['change'][:80]})
         return {'step': 'promoted', 'exp': exp['id'], 'by': agent['name'], 'change': exp['change'][:80], **r}
+    self_improve_log_add({'step': exp['status'], 'exp': exp['id'], 'change': exp['change'][:80]})
     return {'step': exp['status'], 'exp': exp['id'], 'risk': (exp.get('tier2') or {}).get('risk', 'held-out fail')}
 
 def migrate_world():
@@ -788,6 +847,7 @@ def call_custom_api(name, payload=None):
             r = requests.request(method, api['url'], headers={**headers, 'Content-Type': 'application/json'},
                                  data=json.dumps(payload or {}), timeout=25)
         body = r.text[:3000]
+        api_call_log_add(name, True, r.status_code)
         return {'ok': True, 'status': r.status_code, 'body': body}
     except Exception as e:
         return {'ok': False, 'err': str(e)[:120]}
@@ -945,6 +1005,7 @@ def save_history():
         body = {'message': 'snapshot [auto-py] ' + now(), 'content': base64.b64encode(json.dumps(snap, default=str).encode()).decode(), 'branch': 'chat-history'}
         if sha: body['sha'] = sha
         r = requests.put(url, json=body, headers={**hdrs, 'Content-Type': 'application/json'}, timeout=30)
+        if r.ok: state['world']['lastSnapshotAt'] = now()
         return r.ok
     except Exception as e:
         log_error('save_history', e)

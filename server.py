@@ -1166,6 +1166,49 @@ def custom_api_remove(name):
     return jsonify(engine.remove_custom_api(name))
 
 
+@app.route('/api/agent/<name>')
+def agent_profile(name):
+    """🤖 Agent ka POORA profile (messages + dreams + deals!)"""
+    return jsonify(engine.agent_full_profile(name))
+
+
+@app.route('/api/chat/search')
+def chat_search_route():
+    """💬 Chat SEARCH!"""
+    q = request.args.get('query', '')
+    return jsonify({'ok': True, 'query': q, 'results': engine.chat_search(q, min(int(request.args.get('limit', 30)), 100))})
+
+
+@app.route('/api/snapshot/status')
+def snapshot_status_route():
+    """💾 Snapshot STATUS!"""
+    return jsonify(engine.snapshot_status())
+
+
+@app.route('/api/god/history')
+def god_history_route():
+    """🙏 Decree HISTORY!"""
+    return jsonify({'ok': True, 'decrees': engine.decree_history()})
+
+
+@app.route('/api/self-improve/history')
+def self_improve_history():
+    """🔄 Self-improve HISTORY!"""
+    return jsonify({'ok': True, 'log': (engine.state['world'].get('selfImproveLog') or [])[-30:]})
+
+
+@app.route('/api/audit/history')
+def audit_history():
+    """🛡️ Audit HISTORY!"""
+    return jsonify({'ok': True, 'log': (engine.state['world'].get('auditLog') or [])[-30:]})
+
+
+@app.route('/api/apis/log')
+def api_log():
+    """➕ Custom API call LOG!"""
+    return jsonify({'ok': True, 'log': (engine.state['world'].get('apiCallLog') or [])[-30:]})
+
+
 @app.route('/api/agents/list')
 def agents_list():
     """🤖 Agent profiles — search + paginate!"""
