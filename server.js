@@ -379,6 +379,20 @@ app.get('/api/bank', async (req, res) => {
     res.json({ ok: true, wallets: st.wallets, deals: (st.deals || []).slice(-10), bank: st.bank, topEarners: st.topEarners });
   } catch (e) { res.status(500).json({ error: String(e.message || e) }); }
 });
+app.post('/api/llm-keys', (req, res) => {
+  // 🔑 Free LLM key add karo — TURANT activate, bina redeploy! {name: 'GROQ_KEY', key: 'gsk_...'}
+  try {
+    const { name, key } = req.body || {};
+    const ok = ['GROQ_KEY','GEMINI_KEY','LLM7_KEY','HF_KEY','SAMBA_KEY','COHERE_KEY','ZAI_KEY','NIM_KEY','OR_KEY','MISTRAL_KEY','CEREBRAS_KEY'];
+    if (!ok.includes(name) || !key || String(key).length < 8) return res.status(400).json({ error: 'valid name + key chahiye', allowed: ok });
+    agents.addLlmKey(name, String(key).slice(0, 200));
+    res.json({ ok: true, msg: name + ' ACTIVATED! Ab zyada free LLM power chalegi.' });
+  } catch (e) { res.status(500).json({ error: String(e.message || e) }); }
+});
+app.get('/api/llm-keys', (req, res) => {
+  // 🔑 Kaun si keys set hain (MASKED — key kabhi echo nahi!)
+  try { res.json(agents.llmKeysStatus()); } catch (e) { res.status(500).json({ error: String(e.message || e) }); }
+});
 app.get('/api/reasoning', (req, res) => {
   // 🧠 Reasoning engine: fail-ledger + GVR/ToT status
   try { res.json(agents.reasoningInfo()); } catch (e) { res.status(500).json({ error: String(e.message || e) }); }

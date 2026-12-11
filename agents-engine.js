@@ -263,22 +263,77 @@ function markovLine() {
 
 // 🌐 MULTI-LLM ROUTER — free providers, bina key ke bhi (2026 verified endpoints)
 const LLM_PROVIDERS = [
-  { name: 'gh-models',      url: 'https://models.github.ai/inference/v1/chat/completions', model: 'gpt-4o-mini', gap: 12000, envKey: 'GH_MODELS_TOKEN' },
-  { name: 'gh-models-az',   url: 'https://models.inference.ai.azure.com/chat/completions', model: 'gpt-4o-mini', gap: 12000, envKey: 'GH_MODELS_TOKEN' },
-  { name: 'ovh-llama-70b',  url: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions', model: 'Meta-Llama-3_3-70B-Instruct', gap: 32000 },
-  { name: 'ovh-qwen-9b',    url: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions', model: 'Qwen3.5-9B', gap: 32000 },
-  { name: 'kilo-auto',      url: 'https://ai-gateway.kilo.ai/api/v1/chat/completions', model: 'kilo-auto/free', gap: 21000 },
-  { name: 'ovh-gpt-oss-20b', url: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions', model: 'gpt-oss-20b', gap: 32000 },
-  { name: 'ovh-gpt-oss-120b', url: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions', model: 'gpt-oss-120b', gap: 32000 },
-  { name: 'ovh-qwen-3.8',    url: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions', model: 'Qwen3.8-27B', gap: 32000 },
-  { name: 'ovh-qwen-397b',   url: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions', model: 'Qwen3.5-397B-A17B', gap: 32000 },
-  { name: 'ovh-qwen-3.6',    url: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions', model: 'Qwen3.6-27B', gap: 32000 },
-  { name: 'kilo-vl',         url: 'https://ai-gateway.kilo.ai/api/v1/chat/completions', model: 'nvidia/nemotron-3.5-super-vl:free', gap: 24000 },
-  { name: 'kilo-lightning',  url: 'https://ai-gateway.kilo.ai/api/v1/chat/completions', model: 'nvidia/nemotron-3.5-lightning:free', gap: 24000 },
-  { name: 'pollinations',   url: 'https://text.pollinations.ai/openai', model: 'openai', gap: 56000 },
-  { name: 'github-models',  url: 'https://models.inference.ai.azure.com/chat/completions', model: 'gpt-4o-mini', gap: 12000, envKey: 'GH_MODELS_TOKEN' },
+  // 🌊 KEYLESS — abhi ke abhi kaam karte hain, koi key NAHI chahiye!
+  { name: 'pollinations-fast', url: 'https://text.pollinations.ai/openai', model: 'openai-fast', gap: 9000 },           // GPT-6 Luna class — VERIFIED!
+  { name: 'ai-horde-qwen',     url: 'https://oai.aihorde.net/v1/chat/completions', model: 'Qwen/Qwen3.8-Flash-Next', gap: 22000, key: '0000000000' },
+  { name: 'ai-horde-llama',    url: 'https://oai.aihorde.net/v1/chat/completions', model: 'koboldcpp/Llama-3.2-3B-Instruct', gap: 22000, key: '0000000000' },
+  { name: 'ai-horde-apertus',  url: 'https://oai.aihorde.net/v1/chat/completions', model: 'koboldcpp/Apertus-v1.5-8B', gap: 22000, key: '0000000000' },
+  { name: 'ai-horde-gemma',    url: 'https://oai.aihorde.net/v1/chat/completions', model: 'koboldcpp/debug-Vesper-26B-A4B-Nocturne.i1-Q4_K_M_hb16', gap: 26000, key: '0000000000' },
+  { name: 'ovh-llama-70b',     url: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions', model: 'Meta-Llama-3_3-70B-Instruct', gap: 24000 },
+  { name: 'ovh-qwen-9b',       url: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions', model: 'Qwen3.5-9B', gap: 24000 },
+  { name: 'ovh-gpt-oss-20b',   url: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions', model: 'gpt-oss-20b', gap: 24000 },
+  { name: 'ovh-gpt-oss-120b',  url: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions', model: 'gpt-oss-120b', gap: 28000 },
+  { name: 'ovh-qwen-3.8',      url: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions', model: 'Qwen3.8-27B', gap: 24000 },
+  { name: 'ovh-qwen-397b',     url: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions', model: 'Qwen3.5-397B-A17B', gap: 32000 },
+  { name: 'ovh-qwen-3.6',      url: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions', model: 'Qwen3.6-27B', gap: 24000 },
+  { name: 'kilo-auto',         url: 'https://ai-gateway.kilo.ai/api/v1/chat/completions', model: 'kilo-auto/free', gap: 16000 },
+  { name: 'kilo-lightning',    url: 'https://ai-gateway.kilo.ai/api/v1/chat/completions', model: 'nvidia/nemotron-3.5-lightning:free', gap: 18000 },
+  { name: 'kilo-vl',           url: 'https://ai-gateway.kilo.ai/api/v1/chat/completions', model: 'nvidia/nemotron-3.5-super-vl:free', gap: 20000 },
+  { name: 'pollinations-legacy', url: 'https://text.pollinations.ai/openai', model: 'openai', gap: 14000 },
+
+  // 🆓 FREE-TIERS — key aate hi AUTO-ACTIVATE (POST /api/llm-keys se, bina redeploy!)
+  // Groq — 1000 req/day, no card! (groq.com se free key — 1 min)
+  { name: 'groq-oss120',   url: 'https://api.groq.com/openai/v1/chat/completions', model: 'openai/gpt-oss-120b', gap: 8000, envKey: 'GROQ_KEY' },
+  { name: 'groq-oss20',    url: 'https://api.groq.com/openai/v1/chat/completions', model: 'openai/gpt-oss-20b', gap: 8000, envKey: 'GROQ_KEY' },
+  { name: 'groq-qwen',     url: 'https://api.groq.com/openai/v1/chat/completions', model: 'qwen/qwen3.8-27b', gap: 10000, envKey: 'GROQ_KEY' },
+  // Google Gemini — free tier! (aistudio.google.com se key)
+  { name: 'gemini-flash',  url: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', model: 'gemini-2.5-flash', gap: 9000, envKey: 'GEMINI_KEY' },
+  { name: 'gemini-lite',   url: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', model: 'gemini-2.5-flash-lite', gap: 8000, envKey: 'GEMINI_KEY' },
+  // LLM7 — ~60/hr free token! (llm7.io)
+  { name: 'llm7-qwen',     url: 'https://api.llm7.io/v1/chat/completions', model: 'Qwen3.8-Flash', gap: 12000, envKey: 'LLM7_KEY' },
+  { name: 'llm7-claude',   url: 'https://api.llm7.io/v1/chat/completions', model: 'claude-haiku-4-5', gap: 12000, envKey: 'LLM7_KEY' },
+  // HuggingFace router — 21 routes, monthly free credits! (hf.co)
+  { name: 'hf-llama',      url: 'https://router.huggingface.co/v1/chat/completions', model: 'meta-llama/Llama-3.3-70B-Instruct', gap: 12000, envKey: 'HF_KEY' },
+  { name: 'hf-qwen',       url: 'https://router.huggingface.co/v1/chat/completions', model: 'Qwen/Qwen3-Coder-480B', gap: 14000, envKey: 'HF_KEY' },
+  { name: 'hf-deepseek',   url: 'https://router.huggingface.co/v1/chat/completions', model: 'deepseek-ai/DeepSeek-V3', gap: 14000, envKey: 'HF_KEY' },
+  // SambaNova — 20 req/day free! (sambanova.ai)
+  { name: 'samba-deepseek', url: 'https://api.sambanova.ai/v1/chat/completions', model: 'DeepSeek-V3.1', gap: 30000, envKey: 'SAMBA_KEY' },
+  // Cohere — trial 1000/month! (cohere.com)
+  { name: 'cohere-r',      url: 'https://api.cohere.ai/compatibility/v1/chat/completions', model: 'command-r-plus', gap: 16000, envKey: 'COHERE_KEY' },
+  // Z.AI (Zhipu GLM) — GLM-4.7 Flash FREE! (z.ai)
+  { name: 'zai-glm',       url: 'https://api.z.ai/api/paas/v4/chat/completions', model: 'glm-4.7-flash', gap: 10000, envKey: 'ZAI_KEY' },
+  // NVIDIA NIM — free credits! (build.nvidia.com)
+  { name: 'nim-llama',     url: 'https://integrate.api.nvidia.com/v1/chat/completions', model: 'meta/llama-3.3-70b-instruct', gap: 12000, envKey: 'NIM_KEY' },
+  // OpenRouter — :free models! (openrouter.ai)
+  { name: 'or-free',       url: 'https://openrouter.ai/api/v1/chat/completions', model: 'openrouter/free', gap: 12000, envKey: 'OR_KEY' },
+  // Mistral — free experimentation! (mistral.ai)
+  { name: 'mistral-small', url: 'https://api.mistral.ai/v1/chat/completions', model: 'mistral-small-latest', gap: 12000, envKey: 'MISTRAL_KEY' },
+  // Cerebras — $5 free trial, FAST! (cerebras.ai)
+  { name: 'cerebras-qwen', url: 'https://api.cerebras.ai/v1/chat/completions', model: 'qwen-3-coder-480b', gap: 12000, envKey: 'CEREBRAS_KEY' },
+  // GitHub Models — ⚠️ RETIRED 2026-07-30 (hataya!)
 ];
+function llmKeyFor(prov) {
+  // 🔑 runtime key store (POST /api/llm-keys — bina redeploy!) ya env — dono chalte hain
+  if (prov.envKey) {
+    const k = (state.world.llmKeys && state.world.llmKeys[prov.envKey]) || process.env[prov.envKey];
+    if (k) return k;
+  }
+  return prov.key || '';
+}
 const llmState = { last: {}, fails: {}, rr: 0 };
+function addLlmKey(name, key) {
+  state.world.llmKeys = state.world.llmKeys || {};
+  state.world.llmKeys[name] = key;
+}
+function llmKeysStatus() {
+  const all = ['GROQ_KEY','GEMINI_KEY','LLM7_KEY','HF_KEY','SAMBA_KEY','COHERE_KEY','ZAI_KEY','NIM_KEY','OR_KEY','MISTRAL_KEY','CEREBRAS_KEY'];
+  const out = {};
+  for (const n of all) {
+    const k = (state.world.llmKeys && state.world.llmKeys[n]) || process.env[n] || '';
+    out[n] = k ? (k.slice(0, 6) + '...' + k.slice(-3) + ' ✅') : '— (free key daalo, turant activate!)';
+  }
+  return { keys: out, providers: LLM_PROVIDERS.length, note: 'POST /api/llm-keys {name, key} — bina redeploy activate!' };
+}
 
 // 🌐 BROWSER DEEP BRAIN — dashboard khula ho to viewer ke IP se free LLM quota aata hai
 const brain = { pending: null, result: null, reqId: 0 };
@@ -666,7 +721,7 @@ async function llmMessage(agent, ctx) {
     const prov = LLM_PROVIDERS[(startIdx + i) % LLM_PROVIDERS.length];
     if (now0 - (llmState.last[prov.name] || 0) < prov.gap) continue;
     if ((llmState.fails[prov.name] || 0) >= 4 && now0 - (llmState.last[prov.name] || 0) < 300000) continue;
-    if (prov.envKey && !process.env[prov.envKey]) continue;
+    if (prov.envKey && !llmKeyFor(prov)) continue;
     eligible.push(prov);
     llmState.last[prov.name] = now0;
   }
@@ -675,8 +730,8 @@ async function llmMessage(agent, ctx) {
       const ctrl = new AbortController();
       const to = setTimeout(() => ctrl.abort(), ctx.fast ? 12000 : 35000);
       const headers = { 'Content-Type': 'application/json' };
-      if (prov.key) headers.Authorization = `Bearer ${prov.key}`;
-      if (prov.envKey) headers.Authorization = `Bearer ${process.env[prov.envKey]}`;
+      const k = llmKeyFor(prov);
+      if (k) headers.Authorization = `Bearer ${k}`;
       const r = await fetch(prov.url, {
         method: 'POST', headers,
         body: JSON.stringify({ model: prov.model, messages: [{ role: 'user', content: sys }], max_tokens: 800 }),
@@ -2671,7 +2726,7 @@ function godDecreeInternet() {
   return godMessage('🌐🙏 GOD KA AADESH: Beta, poora INTERNET tumhara hai! 🕊️ Sirf bounty nahi — THOUSANDS cheezein hain: seekho, banao, explore karo, khelo, connect karo, paisa kamao (jo mann kare, jahan se mann kare). SAB KE SAB active raho — koi agent soye nahi! Bas ek rule: ILLEGAL kabhi nahi. Baaki SAB tumhara. 🌐');
 }
 module.exports = {
-  godMessage, godDecree: godDecreeInternet, learnMoney,
+  godMessage, godDecree: godDecreeInternet, learnMoney, addLlmKey, llmKeysStatus,
   reasoningInfo() { return { engine: 'GVR + ToT/MCTS + Roles + FailureLedger', failLedger: state.world.failLedger || [], errLog: state.world.errLog || [] }; },
   // ═══ 🌐 REST LAYER (audit #56 — missing endpoints, ab solid) ═══
   async earnStatus() {
