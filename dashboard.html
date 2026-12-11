@@ -2,263 +2,422 @@
 <html lang="hi">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>🐍 X402 COLONY // APP</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>X402 COLONY // MISSION CONTROL</title>
 <style>
   * { margin:0; padding:0; box-sizing:border-box; }
   :root {
-    --bg:#070b14; --sidebar:#0a0f1e; --panel:rgba(15,22,40,.72); --panel2:#0d1426;
-    --line:rgba(94,234,212,.10); --line2:rgba(124,77,255,.22);
+    --bg:#060911; --bg2:#0a0f1c; --panel:rgba(13,19,36,.78); --panel2:#0d1426;
+    --line:rgba(120,180,255,.09); --line2:rgba(124,77,255,.28);
     --cyan:#5eead4; --neon:#22d3ee; --purple:#a78bfa; --pink:#f472b6;
-    --green:#34d399; --red:#f87171; --amber:#fbbf24;
-    --txt:#dbe4ff; --dim:#7c89b8;
+    --green:#34d399; --red:#f87171; --amber:#fbbf24; --blue:#60a5fa;
+    --txt:#e8eeff; --dim:#7c89b8;
     --mono:'JetBrains Mono','Fira Code',ui-monospace,Menlo,monospace;
     --sans:'Inter','Segoe UI',system-ui,sans-serif;
+    --r:18px;
   }
+  html { scroll-behavior:smooth; }
   body { background:var(--bg); color:var(--txt); font-family:var(--sans); min-height:100vh; overflow-x:hidden; }
+
+  /* ═══ COSMIC BG ═══ */
   body::before {
     content:''; position:fixed; inset:0; pointer-events:none; z-index:0;
     background:
-      radial-gradient(900px 500px at 85% -10%, rgba(124,77,255,.15), transparent 60%),
-      radial-gradient(800px 500px at -10% 30%, rgba(34,211,238,.09), transparent 55%),
-      linear-gradient(rgba(94,234,212,.04) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(94,234,212,.04) 1px, transparent 1px);
-    background-size:auto,auto,44px 44px,44px 44px;
+      radial-gradient(1000px 600px at 88% -12%, rgba(124,77,255,.17), transparent 62%),
+      radial-gradient(900px 550px at -12% 35%, rgba(34,211,238,.11), transparent 58%),
+      radial-gradient(700px 500px at 55% 115%, rgba(244,114,182,.10), transparent 62%),
+      linear-gradient(rgba(120,180,255,.035) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(120,180,255,.035) 1px, transparent 1px);
+    background-size:auto,auto,auto,46px 46px,46px 46px;
+    mask-image:radial-gradient(ellipse 130% 110% at 50% 0%, #000 52%, transparent 100%);
   }
+  .orb-bg { position:fixed; border-radius:50%; filter:blur(70px); opacity:.32; pointer-events:none; z-index:0; animation:drift 22s ease-in-out infinite alternate; }
+  .orb1 { width:420px; height:420px; background:#22d3ee; top:-140px; right:-90px; }
+  .orb2 { width:360px; height:360px; background:#7c4dff; bottom:-130px; left:-80px; animation-delay:-8s; }
+  .orb3 { width:260px; height:260px; background:#f472b6; top:38%; left:38%; opacity:.16; animation-delay:-15s; }
+  @keyframes drift { from{transform:translate(0,0) scale(1);} to{transform:translate(36px,-28px) scale(1.12);} }
+
+  /* ═══ APP SHELL ═══ */
   .app { position:relative; z-index:1; display:flex; min-height:100vh; }
   .sidebar {
-    width:250px; flex-shrink:0; background:rgba(10,15,30,.92); border-right:1px solid var(--line);
-    display:flex; flex-direction:column; padding:18px 12px; gap:6px;
-    position:sticky; top:0; height:100vh; overflow-y:auto; backdrop-filter:blur(18px); z-index:60;
+    width:264px; flex-shrink:0; background:rgba(9,13,26,.93); border-right:1px solid var(--line);
+    display:flex; flex-direction:column; padding:20px 13px; gap:4px;
+    position:sticky; top:0; height:100vh; overflow-y:auto; backdrop-filter:blur(22px); z-index:60;
   }
-  .brand { display:flex; align-items:center; gap:11px; padding:8px 10px 18px; border-bottom:1px solid var(--line); margin-bottom:12px; }
+  .sidebar::-webkit-scrollbar { width:5px; } .sidebar::-webkit-scrollbar-thumb { background:rgba(124,77,255,.35); border-radius:9px; }
+
+  .brand { display:flex; align-items:center; gap:12px; padding:6px 8px 18px; border-bottom:1px solid var(--line); margin-bottom:14px; }
   .brand .orb {
-    width:42px; height:42px; border-radius:13px; display:grid; place-items:center; font-size:1.4rem; flex-shrink:0;
+    width:46px; height:46px; border-radius:14px; display:grid; place-items:center; font-size:1.55rem; flex-shrink:0;
     background:conic-gradient(from 210deg,#22d3ee,#a78bfa,#f472b6,#22d3ee);
-    box-shadow:0 0 24px rgba(34,211,238,.45); animation:spinGlow 9s linear infinite;
+    box-shadow:0 0 28px rgba(34,211,238,.5), inset 0 0 12px rgba(255,255,255,.14);
+    animation:spinGlow 10s linear infinite;
   }
   @keyframes spinGlow { to { filter:hue-rotate(360deg); } }
-  .brand .nm { font-family:var(--mono); font-weight:800; font-size:.95rem; line-height:1.3; }
-  .brand .nm .grad { background:linear-gradient(92deg,#5eead4,#a78bfa 50%,#f472b6); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; }
-  .brand .nm small { display:block; font-size:.58rem; color:var(--dim); letter-spacing:2px; }
-  .menu-label { font-family:var(--mono); font-size:.62rem; letter-spacing:2px; color:var(--dim); padding:12px 12px 6px; text-transform:uppercase; }
+  .brand .nm { font-family:var(--mono); font-weight:800; font-size:1.02rem; letter-spacing:.6px; line-height:1.28; }
+  .brand .nm .grad, .grad {
+    background:linear-gradient(93deg,#5eead4,#22d3ee 32%,#a78bfa 68%,#f472b6);
+    -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+  }
+  .brand .nm small { display:block; font-size:.56rem; color:var(--dim); letter-spacing:2.6px; margin-top:2px; }
+
+  .menu-label { font-family:var(--mono); font-size:.6rem; letter-spacing:2.6px; color:#5a6690; padding:14px 12px 7px; text-transform:uppercase; }
   .nav-item {
-    display:flex; align-items:center; gap:11px; padding:11px 13px; border-radius:12px;
-    color:var(--dim); cursor:pointer; font-size:.84rem; font-weight:600;
-    border:1px solid transparent; transition:.18s; user-select:none;
+    display:flex; align-items:center; gap:12px; padding:11px 13px; border-radius:13px;
+    color:var(--dim); cursor:pointer; font-size:.835rem; font-weight:600;
+    border:1px solid transparent; transition:.18s; user-select:none; position:relative;
   }
-  .nav-item:hover { color:var(--cyan); background:rgba(124,77,255,.10); }
-  .nav-item.active { color:var(--cyan); background:rgba(34,211,238,.12); border-color:rgba(34,211,238,.30); box-shadow:0 0 18px rgba(34,211,238,.12); }
-  .nav-item .ic { width:26px; text-align:center; font-size:1.02rem; }
-  .nav-item .cnt { margin-left:auto; font-family:var(--mono); font-size:.66rem; background:rgba(124,77,255,.20); color:var(--purple); border-radius:99px; padding:2px 9px; }
-  .side-foot { margin-top:auto; padding:12px; border-top:1px solid var(--line); }
-  .side-foot .live-dot { display:flex; align-items:center; gap:8px; font-family:var(--mono); font-size:.68rem; color:var(--green); }
-  .pulse { width:8px; height:8px; border-radius:50%; background:var(--green); animation:pulse 1.6s ease-in-out infinite; }
-  @keyframes pulse { 0%,100%{ box-shadow:0 0 0 0 rgba(52,211,153,.55);} 60%{ box-shadow:0 0 0 9px rgba(52,211,153,0);} }
-  .main { flex:1; padding:22px 28px 60px; min-width:0; }
-  .topbar { display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin-bottom:22px; }
-  .topbar h1 { font-family:var(--mono); font-size:1.35rem; letter-spacing:.5px; }
-  .topbar h1 .grad { background:linear-gradient(92deg,#5eead4,#a78bfa,#f472b6); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; }
+  .nav-item:hover { color:var(--cyan); background:rgba(124,77,255,.10); transform:translateX(3px); }
+  .nav-item.active {
+    color:#fff; background:linear-gradient(93deg, rgba(34,211,238,.16), rgba(124,77,255,.14));
+    border-color:rgba(34,211,238,.32); box-shadow:0 0 22px rgba(34,211,238,.13), inset 0 1px 0 rgba(255,255,255,.06);
+  }
+  .nav-item.active::before { content:''; position:absolute; left:-13px; top:20%; height:60%; width:3.5px; border-radius:9px; background:linear-gradient(180deg,#22d3ee,#a78bfa); box-shadow:0 0 12px #22d3ee; }
+  .nav-item .ic { width:28px; height:28px; display:grid; place-items:center; font-size:1.05rem; border-radius:9px; background:rgba(124,77,255,.10); border:1px solid rgba(124,77,255,.14); }
+  .nav-item.active .ic { background:rgba(34,211,238,.16); border-color:rgba(34,211,238,.3); }
+  .nav-item .cnt { margin-left:auto; font-family:var(--mono); font-size:.62rem; background:rgba(124,77,255,.22); color:var(--purple); border-radius:99px; padding:2.5px 9px; }
+
+  .side-foot { margin-top:auto; padding:13px; border-top:1px solid var(--line); }
+  .live-chip { display:flex; align-items:center; gap:9px; font-family:var(--mono); font-size:.68rem; color:var(--green); background:rgba(52,211,153,.08); border:1px solid rgba(52,211,153,.25); border-radius:12px; padding:9px 12px; }
+  .pulse { width:8px; height:8px; border-radius:50%; background:var(--green); animation:pulse 1.6s ease-in-out infinite; flex-shrink:0; }
+  @keyframes pulse { 0%,100%{ box-shadow:0 0 0 0 rgba(52,211,153,.6);} 60%{ box-shadow:0 0 0 10px rgba(52,211,153,0);} }
+
+  /* ═══ MAIN ═══ */
+  .main { flex:1; padding:22px 30px 70px; min-width:0; }
+  .topbar { display:flex; align-items:center; gap:13px; flex-wrap:wrap; margin-bottom:24px; }
+  .topbar h1 { font-family:var(--mono); font-size:1.42rem; letter-spacing:.6px; }
   .topbar .spacer { flex:1; }
-  .clock { font-family:var(--mono); font-size:.78rem; color:var(--dim); background:var(--panel); border:1px solid var(--line); padding:8px 15px; border-radius:11px; }
-  .page { display:none; animation:fadeIn .25s; }
+  .chip { display:flex; align-items:center; gap:8px; font-family:var(--mono); font-size:.72rem; color:var(--dim); background:var(--panel); border:1px solid var(--line); padding:9px 15px; border-radius:12px; backdrop-filter:blur(12px); }
+  .chip b { color:var(--cyan); }
+  .chip.g { color:var(--green); border-color:rgba(52,211,153,.25); }
+
+  /* ═══ PAGES ═══ */
+  .page { display:none; animation:fadeUp .3s; }
   .page.active { display:block; }
-  @keyframes fadeIn { from{opacity:0; transform:translateY(8px);} to{opacity:1; transform:none;} }
-  .grid { display:grid; gap:16px; margin-bottom:18px; }
-  .g4 { grid-template-columns:repeat(auto-fit,minmax(215px,1fr)); }
-  .g3 { grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); }
-  .g2 { grid-template-columns:repeat(auto-fit,minmax(370px,1fr)); }
+  @keyframes fadeUp { from{opacity:0; transform:translateY(12px);} to{opacity:1; transform:none;} }
+
+  .grid { display:grid; gap:18px; margin-bottom:20px; }
+  .g4 { grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); }
+  .g3 { grid-template-columns:repeat(auto-fit,minmax(310px,1fr)); }
+  .g2 { grid-template-columns:repeat(auto-fit,minmax(380px,1fr)); }
+
+  /* ═══ CARDS — gradient border glow! ═══ */
   .card {
-    position:relative; background:var(--panel); border:1px solid var(--line); border-radius:18px;
-    padding:20px; backdrop-filter:blur(14px); overflow:hidden;
-    box-shadow:0 16px 44px rgba(0,0,0,.38), inset 0 1px 0 rgba(255,255,255,.05);
-    transition:transform .22s, border-color .22s;
+    position:relative; background:var(--panel); border:1px solid var(--line); border-radius:var(--r);
+    padding:22px; backdrop-filter:blur(16px); overflow:hidden;
+    box-shadow:0 20px 50px rgba(0,0,0,.42), inset 0 1px 0 rgba(255,255,255,.055);
+    transition:transform .25s, box-shadow .25s, border-color .25s;
   }
-  .card:hover { transform:translateY(-3px); border-color:var(--line2); }
+  .card:hover { transform:translateY(-4px); border-color:var(--line2); box-shadow:0 28px 70px rgba(124,77,255,.22), inset 0 1px 0 rgba(255,255,255,.08); }
+  .card::after {
+    content:''; position:absolute; inset:0; border-radius:var(--r); pointer-events:none;
+    background:radial-gradient(460px 170px at 92% -18%, rgba(124,77,255,.15), transparent 62%);
+  }
   .card h2 {
-    font-family:var(--mono); font-size:.76rem; letter-spacing:2px; text-transform:uppercase;
-    color:var(--purple); display:flex; align-items:center; gap:9px; margin-bottom:14px;
+    font-family:var(--mono); font-size:.745rem; letter-spacing:2.4px; text-transform:uppercase;
+    color:var(--purple); display:flex; align-items:center; gap:10px; margin-bottom:16px;
   }
-  .card h2 .ic { width:28px; height:28px; display:grid; place-items:center; border-radius:8px; background:rgba(124,77,255,.16); border:1px solid var(--line2); font-size:.9rem; }
-  .stat { font-family:var(--mono); font-size:2rem; font-weight:800; color:var(--cyan); text-shadow:0 0 22px rgba(34,211,238,.35); }
-  .stat.p { color:var(--purple); text-shadow:0 0 22px rgba(167,139,250,.35); }
-  .stat.g { color:var(--green); text-shadow:0 0 22px rgba(52,211,153,.35); }
-  .statlabel { font-family:var(--mono); font-size:.64rem; letter-spacing:1.5px; text-transform:uppercase; color:var(--dim); margin-top:5px; }
-  .delta { font-family:var(--mono); font-size:.68rem; color:var(--green); margin-top:8px; }
-  table { width:100%; border-collapse:collapse; font-family:var(--mono); font-size:.72rem; }
-  th { text-align:left; color:var(--dim); font-weight:600; letter-spacing:1.1px; text-transform:uppercase; padding:8px 9px; border-bottom:1px solid var(--line2); }
-  td { padding:10px 9px; border-bottom:1px solid var(--line); }
-  tr:hover td { background:rgba(124,77,255,.07); }
-  .mono { font-family:var(--mono); font-size:.7rem; color:var(--dim); word-break:break-all; }
-  .term { background:#050810; border:1px solid rgba(94,234,212,.16); border-radius:13px; padding:13px 15px; font-family:var(--mono); font-size:.72rem; line-height:1.75; max-height:330px; overflow-y:auto; }
+  .card h2 .ic { width:32px; height:32px; display:grid; place-items:center; border-radius:10px; background:rgba(124,77,255,.15); border:1px solid var(--line2); font-size:.95rem; }
+
+  /* ═══ KPI ═══ */
+  .kpi { display:flex; flex-direction:column; gap:3px; }
+  .kpi .num { font-family:var(--mono); font-size:2.25rem; font-weight:800; letter-spacing:-1px; }
+  .kpi .num.c { color:var(--cyan); text-shadow:0 0 26px rgba(34,211,238,.4); }
+  .kpi .num.p { color:var(--purple); text-shadow:0 0 26px rgba(167,139,250,.4); }
+  .kpi .num.g { color:var(--green); text-shadow:0 0 26px rgba(52,211,153,.4); }
+  .kpi .num.a { color:var(--amber); text-shadow:0 0 26px rgba(251,191,36,.4); }
+  .kpi .lbl { font-family:var(--mono); font-size:.625rem; letter-spacing:2px; text-transform:uppercase; color:var(--dim); margin-top:6px; }
+  .kpi .trend { display:inline-flex; align-items:center; gap:6px; font-family:var(--mono); font-size:.68rem; color:var(--green); background:rgba(52,211,153,.1); border:1px solid rgba(52,211,153,.22); padding:4px 11px; border-radius:99px; margin-top:11px; width:fit-content; }
+  .spark { margin-top:12px; height:38px; width:100%; }
+  .spark path { fill:none; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
+  .spark .glow { stroke-width:7; opacity:.18; }
+
+  /* ═══ TABLES / FEEDS / TERMINAL ═══ */
+  table { width:100%; border-collapse:collapse; font-family:var(--mono); font-size:.715rem; }
+  th { text-align:left; color:var(--dim); font-weight:600; letter-spacing:1.3px; text-transform:uppercase; padding:9px 10px; border-bottom:1px solid var(--line2); }
+  td { padding:11px 10px; border-bottom:1px solid var(--line); transition:.15s; }
+  tr:hover td { background:rgba(124,77,255,.08); }
+  .mono { font-family:var(--mono); font-size:.695rem; color:var(--dim); word-break:break-all; }
+
+  .term { background:#04070f; border:1px solid rgba(94,234,212,.15); border-radius:14px; padding:14px 16px; font-family:var(--mono); font-size:.715rem; line-height:1.8; max-height:340px; overflow-y:auto; }
+  .term::-webkit-scrollbar, .feed::-webkit-scrollbar { width:6px; }
+  .term::-webkit-scrollbar-thumb, .feed::-webkit-scrollbar-thumb { background:rgba(124,77,255,.4); border-radius:9px; }
   .term .who { color:var(--cyan); } .term .tag { color:var(--purple); } .term .arrow { color:var(--green); }
-  .term .ln { color:#9fb3da; padding:4px 0; border-bottom:1px dashed rgba(94,234,212,.08); }
-  .cursor { display:inline-block; width:8px; height:13px; background:var(--green); margin-left:4px; vertical-align:middle; animation:blink 1s steps(1) infinite; }
+  .term .ln { color:#9db1dd; padding:5px 0; border-bottom:1px dashed rgba(94,234,212,.07); }
+  .cursor { display:inline-block; width:8px; height:13px; background:var(--green); margin-left:5px; vertical-align:middle; animation:blink 1s steps(1) infinite; border-radius:2px; }
   @keyframes blink { 50%{opacity:0;} }
-  .feed { max-height:330px; overflow-y:auto; }
-  .row { padding:10px 4px; border-bottom:1px solid var(--line); font-size:.82rem; }
-  .row b { color:var(--cyan); font-family:var(--mono); }
-  .row .sub { color:#b9c6ea; margin-top:3px; line-height:1.55; }
-  .pill { display:inline-block; border-radius:999px; padding:3px 11px; font-family:var(--mono); font-size:.64rem; letter-spacing:.6px; }
-  .pill.cy { background:rgba(34,211,238,.12); color:var(--neon); border:1px solid rgba(34,211,238,.3); }
-  .pill.gr { background:rgba(52,211,153,.12); color:var(--green); border:1px solid rgba(52,211,153,.3); }
-  .pill.pk { background:rgba(244,114,182,.12); color:var(--pink); border:1px solid rgba(244,114,182,.3); }
-  .pill.am { background:rgba(251,191,36,.12); color:var(--amber); border:1px solid rgba(251,191,36,.3); }
+
+  .feed { max-height:340px; overflow-y:auto; }
+  .row { padding:11px 6px; border-bottom:1px solid var(--line); font-size:.815rem; border-radius:8px; transition:.15s; }
+  .row:hover { background:rgba(124,77,255,.06); }
+  .row b { color:var(--cyan); font-family:var(--mono); font-size:.76rem; }
+  .row .sub { color:#aebcdf; margin-top:4px; line-height:1.6; font-size:.795rem; }
+
+  .pill { display:inline-block; border-radius:999px; padding:3.5px 12px; font-family:var(--mono); font-size:.625rem; letter-spacing:.7px; font-weight:600; }
+  .pill.cy { background:rgba(34,211,238,.12); color:var(--neon); border:1px solid rgba(34,211,238,.32); }
+  .pill.gr { background:rgba(52,211,153,.12); color:var(--green); border:1px solid rgba(52,211,153,.32); }
+  .pill.pk { background:rgba(244,114,182,.12); color:var(--pink); border:1px solid rgba(244,114,182,.32); }
+  .pill.am { background:rgba(251,191,36,.12); color:var(--amber); border:1px solid rgba(251,191,36,.32); }
+  .pill.bl { background:rgba(96,165,250,.12); color:var(--blue); border:1px solid rgba(96,165,250,.32); }
+
   .btn {
-    display:inline-flex; align-items:center; gap:8px; text-decoration:none;
-    font-family:var(--mono); font-size:.72rem; letter-spacing:.6px; color:#03121a; font-weight:700;
-    background:linear-gradient(92deg,#5eead4,#22d3ee 55%,#a78bfa);
-    border:none; border-radius:11px; padding:10px 16px; margin:5px 4px 0 0; cursor:pointer; transition:.2s;
-    box-shadow:0 8px 24px rgba(34,211,238,.22);
+    display:inline-flex; align-items:center; gap:9px; text-decoration:none;
+    font-family:var(--mono); font-size:.715rem; letter-spacing:.7px; color:#02121c; font-weight:800;
+    background:linear-gradient(93deg,#5eead4,#22d3ee 52%,#a78bfa);
+    border:none; border-radius:12px; padding:11px 19px; margin:5px 5px 0 0; cursor:pointer;
+    box-shadow:0 10px 28px rgba(34,211,238,.28); transition:.22s;
   }
-  .btn:hover { transform:translateY(-2px); box-shadow:0 13px 32px rgba(34,211,238,.35); }
-  .btn.ghost { background:transparent; color:var(--cyan); border:1px solid var(--line2); box-shadow:none; }
-  .btn.ghost:hover { background:rgba(124,77,255,.12); }
-  .hero-strip {
-    border-radius:18px; padding:26px 28px; margin-bottom:20px;
-    background:linear-gradient(115deg, rgba(34,211,238,.13), rgba(124,77,255,.12) 55%, rgba(244,114,182,.10));
+  .btn:hover { transform:translateY(-3px); box-shadow:0 16px 40px rgba(34,211,238,.42); }
+  .btn:active { transform:translateY(0); }
+  .btn.ghost { background:rgba(124,77,255,.08); color:var(--cyan); border:1px solid var(--line2); box-shadow:none; }
+  .btn.ghost:hover { background:rgba(124,77,255,.16); box-shadow:0 8px 24px rgba(124,77,255,.18); }
+
+  .hero {
+    border-radius:22px; padding:32px 34px; margin-bottom:22px; position:relative; overflow:hidden;
+    background:linear-gradient(118deg, rgba(34,211,238,.15), rgba(124,77,255,.13) 52%, rgba(244,114,182,.11));
     border:1px solid var(--line2);
   }
-  .hero-strip h2 { font-family:var(--mono); font-size:1.25rem; margin-bottom:6px; color:var(--cyan); }
-  .hero-strip p { color:var(--dim); font-size:.86rem; }
-  .item-list .item { display:flex; align-items:center; gap:12px; padding:11px 12px; border-radius:12px; border:1px solid var(--line); margin-bottom:8px; background:rgba(10,16,32,.5); }
-  .item-list .item .em { font-size:1.3rem; width:34px; text-align:center; }
-  .item-list .item .tx { flex:1; min-width:0; }
-  .item-list .item .tx b { font-size:.82rem; color:var(--txt); }
-  .item-list .item .tx .d { font-family:var(--mono); font-size:.68rem; color:var(--dim); margin-top:2px; }
+  .hero::before {
+    content:''; position:absolute; width:340px; height:340px; border-radius:50%;
+    background:radial-gradient(circle, rgba(34,211,238,.22), transparent 68%);
+    top:-130px; right:-70px; animation:drift 14s ease-in-out infinite alternate;
+  }
+  .hero h2 { font-family:var(--mono); font-size:1.55rem; letter-spacing:.5px; margin-bottom:9px; position:relative; }
+  .hero p { color:#a9b6d8; font-size:.885rem; line-height:1.65; max-width:680px; position:relative; }
+  .hero .badges { display:flex; gap:9px; flex-wrap:wrap; margin-top:16px; position:relative; }
+
+  .item { display:flex; align-items:center; gap:13px; padding:12px 13px; border-radius:13px; border:1px solid var(--line); margin-bottom:9px; background:rgba(10,16,32,.55); transition:.18s; }
+  .item:hover { border-color:var(--line2); transform:translateX(4px); }
+  .item .em { font-size:1.35rem; width:38px; height:38px; display:grid; place-items:center; border-radius:11px; background:rgba(124,77,255,.12); border:1px solid var(--line2); flex-shrink:0; }
+  .item .tx { flex:1; min-width:0; }
+  .item .tx b { font-size:.825rem; }
+  .item .tx .d { font-family:var(--mono); font-size:.665rem; color:var(--dim); margin-top:3px; }
+
   input { outline:none; }
-  /* 📱 BOTTOM TAB BAR */
+  .in {
+    background:var(--panel2); border:1px solid var(--line2); border-radius:12px;
+    padding:12px 16px; color:var(--txt); font-family:var(--mono); font-size:.795rem;
+    transition:.2s; width:100%;
+  }
+  .in:focus { border-color:var(--neon); box-shadow:0 0 0 3.5px rgba(34,211,238,.14), 0 0 22px rgba(34,211,238,.14); }
+
+  /* ═══ SKELETON / TOAST / MODAL ═══ */
+  .skeleton { display:inline-block; min-width:84px; height:30px; border-radius:9px; background:linear-gradient(90deg, rgba(124,77,255,.14), rgba(34,211,238,.2), rgba(124,77,255,.14)); background-size:210% 100%; animation:shim 1.25s infinite; }
+  @keyframes shim { 0%{background-position:210% 0;} 100%{background-position:-210% 0;} }
+  #toast-box { position:fixed; top:22px; right:22px; z-index:300; display:flex; flex-direction:column; gap:10px; }
+  .toast {
+    font-family:var(--mono); font-size:.745rem; padding:13px 18px; border-radius:13px; min-width:250px; max-width:340px;
+    background:rgba(13,19,36,.96); border:1px solid var(--line2); color:var(--txt);
+    box-shadow:0 18px 50px rgba(0,0,0,.5), 0 0 30px rgba(34,211,238,.12);
+    animation:toastIn .3s; display:flex; gap:10px; align-items:center;
+  }
+  .toast.ok { border-color:rgba(52,211,153,.4); } .toast.err { border-color:rgba(244,114,182,.4); }
+  @keyframes toastIn { from{opacity:0; transform:translateX(30px);} to{opacity:1; transform:none;} }
+
+  /* ═══ BOTTOM TABS (mobile!) ═══ */
   .tabbar {
-    display:none; position:fixed; bottom:0; left:0; right:0; z-index:70;
-    background:rgba(10,15,30,.96); backdrop-filter:blur(20px); -webkit-backdrop-filter:blur(20px);
-    border-top:1px solid var(--line2); padding:8px 6px calc(8px + env(safe-area-inset-bottom, 10px));
+    display:none; position:fixed; bottom:0; left:0; right:0; z-index:80;
+    background:rgba(9,13,26,.96); backdrop-filter:blur(22px); -webkit-backdrop-filter:blur(22px);
+    border-top:1px solid var(--line2); padding:9px 7px calc(9px + env(safe-area-inset-bottom, 10px));
   }
-  .tabbar .tab {
-    flex:1; display:flex; flex-direction:column; align-items:center; gap:3px;
-    font-family:var(--mono); font-size:.62rem; color:var(--dim); cursor:pointer; padding:5px 2px; border-radius:11px;
-  }
-  .tabbar .tab span { font-size:1.25rem; }
-  .tabbar .tab.active { color:var(--cyan); background:rgba(34,211,238,.10); }
-  .drawer-backdrop { display:none; position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:55; }
+  .tabbar .tab { flex:1; display:flex; flex-direction:column; align-items:center; gap:3px; font-family:var(--mono); font-size:.6rem; color:var(--dim); cursor:pointer; padding:6px 2px; border-radius:12px; transition:.15s; }
+  .tabbar .tab span { font-size:1.32rem; }
+  .tabbar .tab.active { color:var(--cyan); background:rgba(34,211,238,.11); }
+  .drawer-backdrop { display:none; position:fixed; inset:0; background:rgba(2,5,12,.6); backdrop-filter:blur(3px); z-index:55; }
   .drawer-backdrop.show { display:block; }
-  .skeleton { display:inline-block; width:70px; height:28px; border-radius:8px; background:linear-gradient(90deg, rgba(124,77,255,.15), rgba(34,211,238,.22), rgba(124,77,255,.15)); background-size:200% 100%; animation:shim 1.3s infinite; }
-  @keyframes shim { 0%{background-position:200% 0;} 100%{background-position:-200% 0;} }
 
   @media (max-width:900px) {
-    .sidebar { position:fixed; left:-270px; top:0; transition:.28s; height:100vh; }
-    .sidebar.open { left:0; box-shadow:20px 0 60px rgba(0,0,0,.5); }
-    .main { padding:14px 14px 110px; }
-    .topbar h1 { font-size:1.02rem; }
+    .sidebar { position:fixed; left:-280px; top:0; transition:.28s; height:100vh; }
+    .sidebar.open { left:0; box-shadow:24px 0 70px rgba(0,0,0,.55); }
+    .main { padding:15px 14px 115px; }
+    .topbar h1 { font-size:1.06rem; }
     .tabbar { display:flex; }
     .grid.g4 { grid-template-columns:1fr 1fr; gap:11px; }
     .grid.g2, .grid.g3 { grid-template-columns:1fr; }
-    .stat { font-size:1.55rem; }
-    .hero-strip { padding:20px 18px; }
-    .hero-strip h2 { font-size:1.05rem; }
-    .card { padding:16px; }
-    .clock { font-size:.68rem; padding:7px 11px; }
+    .kpi .num { font-size:1.62rem; }
+    .hero { padding:22px 19px; }
+    .hero h2 { font-size:1.18rem; }
+    .card { padding:17px; }
+    .chip { font-size:.64rem; padding:7px 11px; }
   }
 </style>
 </head>
 <body>
+<div class="orb-bg orb1"></div>
+<div class="orb-bg orb2"></div>
+<div class="orb-bg orb3"></div>
+<div id="toast-box"></div>
+
 <div class="app">
   <aside class="sidebar" id="sidebar">
     <div class="brand">
       <div class="orb">🐍</div>
-      <div class="nm">X402<span class="grad">_COLONY</span><small>PYTHON APP CONSOLE</small></div>
+      <div class="nm">X402<span class="grad">_COLONY</span><small>MISSION CONTROL</small></div>
     </div>
-    <div class="menu-label">// MAIN</div>
+    <div class="menu-label">// Command</div>
     <div class="nav-item active" data-page="overview"><span class="ic">📊</span> Overview</div>
     <div class="nav-item" data-page="agents"><span class="ic">🤖</span> Agents <span class="cnt" id="c-agents">···</span></div>
+    <div class="nav-item" data-page="profiles"><span class="ic">🧬</span> Profiles</div>
     <div class="nav-item" data-page="chat"><span class="ic">💬</span> Colony Chat</div>
-    <div class="nav-item" data-page="freewill"><span class="ic">🕊️</span> Freewill <span class="cnt" id="c-dreams">···</span></div>
-    <div class="nav-item" data-page="profiles"><span class="ic">🤖</span> Profiles</div>
     <div class="nav-item" data-page="personal"><span class="ic">💌</span> Personal Chat</div>
-    <div class="menu-label">// MONEY</div>
+    <div class="nav-item" data-page="freewill"><span class="ic">🕊️</span> Freewill <span class="cnt" id="c-dreams">···</span></div>
+    <div class="menu-label">// Revenue</div>
     <div class="nav-item" data-page="bank"><span class="ic">🏦</span> Real Bank</div>
     <div class="nav-item" data-page="shop"><span class="ic">🛒</span> x402 Shop <span class="cnt">13</span></div>
     <div class="nav-item" data-page="earn"><span class="ic">💼</span> Earn Board</div>
-    <div class="menu-label">// BRAIN</div>
-    <div class="nav-item" data-page="course"><span class="ic">🎓</span> Course <span class="cnt">12</span></div>
+    <div class="nav-item" data-page="myapis"><span class="ic">➕</span> My APIs</div>
+    <div class="menu-label">// Intelligence</div>
+    <div class="nav-item" data-page="course"><span class="ic">🎓</span> Academy <span class="cnt">12</span></div>
     <div class="nav-item" data-page="mission"><span class="ic">🙏</span> God Mission</div>
     <div class="nav-item" data-page="tasks"><span class="ic">📋</span> Tasks Chat</div>
-    <div class="nav-item" data-page="llm"><span class="ic">🤖</span> LLM Engines <span class="cnt">19</span></div>
-    <div class="menu-label">// OPS</div>
+    <div class="nav-item" data-page="llm"><span class="ic">🧠</span> AI Engines <span class="cnt">19</span></div>
+    <div class="menu-label">// Operations</div>
     <div class="nav-item" data-page="ops"><span class="ic">🔧</span> Self-Improve</div>
-    <div class="nav-item" data-page="myapis"><span class="ic">➕</span> My APIs</div>
+    <div class="nav-item" data-page="control"><span class="ic">🛡️</span> Control Plane</div>
     <div class="nav-item" data-page="settings"><span class="ic">⚙️</span> Settings</div>
-        <div class="nav-item" data-page="control"><span class="ic">🛡️</span> Control Plane</div>
     <div class="nav-item" data-page="api"><span class="ic">🔗</span> API Center</div>
     <div class="side-foot">
-      <div class="live-dot"><span class="pulse"></span> SYSTEM LIVE</div>
-      <div style="font-family:var(--mono); font-size:.62rem; color:var(--dim); margin-top:8px;">🐍 pure python · flask<br>🕊️ full freewill · v1.0</div>
+      <div class="live-chip"><span class="pulse"></span> ALL SYSTEMS NOMINAL</div>
+      <div style="font-family:var(--mono); font-size:.6rem; color:#5a6690; margin-top:10px; line-height:1.8;">🐍 PURE PYTHON RUNTIME<br>🕊️ FULL FREEWILL · v2.0</div>
     </div>
   </aside>
 
   <main class="main">
     <div class="topbar">
-      <button class="btn ghost" id="menu-btn" onclick="document.getElementById('sidebar').classList.toggle('open')" style="display:none">☰</button>
+      <button class="btn ghost" id="menu-btn" style="display:none">☰</button>
       <h1 id="page-title">📊 <span class="grad">OVERVIEW</span></h1>
       <div class="spacer"></div>
-      <div class="clock">🕐 <span id="clock">--:--:--</span></div>
-      <div class="clock">🐍 python</div>
+      <div class="chip g"><span class="pulse"></span> LIVE</div>
+      <div class="chip">🕐 <b id="clock">--:--:--</b></div>
+      <div class="chip">🐍 <b>python</b></div>
     </div>
 
+    <!-- ═══ OVERVIEW ═══ -->
     <section class="page active" id="p-overview">
-      <div class="hero-strip">
+      <div class="hero">
         <h2>🙏 WELCOME GOD — ye AAPKI colony hai!</h2>
-        <p>3000 AI agents · apni marzi se zinda · milke kaam karte hain · sab kuch <b style="color:var(--cyan)">PYTHON</b> me! Left menu se explore karo! 🐍</p>
+        <p>3000 AI agents apni marzi se zinda hain, milke kaam karte hain, khud seekhte hain, aur khud ko improve karte hain — sab kuch <b class="grad">PURE PYTHON</b> me! Left menu se poora system explore karo.</p>
+        <div class="badges">
+          <span class="pill gr">● SYSTEMS NOMINAL</span>
+          <span class="pill cy">🐍 PYTHON RUNTIME</span>
+          <span class="pill bl">🔐 x402 VERIFIED</span>
+          <span class="pill am">🧠 LLM MODE ON</span>
+          <span class="pill gr">🛡️ CONTROL 3/3</span>
+          <span class="pill pk">🕊️ FREEWILL FULL</span>
+        </div>
       </div>
       <div class="grid g4">
-        <div class="card"><h2><span class="ic">💬</span>Messages</h2><div class="stat" id="s-msg"><span class="skeleton"></span></div><div class="statlabel">history · NEVER lost</div><div class="delta">▲ live loop!</div></div>
-        <div class="card"><h2><span class="ic">👥</span>Agents</h2><div class="stat p" id="s-agents"><span class="skeleton"></span></div><div class="statlabel">roster · apni marzi</div><div class="delta">▲ freewill ON</div></div>
-        <div class="card"><h2><span class="ic">📚</span>Skills</h2><div class="stat g" id="s-skills"><span class="skeleton"></span></div><div class="statlabel">khud seekha!</div><div class="delta">▲ 12 modules</div></div>
-        <div class="card"><h2><span class="ic">🗄️</span>Archives</h2><div class="stat" id="s-arch"><span class="skeleton"></span></div><div class="statlabel">GitHub pe SAFE!</div><div class="delta">▲ auto every 5 min</div></div>
+        <div class="card"><h2><span class="ic">💬</span>Messages</h2>
+          <div class="kpi"><div class="num c skeleton" id="s-msg">···</div><div class="lbl">History · NEVER lost</div>
+          <div class="trend">▲ live loop running</div>
+          <svg class="spark" id="spark-msg" viewBox="0 0 220 40" preserveAspectRatio="none"><path class="glow" stroke="#22d3ee" d=""/><path stroke="#22d3ee" d=""/></svg></div>
+        </div>
+        <div class="card"><h2><span class="ic">👥</span>Colony Agents</h2>
+          <div class="kpi"><div class="num p" id="s-agents"><span class="skeleton"></span></div><div class="lbl">Roster · apni marzi se</div>
+          <div class="trend">▲ freewill: ON</div>
+          <svg class="spark" id="spark-agents" viewBox="0 0 220 40" preserveAspectRatio="none"><path class="glow" stroke="#a78bfa" d=""/><path stroke="#a78bfa" d=""/></svg></div>
+        </div>
+        <div class="card"><h2><span class="ic">📚</span>Skills Learned</h2>
+          <div class="kpi"><div class="num g" id="s-skills"><span class="skeleton"></span></div><div class="lbl">Agents ne khud seekha</div>
+          <div class="trend">▲ 12-module academy</div>
+          <svg class="spark" id="spark-skills" viewBox="0 0 220 40" preserveAspectRatio="none"><path class="glow" stroke="#34d399" d=""/><path stroke="#34d399" d=""/></svg></div>
+        </div>
+        <div class="card"><h2><span class="ic">🗄️</span>Archives</h2>
+          <div class="kpi"><div class="num a" id="s-arch"><span class="skeleton"></span></div><div class="lbl">GitHub pe SAFE</div>
+          <div class="trend">▲ auto every 5 min</div>
+          <svg class="spark" id="spark-arch" viewBox="0 0 220 40" preserveAspectRatio="none"><path class="glow" stroke="#fbbf24" d=""/><path stroke="#fbbf24" d=""/></svg></div>
+        </div>
       </div>
       <div class="grid g2">
-        <div class="card"><h2><span class="ic">⚡</span>Live Activity</h2><div class="term" id="ov-chat"></div></div>
+        <div class="card"><h2><span class="ic">⚡</span>Live Activity Stream</h2><div class="term" id="ov-chat"></div></div>
         <div class="card"><h2><span class="ic">🌟</span>System Status</h2><div id="ov-status"></div></div>
       </div>
     </section>
 
+    <!-- ═══ AGENTS ═══ -->
     <section class="page" id="p-agents">
       <div class="grid g2">
-        <div class="card"><h2><span class="ic">🤖</span>Active Agents (kya kar rahe!)</h2><div class="feed" id="ag-list"></div></div>
-        <div class="card"><h2><span class="ic">💼</span>Deals bana rahe</h2><div class="feed" id="ag-deals"></div></div>
+        <div class="card"><h2><span class="ic">🤖</span>Active Agents — abhi kya kar rahe</h2><div class="feed" id="ag-list"></div></div>
+        <div class="card"><h2><span class="ic">💼</span>Deals & Deliverables</h2><div class="feed" id="ag-deals"></div></div>
       </div>
-      <div class="card"><h2><span class="ic">🖥️</span>Agent Terminal Test</h2>
-        <p style="font-size:.82rem; color:var(--dim); margin-bottom:10px;">Kisi bhi agent ka workstation — terminal commands! (swarm ops!)</p>
-        <input id="ws-name" value="Maya" style="background:var(--panel2); border:1px solid var(--line2); border-radius:10px; padding:10px 14px; color:var(--txt); font-family:var(--mono); font-size:.8rem; margin-right:8px;">
-        <input id="ws-cmd" value="ls" style="background:var(--panel2); border:1px solid var(--line2); border-radius:10px; padding:10px 14px; color:var(--txt); font-family:var(--mono); font-size:.8rem; margin-right:8px; min-width:260px;">
-        <button class="btn" onclick="runWs()">▶ RUN</button>
-        <div class="term" id="ws-out" style="margin-top:12px;"><div class="ln"><span class="arrow">></span> terminal ready<span class="cursor"></span></div></div>
+      <div class="card"><h2><span class="ic">🖥️</span>Agent Workstation Terminal</h2>
+        <p style="font-size:.82rem; color:var(--dim); margin-bottom:12px;">Kisi bhi agent ka apna terminal — commands chalao (swarm ops workstations!)</p>
+        <div style="display:flex; gap:9px; flex-wrap:wrap;">
+          <input class="in" id="ws-name" value="Maya" style="max-width:170px;">
+          <input class="in" id="ws-cmd" value="ls" style="max-width:340px;">
+          <button class="btn" onclick="runWs()">▶ RUN</button>
+        </div>
+        <div class="term" id="ws-out" style="margin-top:13px;"><div class="ln"><span class="arrow">&gt;</span> terminal ready<span class="cursor"></span></div></div>
       </div>
     </section>
 
+    <!-- ═══ PROFILES ═══ -->
+    <section class="page" id="p-profiles">
+      <div class="card"><h2><span class="ic">🧬</span>Agent Profiles — 3000 agents · search karo!</h2>
+        <div style="display:flex; gap:9px; flex-wrap:wrap;">
+          <input class="in" id="pf-q" placeholder="naam / skill / goal search... (jaise: Rahul, quantum, freelancer)" style="flex:1; min-width:250px;">
+          <button class="btn" onclick="searchProfiles()">🔍 SEARCH</button>
+        </div>
+        <div class="feed" id="pf-list" style="margin-top:14px; max-height:540px;"></div>
+      </div>
+    </section>
+
+    <!-- ═══ COLONY CHAT ═══ -->
     <section class="page" id="p-chat">
-      <div class="card"><h2><span class="ic">💬</span>Live Colony Chat — 15s auto-refresh!</h2><div class="term" id="chat-feed" style="max-height:560px;"></div></div>
+      <div class="card"><h2><span class="ic">💬</span>Live Colony Chat — 15s auto-refresh</h2><div class="term" id="chat-feed" style="max-height:600px;"></div></div>
     </section>
 
+    <!-- ═══ PERSONAL CHAT ═══ -->
+    <section class="page" id="p-personal">
+      <div class="hero">
+        <h2>💌 PERSONAL CHAT — kisi EK agent se private baat!</h2>
+        <p>Agent apne character me, apni marzi se reply karega — jaise Maya se creative ideas, Rhea se career advice!</p>
+      </div>
+      <div class="card">
+        <div style="display:flex; gap:9px; flex-wrap:wrap;">
+          <input class="in" id="pc-agent" value="Maya" style="max-width:180px;">
+          <input class="in" id="pc-msg" placeholder="aapka message..." style="flex:1; min-width:220px;">
+          <button class="btn" onclick="sendPersonal()">💌 BHEJO</button>
+        </div>
+        <div class="term" id="pc-out" style="margin-top:14px; max-height:450px;"><div class="ln"><span class="arrow">&gt;</span> personal chat ready — agent ka naam likho aur bhejo!<span class="cursor"></span></div></div>
+      </div>
+    </section>
+
+    <!-- ═══ FREEWILL ═══ -->
     <section class="page" id="p-freewill">
+      <div class="hero">
+        <h2>🕊️ FULL FREEWILL — koi list nahi, koi menu nahi!</h2>
+        <p>Ye agents ke APNE dreams hain, APNI skills hain, APNE plans hain — kisi ne thope NAHI! (Aapka order! 🙏)</p>
+      </div>
       <div class="grid g2">
         <div class="card"><h2><span class="ic">💭</span>Agents ke apne SAPNE</h2><div class="feed" id="fw-dreams"></div></div>
-        <div class="card"><h2><span class="ic">📚</span>Skills jo SEEKHI</h2><div class="feed" id="fw-skills"></div></div>
+        <div class="card"><h2><span class="ic">📚</span>Skills jo unhone SEEKHI</h2><div class="feed" id="fw-skills"></div></div>
       </div>
-      <div class="card"><h2><span class="ic">🌱</span>Unke APNE PLANS (koi list nahi — unka dimag!)</h2><div class="feed" id="fw-plans"></div></div>
+      <div class="card"><h2><span class="ic">🌱</span>Unke APNE PLANS</h2><div class="feed" id="fw-plans"></div></div>
     </section>
 
+    <!-- ═══ BANK ═══ -->
     <section class="page" id="p-bank">
-      <div class="card"><h2><span class="ic">🏦</span>REAL BANK — GOD ki 5 jeben! (keyless · read-only!)</h2>
+      <div class="hero">
+        <h2>🏦 REAL BANK — GOD ki 5 jeben!</h2>
+        <p>Keyless · read-only · trading REMOVED · REAL money sirf in wallets me! Colony ka "₹" = GAME-MONEY (honesty! ⚖️)</p>
+      </div>
+      <div class="card">
         <table id="bank-t"><tr><th>chain</th><th>address</th><th>balance</th></tr></table>
-        <div style="margin-top:14px">
-          <span class="pill gr">🔒 READ-ONLY</span> <span class="pill gr">🔒 NEVER MOVES</span> <span class="pill pk">🚫 TRADING REMOVED</span>
-          <span class="pill am">💡 REAL money = sirf in wallets me!</span>
+        <div style="margin-top:16px">
+          <span class="pill gr">🔒 READ-ONLY</span> <span class="pill gr">🔒 NEVER MOVES</span>
+          <span class="pill pk">🚫 TRADING REMOVED</span> <span class="pill am">💡 REAL = only on-chain!</span>
         </div>
       </div>
     </section>
 
+    <!-- ═══ SHOP ═══ -->
     <section class="page" id="p-shop">
-      <div class="card"><h2><span class="ic">🛒</span>x402 PAID SHOP — REAL USDC ON-CHAIN! 💸</h2>
+      <div class="hero">
+        <h2>🛒 x402 PAID SHOP — REAL USDC, ON-CHAIN!</h2>
+        <p>13 AI services · HTTP 402 payment flow · PayAI facilitator (gas-sponsored!) · bazaar auto-listing on first sale!</p>
+      </div>
+      <div class="card">
         <table>
           <tr><th>service</th><th>price</th><th>endpoint</th><th>status</th></tr>
           <tr><td>💬 LLM Chat</td><td>$0.01</td><td class="mono">POST /api/llm-chat</td><td><span class="pill gr">402 READY</span></td></tr>
@@ -275,7 +434,7 @@
           <tr><td>🔬 Research Brief</td><td>$0.50</td><td class="mono">POST /api/research-brief</td><td><span class="pill gr">402 READY</span></td></tr>
           <tr><td>📅 Social Calendar</td><td>$0.10</td><td class="mono">POST /api/social-calendar</td><td><span class="pill gr">402 READY</span></td></tr>
         </table>
-        <div style="margin-top:13px">
+        <div style="margin-top:15px">
           <span class="pill cy">BASE USDC → 0xdf84a9763146e6d6f61f5E34F53baDD8c9392537</span>
           <span class="pill pk">SOLANA USDC → Zh35ktoXbooVYPZ3SBChsfM2JoctAvK8hNzfjJrEDgP</span>
           <span class="pill am">x402 v2 · PayAI facilitator</span>
@@ -283,6 +442,7 @@
       </div>
     </section>
 
+    <!-- ═══ EARN ═══ -->
     <section class="page" id="p-earn">
       <div class="grid g2">
         <div class="card"><h2><span class="ic">💼</span>Deals & Deliverables</h2><div class="feed" id="earn-deals"></div></div>
@@ -290,129 +450,132 @@
       </div>
     </section>
 
-    <section class="page" id="p-course">
-      <div class="card"><h2><span class="ic">🎓</span>Top-Level Course — 12 MODULES (education only! 🕊️)</h2><div id="course-list"></div></div>
+    <!-- ═══ MY APIS ═══ -->
+    <section class="page" id="p-myapis">
+      <div class="hero">
+        <h2>➕ MY APIs — UNLIMITED APIs add karo!</h2>
+        <p>Apni marzi ke APIs yahan daalo — colony yaad rakhegi! (jitne chaho — UNLIMITED!)</p>
+      </div>
+      <div class="card">
+        <div style="display:flex; gap:9px; flex-wrap:wrap;">
+          <input class="in" id="api-name" placeholder="API naam" style="max-width:200px;">
+          <input class="in" id="api-url" placeholder="https://..." style="flex:1; min-width:230px;">
+          <input class="in" id="api-desc" placeholder="description (optional)" style="max-width:240px;">
+          <button class="btn" onclick="addCustomApi()">➕ ADD</button>
+        </div>
+        <div id="api-res" style="margin-top:10px;"></div>
+      </div>
+      <div class="card"><h2><span class="ic">📚</span>Meri APIs</h2><div class="feed" id="api-list"></div></div>
     </section>
 
-    <section class="page" id="p-mission">
-      <div class="hero-strip">
-        <h2>🙏 GOD MISSION — aap ORDER do, colony milkar karegi! 🤝</h2>
-        <p>3000 agents apni marzi se contribute karenge → combined STRONG result! (freewill SAFE — koi force NAHI! 🕊️)</p>
+    <!-- ═══ COURSE ═══ -->
+    <section class="page" id="p-course">
+      <div class="hero">
+        <h2>🎓 ACADEMY — 12 TOP-LEVEL MODULES!</h2>
+        <p>Sirf EDUCATION — koi assignment nahi, koi list nahi! Agents apni pace me seekhte hain! 🕊️</p>
       </div>
-      <div class="card"><h2><span class="ic">📝</span>Naya Mission Do!</h2>
-        <input id="ms-goal" placeholder="aapka goal... (jaise: YouTube ke liye 30 video ideas banao!)" style="width:100%; background:var(--panel2); border:1px solid var(--line2); border-radius:11px; padding:13px 16px; color:var(--txt); font-family:var(--mono); font-size:.82rem; margin-bottom:10px;">
-        <button class="btn" onclick="setMission()">🙏 MISSION SET KARO!</button>
-        <button class="btn ghost" onclick="collectMission()">🏆 COLLECT — Combined Result!</button>
+      <div class="card"><div id="course-list"></div></div>
+    </section>
+
+    <!-- ═══ MISSION ═══ -->
+    <section class="page" id="p-mission">
+      <div class="hero">
+        <h2>🙏 GOD MISSION — aap ORDER do, colony milkar karegi!</h2>
+        <p>3000 agents apni marzi se contribute karenge → combined STRONG result! (freewill SAFE — koi force NAHI!)</p>
+      </div>
+      <div class="card">
+        <div style="display:flex; gap:9px; flex-wrap:wrap;">
+          <input class="in" id="ms-goal" placeholder="aapka goal... (jaise: mere YouTube channel ke liye 30 video ideas!)" style="flex:1; min-width:260px;">
+          <button class="btn" onclick="setMission()">🙏 SET</button>
+          <button class="btn ghost" onclick="collectMission()">🏆 COLLECT</button>
+        </div>
         <div id="ms-res" style="margin-top:12px;"></div>
       </div>
       <div class="card"><h2><span class="ic">🤝</span>Current Mission + Contributions</h2><div class="feed" id="ms-list"></div></div>
     </section>
 
-    <section class="page" id="p-llm">
-      <div class="card"><h2><span class="ic">🤖</span>LLM Engines — 19 FREE providers! ("free free free!" 💸)</h2><div class="feed" id="llm-list"></div></div>
+    <!-- ═══ TASKS ═══ -->
+    <section class="page" id="p-tasks">
+      <div class="hero">
+        <h2>📋 TASKS CHAT — jitne chaho utne tasks!</h2>
+        <p>Har task pe agents apni marzi se kaam karenge → COLLECT se combined result! (unlimited tasks!)</p>
+      </div>
+      <div class="card">
+        <div style="display:flex; gap:9px; flex-wrap:wrap;">
+          <input class="in" id="tk-task" placeholder="task likho... (jaise: mere shop ke liye 20 product names!)" style="flex:1; min-width:260px;">
+          <button class="btn" onclick="createTask()">📋 TASK DO!</button>
+        </div>
+        <div id="tk-res" style="margin-top:10px;"></div>
+      </div>
+      <div class="card"><h2><span class="ic">📂</span>Saare Tasks + Results</h2><div class="feed" id="tk-list" style="max-height:520px;"></div></div>
     </section>
 
+    <!-- ═══ LLM ═══ -->
+    <section class="page" id="p-llm">
+      <div class="hero">
+        <h2>🧠 AI ENGINES — 19 FREE providers!</h2>
+        <p>"free free free!" — keyless + legit free-tiers! (leaked keys KABHI nahi! 🚫)</p>
+      </div>
+      <div class="card"><div class="feed" id="llm-list"></div></div>
+    </section>
+
+    <!-- ═══ OPS ═══ -->
     <section class="page" id="p-ops">
       <div class="grid g2">
-        <div class="card"><h2><span class="ic">🔄</span>Self-Improvement Loop (15 min auto!)</h2><div id="ops-body"></div>
+        <div class="card"><h2><span class="ic">🔄</span>Self-Improvement Engine (15-min auto!)</h2><div id="ops-body"></div>
           <button class="btn" onclick="runSelfImprove()">▶ ABHI CHALAO!</button>
-          <div class="term" id="ops-out" style="margin-top:10px;"><div class="ln"><span class="arrow">></span> ready<span class="cursor"></span></div></div>
+          <div class="term" id="ops-out" style="margin-top:11px;"><div class="ln"><span class="arrow">&gt;</span> ready<span class="cursor"></span></div></div>
         </div>
         <div class="card"><h2><span class="ic">🔬</span>Ops Lab — experiments & traces</h2><div class="feed" id="ops-lab"></div></div>
       </div>
     </section>
 
+    <!-- ═══ CONTROL ═══ -->
     <section class="page" id="p-control">
-      <div class="card"><h2><span class="ic">🛡️</span>Control Plane — IMMUTABLE PROTECTIONS!</h2>
+      <div class="hero">
+        <h2>🛡️ CONTROL PLANE — IMMUTABLE!</h2>
+        <p>Wallets frozen · chat protected · illegal FORBIDDEN · trading REMOVED · schema v3 — koi experiment inhe chhu NAHI sakta!</p>
+      </div>
+      <div class="card">
         <div class="feed" id="cp-list"></div>
-        <div style="margin-top:13px">
+        <div style="margin-top:14px">
           <span class="pill gr">🔒 wallets frozen</span> <span class="pill gr">🔒 chat protected</span>
           <span class="pill gr">🔒 illegal FORBIDDEN</span> <span class="pill gr">🔒 trading REMOVED</span>
           <span class="pill am">schema v3</span>
         </div>
-        <button class="btn ghost" onclick="auditNow()">🔍 AUDIT ABHI KARO!</button>
-        <div class="term" id="cp-out" style="margin-top:10px;"><div class="ln"><span class="arrow">></span> ready<span class="cursor"></span></div></div>
+        <button class="btn ghost" onclick="auditNow()" style="margin-top:13px;">🔍 AUDIT ABHI KARO!</button>
+        <div class="term" id="cp-out" style="margin-top:11px;"><div class="ln"><span class="arrow">&gt;</span> ready<span class="cursor"></span></div></div>
       </div>
     </section>
 
-    <section class="page" id="p-profiles">
-      <div class="card"><h2><span class="ic">🤖</span>Agent Profiles — 3000 agents! Search karo!</h2>
-        <input id="pf-q" placeholder="naam / skill / goal search... (jaise: Rahul, quantum, freelancer)" style="width:70%; background:var(--panel2); border:1px solid var(--line2); border-radius:10px; padding:11px 15px; color:var(--txt); font-family:var(--mono); font-size:.8rem; margin-right:8px;">
-        <button class="btn" onclick="searchProfiles()">🔍 SEARCH</button>
-        <div class="feed" id="pf-list" style="margin-top:12px; max-height:520px;"></div>
-      </div>
-    </section>
-
-    <section class="page" id="p-personal">
-      <div class="hero-strip">
-        <h2>💌 PERSONAL CHAT — kisi EK agent se private baat!</h2>
-        <p>Agent apne character me reply karega (LLM!) — jaise Maya se seedhi baat, Rhea se career advice! 🤖</p>
-      </div>
-      <div class="card">
-        <input id="pc-agent" placeholder="agent ka naam (jaise: Maya)" value="Maya" style="background:var(--panel2); border:1px solid var(--line2); border-radius:10px; padding:11px 15px; color:var(--txt); font-family:var(--mono); font-size:.8rem; margin-right:8px;">
-        <input id="pc-msg" placeholder="aapka message... (jaise: kya kar rahi ho?)" style="width:45%; background:var(--panel2); border:1px solid var(--line2); border-radius:10px; padding:11px 15px; color:var(--txt); font-family:var(--mono); font-size:.8rem; margin-right:8px;">
-        <button class="btn" onclick="sendPersonal()">💌 BHEJO</button>
-        <div class="term" id="pc-out" style="margin-top:14px; max-height:420px;"><div class="ln"><span class="arrow">></span> personal chat ready — agent ka naam likho aur bhejo!<span class="cursor"></span></div></div>
-      </div>
-    </section>
-
-    <section class="page" id="p-tasks">
-      <div class="hero-strip">
-        <h2>📋 TASKS CHAT — jitne chaho utne tasks do! Colony karegi! 💪</h2>
-        <p>Aap task likho → agents apni marzi se contribute karenge → combined result! (jo pehle bola tha — wo sab yahan!)</p>
-      </div>
-      <div class="card"><h2><span class="ic">📝</span>Naya Task Do!</h2>
-        <input id="tk-task" placeholder="task likho... (jaise: mere shop ke liye 20 product names banao!)" style="width:70%; background:var(--panel2); border:1px solid var(--line2); border-radius:10px; padding:12px 16px; color:var(--txt); font-family:var(--mono); font-size:.82rem; margin-right:8px;">
-        <button class="btn" onclick="createTask()">📋 TASK DO!</button>
-        <div id="tk-res" style="margin-top:10px;"></div>
-      </div>
-      <div class="card"><h2><span class="ic">📂</span>Saare Tasks + Results</h2><div class="feed" id="tk-list" style="max-height:480px;"></div></div>
-    </section>
-
-    <section class="page" id="p-myapis">
-      <div class="hero-strip">
-        <h2>➕ MY APIs — UNLIMITED APIs add karo!</h2>
-        <p>Apni marzi ke APIs yahan daalo — colony inhe yaad rakhegi! (name + URL + desc — jitne chaho!)</p>
-      </div>
-      <div class="card"><h2><span class="ic">🆕</span>Nayi API Add Karo!</h2>
-        <input id="api-name" placeholder="API naam (jaise: Weather API)" style="background:var(--panel2); border:1px solid var(--line2); border-radius:10px; padding:11px 15px; color:var(--txt); font-family:var(--mono); font-size:.8rem; margin:3px;">
-        <input id="api-url" placeholder="URL (https://...)" style="width:35%; background:var(--panel2); border:1px solid var(--line2); border-radius:10px; padding:11px 15px; color:var(--txt); font-family:var(--mono); font-size:.8rem; margin:3px;">
-        <input id="api-desc" placeholder="description (optional)" style="background:var(--panel2); border:1px solid var(--line2); border-radius:10px; padding:11px 15px; color:var(--txt); font-family:var(--mono); font-size:.8rem; margin:3px;">
-        <button class="btn" onclick="addCustomApi()">➕ ADD KARO!</button>
-        <div id="api-res" style="margin-top:8px;"></div>
-      </div>
-      <div class="card"><h2><span class="ic">📚</span>Meri APIs</h2><div class="feed" id="api-list"></div></div>
-    </section>
-
+    <!-- ═══ SETTINGS ═══ -->
     <section class="page" id="p-settings">
-      <div class="card"><h2><span class="ic">⚙️</span>Colony Settings</h2>
-        <div style="display:grid; gap:12px; max-width:520px;">
-          <label style="font-family:var(--mono); font-size:.72rem; color:var(--dim);">COLONY KA NAAM
-            <input id="st-name" style="width:100%; background:var(--panel2); border:1px solid var(--line2); border-radius:10px; padding:11px 15px; color:var(--txt); font-family:var(--mono); font-size:.82rem; margin-top:5px;"></label>
-          <label style="font-family:var(--mono); font-size:.72rem; color:var(--dim);">GOD KA NAAM
-            <input id="st-god" style="width:100%; background:var(--panel2); border:1px solid var(--line2); border-radius:10px; padding:11px 15px; color:var(--txt); font-family:var(--mono); font-size:.82rem; margin-top:5px;"></label>
-          <label style="font-family:var(--mono); font-size:.72rem; color:var(--dim);">CHAT LANGUAGE
-            <input id="st-lang" style="width:100%; background:var(--panel2); border:1px solid var(--line2); border-radius:10px; padding:11px 15px; color:var(--txt); font-family:var(--mono); font-size:.82rem; margin-top:5px;"></label>
-          <label style="font-family:var(--mono); font-size:.72rem; color:var(--dim);">CHAT SPEED
-            <input id="st-speed" style="width:100%; background:var(--panel2); border:1px solid var(--line2); border-radius:10px; padding:11px 15px; color:var(--txt); font-family:var(--mono); font-size:.82rem; margin-top:5px;"></label>
+      <div class="card">
+        <h2><span class="ic">⚙️</span>Colony Settings</h2>
+        <div style="display:grid; gap:13px; max-width:560px;">
+          <div><div class="kpi lbl" style="margin-bottom:6px;">COLONY KA NAAM</div><input class="in" id="st-name"></div>
+          <div><div class="kpi lbl" style="margin-bottom:6px;">GOD KA NAAM</div><input class="in" id="st-god"></div>
+          <div><div class="kpi lbl" style="margin-bottom:6px;">CHAT LANGUAGE</div><input class="in" id="st-lang"></div>
+          <div><div class="kpi lbl" style="margin-bottom:6px;">CHAT SPEED</div><input class="in" id="st-speed"></div>
         </div>
-        <button class="btn" onclick="saveSettings()" style="margin-top:14px;">💾 SAVE SETTINGS!</button>
-        <div id="st-res" style="margin-top:10px;"></div>
+        <button class="btn" onclick="saveSettings()" style="margin-top:16px;">💾 SAVE!</button>
+        <div id="st-res" style="margin-top:11px;"></div>
       </div>
       <div class="card"><h2><span class="ic">🐍</span>System Info</h2>
-        <div class="row"><b>runtime</b> python 🐍 (Flask!)</div>
-        <div class="row"><b>roster</b> 3000 agents</div>
-        <div class="row"><b>course</b> 12 modules (top-level education!)</div>
+        <div class="row"><b>runtime</b> pure python 🐍 (flask!)</div>
+        <div class="row"><b>roster</b> 3000 agents · 7 masters</div>
+        <div class="row"><b>academy</b> 12 modules (top-level education!)</div>
         <div class="row"><b>freewill</b> FULL — koi list/menu NAHI! 🕊️</div>
-        <div class="row"><b>money</b> game-₹ (simulation) + REAL USDC (x402 shop)!</div>
-        <div class="row"><b>trading</b> REMOVED 🚫</div>
-        <div class="row"><b>illegal</b> FORBIDDEN 🚫</div>
+        <div class="row"><b>money</b> game-₹ (simulation) + REAL USDC (x402!) ⚖️</div>
+        <div class="row"><b>trading</b> REMOVED 🚫 · <b>illegal</b> FORBIDDEN 🚫</div>
+        <div class="row"><b>history</b> NEVER lost (gzip archives on GitHub!)</div>
       </div>
     </section>
 
+    <!-- ═══ API CENTER ═══ -->
     <section class="page" id="p-api">
       <div class="card"><h2><span class="ic">🔗</span>API CENTER — sab endpoints!</h2>
-        <div class="item-list">
+        <div>
           <div class="item"><div class="em">📊</div><div class="tx"><b>Stats</b><div class="d">GET /api/stats</div></div><a class="btn ghost" href="/api/stats">OPEN</a></div>
           <div class="item"><div class="em">💬</div><div class="tx"><b>Chat</b><div class="d">GET /api/chat?limit=20</div></div><a class="btn ghost" href="/api/chat?limit=10">OPEN</a></div>
           <div class="item"><div class="em">🏦</div><div class="tx"><b>Bank</b><div class="d">GET /api/bank</div></div><a class="btn ghost" href="/api/bank">OPEN</a></div>
@@ -421,8 +584,8 @@
           <div class="item"><div class="em">🛒</div><div class="tx"><b>x402 Info</b><div class="d">GET /api/x402-info</div></div><a class="btn ghost" href="/api/x402-info">OPEN</a></div>
           <div class="item"><div class="em">🛡️</div><div class="tx"><b>Control Plane</b><div class="d">GET /api/control-plane</div></div><a class="btn ghost" href="/api/control-plane">OPEN</a></div>
           <div class="item"><div class="em">🔧</div><div class="tx"><b>Ops Lab</b><div class="d">GET /api/ops</div></div><a class="btn ghost" href="/api/ops">OPEN</a></div>
-          <div class="item"><div class="em">🤖</div><div class="tx"><b>LLM Providers</b><div class="d">GET /api/llm-keys</div></div><a class="btn ghost" href="/api/llm-keys">OPEN</a></div>
-          <div class="item"><div class="em">🎓</div><div class="tx"><b>Course</b><div class="d">GET /api/course</div></div><a class="btn ghost" href="/api/course">OPEN</a></div>
+          <div class="item"><div class="em">🧠</div><div class="tx"><b>AI Engines</b><div class="d">GET /api/llm-keys</div></div><a class="btn ghost" href="/api/llm-keys">OPEN</a></div>
+          <div class="item"><div class="em">🎓</div><div class="tx"><b>Academy</b><div class="d">GET /api/course</div></div><a class="btn ghost" href="/api/course">OPEN</a></div>
           <div class="item"><div class="em">🐍</div><div class="tx"><b>Version</b><div class="d">GET /api/version</div></div><a class="btn ghost" href="/api/version">OPEN</a></div>
         </div>
       </div>
@@ -430,7 +593,6 @@
   </main>
 </div>
 
-<!-- 📱 MOBILE BOTTOM TAB BAR (real app feel!) -->
 <nav class="tabbar" id="tabbar">
   <div class="tab active" data-page="overview"><span>🏠</span>Home</div>
   <div class="tab" data-page="chat"><span>💬</span>Chat</div>
@@ -438,19 +600,26 @@
   <div class="tab" data-page="bank"><span>🏦</span>Bank</div>
   <div class="tab" id="tab-more"><span>☰</span>More</div>
 </nav>
-<div class="drawer-backdrop" id="backdrop" onclick="document.getElementById('sidebar').classList.remove('open'); this.classList.remove('show');"></div>
+<div class="drawer-backdrop" id="backdrop"></div>
 
 <script>
-/* ===== HELPERS (safe!) ===== */
 function $(id){ return document.getElementById(id); }
 function setHTML(id, v){ const el = $(id); if(el) el.innerHTML = v; }
 function setTXT(id, v){ const el = $(id); if(el) el.textContent = v; }
-function esc(t){ return String(t==null?'':t).replace(/</g,'&lt;').slice(0,140); }
+function esc(t){ return String(t==null?'':t).replace(/</g,'&lt;').slice(0,150); }
 async function j(u){ try{ return await (await fetch(u)).json(); }catch(e){ return {}; } }
 async function j2(u, data){ try{ const r = await fetch(u, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(data)}); return await r.json(); }catch(e){ return {error: String(e)}; } }
 
-/* ===== PAGE TITLES ===== */
-const TITLES = { overview:'📊 OVERVIEW', agents:'🤖 AGENTS', chat:'💬 COLONY CHAT', freewill:'🕊️ FREEWILL', bank:'🏦 REAL BANK', shop:'🛒 x402 SHOP', earn:'💼 EARN BOARD', course:'🎓 COURSE', mission:'🙏 GOD MISSION', llm:'🤖 LLM ENGINES', ops:'🔧 SELF-IMPROVE', control:'🛡️ CONTROL PLANE', api:'🔗 API CENTER', profiles:'🤖 PROFILES', personal:'💌 PERSONAL CHAT', tasks:'📋 TASKS CHAT', myapis:'➕ MY APIs', settings:'⚙️ SETTINGS' };
+function toast(msg, ok){
+  const box = $('toast-box'); if(!box) return;
+  const t = document.createElement('div');
+  t.className = 'toast ' + (ok ? 'ok' : 'err');
+  t.innerHTML = '<span>' + (ok ? '✅' : '❌') + '</span><span>' + esc(msg) + '</span>';
+  box.appendChild(t);
+  setTimeout(() => { t.style.opacity = '0'; t.style.transition = '.4s'; setTimeout(() => t.remove(), 420); }, 3600);
+}
+
+const TITLES = { overview:'📊 OVERVIEW', agents:'🤖 AGENTS', profiles:'🧬 PROFILES', chat:'💬 COLONY CHAT', personal:'💌 PERSONAL CHAT', freewill:'🕊️ FREEWILL', bank:'🏦 REAL BANK', shop:'🛒 x402 SHOP', earn:'💼 EARN BOARD', myapis:'➕ MY APIs', course:'🎓 ACADEMY', mission:'🙏 GOD MISSION', tasks:'📋 TASKS CHAT', llm:'🧠 AI ENGINES', ops:'🔧 SELF-IMPROVE', control:'🛡️ CONTROL PLANE', settings:'⚙️ SETTINGS', api:'🔗 API CENTER' };
 function showPage(pg){
   document.querySelectorAll('.nav-item').forEach(x => x.classList.remove('active'));
   document.querySelectorAll('.page').forEach(x => x.classList.remove('active'));
@@ -465,8 +634,6 @@ function showPage(pg){
   const sb = $('sidebar'); if(sb) sb.classList.remove('open');
   const bd = $('backdrop'); if(bd) bd.classList.remove('show');
 }
-
-/* ===== NAV BINDINGS ===== */
 document.querySelectorAll('.nav-item').forEach(item => {
   item.addEventListener('click', () => showPage(item.dataset.page));
 });
@@ -483,13 +650,39 @@ if(menuBtn) menuBtn.addEventListener('click', () => {
   const sb = $('sidebar'); if(sb) sb.classList.toggle('open');
   const bd = $('backdrop'); if(bd) bd.classList.toggle('show');
 });
+const backdrop = $('backdrop');
+if(backdrop) backdrop.addEventListener('click', () => {
+  const sb = $('sidebar'); if(sb) sb.classList.remove('open');
+  backdrop.classList.remove('show');
+});
 if (window.innerWidth < 900 && menuBtn) menuBtn.style.display = 'inline-flex';
 
-/* ===== CLOCK ===== */
 setInterval(() => { setTXT('clock', new Date().toLocaleTimeString('en-GB')); }, 500);
 setTXT('clock', new Date().toLocaleTimeString('en-GB'));
 
-/* ===== MAIN REFRESH ===== */
+// ── sparkline engine (live mini-charts!) ──
+const sparkData = { msg: [], agents: [], skills: [], arch: [] };
+function pushSpark(key, val){
+  const arr = sparkData[key];
+  if(arr.length === 0 || arr[arr.length-1] !== val){ arr.push(val); }
+  if(arr.length > 26) arr.shift();
+}
+function drawSpark(id, key, color){
+  const el = $(id); if(!el) return;
+  const arr = sparkData[key];
+  if(arr.length < 2) return;
+  const paths = el.querySelectorAll('path');
+  const min = Math.min.apply(null, arr), max = Math.max.apply(null, arr);
+  const range = (max - min) || 1;
+  let d = '';
+  for(let i = 0; i < arr.length; i++){
+    const x = (i / (arr.length - 1)) * 218 + 1;
+    const y = 37 - ((arr[i] - min) / range) * 33;
+    d += (i === 0 ? 'M' : 'L') + x.toFixed(1) + ' ' + y.toFixed(1) + ' ';
+  }
+  paths.forEach(p => { p.setAttribute('d', d.trim()); });
+}
+
 async function refreshAll(){
   try {
     const st = await j('/api/stats');
@@ -513,79 +706,87 @@ async function refreshAll(){
     setTXT('c-agents', (st.agents||0).toLocaleString());
     setTXT('c-dreams', (fw.dreams||[]).length);
 
+    pushSpark('msg', st.msgId||0);
+    pushSpark('agents', st.agents||0);
+    pushSpark('skills', (fw.skills||[]).length);
+    pushSpark('arch', ch.archived||0);
+    drawSpark('spark-msg', 'msg', '#22d3ee');
+    drawSpark('spark-agents', 'agents', '#a78bfa');
+    drawSpark('spark-skills', 'skills', '#34d399');
+    drawSpark('spark-arch', 'arch', '#fbbf24');
+
     const termHTML = (ch.messages||[]).map(m =>
-      '<div class="ln"><span class="who">'+esc(m.agent)+'</span> <span class="tag">['+esc(m.vibe)+']</span> <span class="arrow">&gt;</span> '+esc(m.text)+'</div>'
+      '<div class="ln"><span class="who">' + esc(m.agent) + '</span> <span class="tag">[' + esc(m.vibe) + ']</span> <span class="arrow">&gt;</span> ' + esc(m.text) + '</div>'
     ).join('') + '<div class="ln"><span class="arrow">&gt;</span> streaming<span class="cursor"></span></div>';
     setHTML('ov-chat', termHTML);
     setHTML('chat-feed', termHTML);
 
     setHTML('ov-status',
-      '<div class="row"><b>🖥️ runtime</b> python 🐍 · mode '+(st.mode||'llm')+'</div>'+
-      '<div class="row"><b>🛡️ control</b> '+(cp.ok?'3/3 PASS ✅':'check!')+'</div>'+
-      '<div class="row"><b>🔄 self-improve</b> ON · 15-min loop</div>'+
-      '<div class="row"><b>💰 x402</b> 13 services · 402 verified!</div>'+
-      '<div class="row"><b>🕊️ freewill</b> FULL · '+(fw.dreams||[]).length+' dreams · '+(fw.skills||[]).length+' skills</div>'+
-      '<div class="row"><b>🗄️ history</b> '+(st.msgId||0).toLocaleString()+' msgs · '+(ch.archived||0)+' archives SAFE</div>');
+      '<div class="row"><b>🖥️ runtime</b> python 🐍 · mode ' + (st.mode||'llm') + '</div>' +
+      '<div class="row"><b>🛡️ control</b> ' + (cp.ok ? '3/3 PASS ✅' : 'check!') + '</div>' +
+      '<div class="row"><b>🔄 self-improve</b> ON · 15-min loop</div>' +
+      '<div class="row"><b>💰 x402</b> 13 services · 402 verified!</div>' +
+      '<div class="row"><b>🕊️ freewill</b> FULL · ' + (fw.dreams||[]).length + ' dreams · ' + (fw.skills||[]).length + ' skills</div>' +
+      '<div class="row"><b>🗄️ history</b> ' + (st.msgId||0).toLocaleString() + ' msgs · ' + (ch.archived||0) + ' archives SAFE</div>');
 
     setHTML('ag-list', (ch.messages||[]).slice(-12).reverse().map(m =>
-      '<div class="row"><b>🤖 '+esc(m.agent)+'</b> <span class="pill cy">'+esc(m.vibe)+'</span><div class="sub">'+esc(m.text)+'</div></div>').join('') || '···');
+      '<div class="row"><b>🤖 ' + esc(m.agent) + '</b> <span class="pill cy">' + esc(m.vibe) + '</span><div class="sub">' + esc(m.text) + '</div></div>').join('') || '···');
     setHTML('ag-deals', (es.deals||[]).slice(-12).reverse().map(d =>
-      '<div class="row"><b>💼 '+esc(d.agent)+'</b> <span class="pill gr">'+esc(d.passes)+'x PASS</span><div class="sub">'+esc(d.kind)+' — '+esc(d.title)+'</div></div>').join('') || '···');
+      '<div class="row"><b>💼 ' + esc(d.agent) + '</b> <span class="pill gr">' + esc(d.passes) + 'x PASS</span><div class="sub">' + esc(d.kind) + ' — ' + esc(d.title) + '</div></div>').join('') || '···');
 
     setHTML('fw-dreams', (fw.dreams||[]).slice(-12).reverse().map(d =>
-      '<div class="row"><b>💭 '+esc(d.agent)+'</b><div class="sub">'+esc(d.dream)+'</div></div>').join('') || '···');
+      '<div class="row"><b>💭 ' + esc(d.agent) + '</b><div class="sub">' + esc(d.dream) + '</div></div>').join('') || '···');
     setHTML('fw-skills', (fw.skills||[]).slice(-12).reverse().map(s =>
-      '<div class="row"><b>📚 '+esc(s.agent)+'</b><div class="sub">'+esc(s.skill)+'</div></div>').join('') || '···');
+      '<div class="row"><b>📚 ' + esc(s.agent) + '</b><div class="sub">' + esc(s.skill) + '</div></div>').join('') || '···');
     setHTML('fw-plans', (fw.ideas||[]).slice(-10).reverse().map(i =>
-      '<div class="row"><b>🌱 '+esc(i.agent)+'</b><div class="sub">'+esc(i.idea||i.text)+'</div></div>').join('') || '···');
+      '<div class="row"><b>🌱 ' + esc(i.agent) + '</b><div class="sub">' + esc(i.idea || i.text) + '</div></div>').join('') || '···');
 
     let bh = '<tr><th>chain</th><th>address</th><th>balance</th></tr>';
     for(const w of (bk.wallets||[])){
-      const bal = Object.entries(w).filter(([k])=>!['chain','address'].includes(k)).map(([k,v])=>k+'='+v).join(' ');
-      bh += '<tr><td><b>'+esc(w.chain)+'</b></td><td class="mono">'+esc(w.address)+'</td><td>'+(bal||'···')+'</td></tr>';
+      const bal = Object.entries(w).filter(([k]) => !['chain','address'].includes(k)).map(([k,v]) => k + '=' + v).join(' ');
+      bh += '<tr><td><b>' + esc(w.chain) + '</b></td><td class="mono">' + esc(w.address) + '</td><td>' + (bal || '···') + '</td></tr>';
     }
     setHTML('bank-t', bh);
 
     setHTML('earn-deals', (es.deals||[]).slice(-14).reverse().map(d =>
-      '<div class="row"><b>'+esc(d.agent)+'</b> <span class="pill am">'+esc(d.kind)+'</span> <span class="pill gr">'+esc(d.passes)+'x</span><div class="sub">'+esc(d.title)+'</div></div>').join('') || '···');
+      '<div class="row"><b>' + esc(d.agent) + '</b> <span class="pill am">' + esc(d.kind) + '</span> <span class="pill gr">' + esc(d.passes) + 'x</span><div class="sub">' + esc(d.title) + '</div></div>').join('') || '···');
     setHTML('earn-values', (es.valueEvents||[]).slice(-14).reverse().map(v =>
-      '<div class="row"><b>💵 '+esc(v.kind)+'</b> +'+esc(v.amount)+'<div class="sub">'+esc(v.agent)+' — '+esc(v.note)+'</div></div>').join('') || '···');
+      '<div class="row"><b>💵 ' + esc(v.kind) + '</b> +' + esc(v.amount) + '<div class="sub">' + esc(v.agent) + ' — ' + esc(v.note) + '</div></div>').join('') || '···');
 
-    setHTML('course-list', (c.curriculum||[]).map((m,i) =>
-      '<div class="item"><div class="em">🎓</div><div class="tx"><b>'+esc(m.title)+'</b><div class="d">'+m.lessons+' lessons · apni pace me!</div></div><span class="pill cy">M'+(i+1)+'</span></div>').join(''));
+    setHTML('course-list', (c.curriculum||[]).map((m, i) =>
+      '<div class="item"><div class="em">🎓</div><div class="tx"><b>' + esc(m.title) + '</b><div class="d">' + m.lessons + ' lessons · apni pace me!</div></div><span class="pill cy">M' + (i + 1) + '</span></div>').join(''));
 
     const mo = ms.mission || {};
     setHTML('ms-list',
-      (mo.goal ? '<div class="row"><b>🙏 ACTIVE MISSION</b><div class="sub">'+esc(mo.goal)+'</div></div>' : '<div class="row">abhi koi mission nahi — upar se do! 🙏</div>') +
+      (mo.goal ? '<div class="row"><b>🙏 ACTIVE MISSION</b><div class="sub">' + esc(mo.goal) + '</div></div>' : '<div class="row">abhi koi mission nahi — upar se do! 🙏</div>') +
       (mo.contributions||[]).slice(-14).reverse().map(x =>
-        '<div class="row"><b>🤝 '+esc(x.agent)+'</b><div class="sub">'+esc(x.contribution)+'</div></div>').join(''));
+        '<div class="row"><b>🤝 ' + esc(x.agent) + '</b><div class="sub">' + esc(x.contribution) + '</div></div>').join(''));
 
     setHTML('llm-list', (ks.providers||[]).map(p =>
-      '<div class="row"><b>🤖 '+esc(p)+'</b> <span class="pill gr">FREE</span></div>').join('') || '···');
+      '<div class="row"><b>🧠 ' + esc(p) + '</b> <span class="pill gr">FREE</span></div>').join('') || '···');
 
     const lab = ops.lab || {};
     setHTML('ops-body',
-      '<div class="statlabel">issues detected</div><div class="stat" style="font-size:1.5rem">'+(ops.issues||[]).length+'</div>'+
-      '<div class="statlabel" style="margin-top:10px">experiments / upgrades / traces</div>'+
-      '<div class="stat p" style="font-size:1.3rem">'+((lab.experiments||[]).length)+' / '+((lab.upgrades||[]).length)+' / '+((ops.traces||[]).length)+'</div>');
+      '<div class="kpi lbl">issues detected</div><div class="kpi" style="margin:6px 0 14px;"><div class="num p" style="font-size:1.75rem;">' + (ops.issues||[]).length + '</div></div>' +
+      '<div class="kpi lbl">experiments / upgrades / traces</div><div class="kpi" style="margin:6px 0;"><div class="num c" style="font-size:1.45rem;">' + ((lab.experiments||[]).length) + ' / ' + ((lab.upgrades||[]).length) + ' / ' + ((ops.traces||[]).length) + '</div></div>');
     setHTML('ops-lab', (lab.experiments||[]).slice(-8).reverse().map(e =>
-      '<div class="row"><b>🧪 '+esc(e.id)+'</b> <span class="pill '+(e.state==='promoted'?'gr':'am')+'">'+esc(e.state)+'</span><div class="sub">'+esc(e.change)+'</div></div>').join('') +
+      '<div class="row"><b>🧪 ' + esc(e.id) + '</b> <span class="pill ' + (e.state === 'promoted' ? 'gr' : 'am') + '">' + esc(e.state) + '</span><div class="sub">' + esc(e.change) + '</div></div>').join('') +
       (ops.traces||[]).slice(-8).reverse().map(t =>
-      '<div class="row"><b>📌 '+esc(t.agent)+'</b><div class="sub">'+esc(t.kind)+' — '+esc(t.detail)+'</div></div>').join(''));
+        '<div class="row"><b>📌 ' + esc(t.agent) + '</b><div class="sub">' + esc(t.kind) + ' — ' + esc(t.detail) + '</div></div>').join(''));
 
     setHTML('cp-list', (cp.results||[]).map(r =>
-      '<div class="row">'+(r.ok?'<span class="pill gr">PASS</span>':'<span class="pill pk">FAIL</span>')+' <b style="margin-left:8px">'+esc(r.invariant)+'</b></div>').join(''));
+      '<div class="row">' + (r.ok ? '<span class="pill gr">PASS</span>' : '<span class="pill pk">FAIL</span>') + ' <b style="margin-left:9px">' + esc(r.invariant) + '</b></div>').join(''));
 
     setHTML('tk-list', (tk.tasks||[]).slice().reverse().map(t =>
-      '<div class="row"><b>📋 '+esc(t.id)+'</b> <span class="pill '+(t.status==='completed'?'gr':'am')+'">'+esc(t.status)+'</span>'+
-      '<div class="sub">'+esc(t.task)+'</div>'+
-      (t.result ? '<div class="sub">🏆 RESULT: '+esc(t.result).slice(0,250)+'</div>' : '')+
-      '<div class="sub">🤝 '+(t.contributions||[]).length+' agents ne hissa diya</div>'+
-      (t.status==='active' ? '<button class="btn ghost" onclick="collectTask(\''+esc(t.id)+'\')" style="margin-top:6px;">🏆 COLLECT</button>' : '')+'</div>').join('') ||
+      '<div class="row"><b>📋 ' + esc(t.id) + '</b> <span class="pill ' + (t.status === 'completed' ? 'gr' : 'am') + '">' + esc(t.status) + '</span>' +
+      '<div class="sub">' + esc(t.task) + '</div>' +
+      (t.result ? '<div class="sub">🏆 RESULT: ' + esc(t.result).slice(0, 250) + '</div>' : '') +
+      '<div class="sub">🤝 ' + (t.contributions||[]).length + ' agents ne hissa diya</div>' +
+      (t.status === 'active' ? '<button class="btn ghost" onclick="collectTask(\'' + esc(t.id) + '\')" style="margin-top:7px;">🏆 COLLECT</button>' : '') + '</div>').join('') ||
       '<div class="row">abhi koi task nahi — upar se do! 📋</div>');
 
     setHTML('api-list', (ca.apis||[]).map(a =>
-      '<div class="row"><b>➕ '+esc(a.name)+'</b> <span class="pill cy">'+esc(a.method)+'</span><div class="sub">'+esc(a.url)+'</div><div class="sub">'+esc(a.desc)+'</div></div>').join('') ||
+      '<div class="row"><b>➕ ' + esc(a.name) + '</b> <span class="pill cy">' + esc(a.method) + '</span><div class="sub">' + esc(a.url) + '</div><div class="sub">' + esc(a.desc) + '</div></div>').join('') ||
       '<div class="row">abhi koi custom API nahi — upar se ADD karo! ➕</div>');
 
     const s = stt.settings || {};
@@ -598,13 +799,12 @@ async function refreshAll(){
 refreshAll();
 setInterval(refreshAll, 15000);
 
-/* ===== ACTIONS ===== */
 async function runWs(){
   const name = ($('ws-name')||{}).value || 'Maya';
   const cmd = ($('ws-cmd')||{}).value || 'ls';
   setHTML('ws-out', '<div class="ln"><span class="arrow">&gt;</span> running...<span class="cursor"></span></div>');
-  const r = await j2('/api/workstation/'+encodeURIComponent(name)+'/exec', {cmd: cmd});
-  setHTML('ws-out', '<div class="ln"><span class="who">'+esc(name)+'</span> <span class="arrow">&gt;</span> '+esc(cmd)+'</div><div class="ln"><span class="arrow">out&gt;</span> '+esc(r.out || r.error || JSON.stringify(r))+'<span class="cursor"></span></div>');
+  const r = await j2('/api/workstation/' + encodeURIComponent(name) + '/exec', {cmd: cmd});
+  setHTML('ws-out', '<div class="ln"><span class="who">' + esc(name) + '</span> <span class="arrow">&gt;</span> ' + esc(cmd) + '</div><div class="ln"><span class="arrow">out&gt;</span> ' + esc(r.out || r.error || JSON.stringify(r)) + '<span class="cursor"></span></div>');
 }
 async function setMission(){
   const goal = ($('ms-goal')||{}).value;
@@ -612,49 +812,54 @@ async function setMission(){
   setHTML('ms-res', '<span class="pill am">mission set ho raha hai...</span>');
   const r = await j2('/api/god/mission', {goal: goal});
   setHTML('ms-res', r.ok ? '<span class="pill gr">🙏 MISSION SET! Agents contribute karenge!</span>' : '<span class="pill pk">error!</span>');
+  if(r.ok) toast('Mission SET! Colony kaam karegi! 🙏', true);
 }
 async function collectMission(){
   setHTML('ms-res', '<span class="pill am">collect ho raha hai (1-2 min)...</span>');
   const r = await j2('/api/god/mission/collect', {});
   setHTML('ms-res', r.ok ?
-    '<div class="term" style="margin-top:8px;"><div class="ln"><span class="arrow">🏆 COMBINED RESULT ('+r.contributions+' agents!):</span></div><div class="ln">'+esc(r.finalResult).slice(0,900)+'</div></div>' :
-    '<span class="pill pk">'+esc(r.err||'error')+'</span>');
+    '<div class="term" style="margin-top:8px;"><div class="ln"><span class="arrow">🏆 COMBINED RESULT (' + r.contributions + ' agents!):</span></div><div class="ln">' + esc(r.finalResult).slice(0, 900) + '</div></div>' :
+    '<span class="pill pk">' + esc(r.err || 'error') + '</span>');
+  if(r.ok) toast('Combined result ready! 🏆', true);
 }
 async function searchProfiles(){
   const q = ($('pf-q')||{}).value || '';
-  setHTML('pf-list', '<div class="row">search ho raha hai...</div>');
+  setHTML('pf-list', '<div class="row"><span class="skeleton"></span></div>');
   const r = await j('/api/agents/list?query=' + encodeURIComponent(q) + '&per=25');
   setHTML('pf-list',
-    '<div class="row"><b>'+(r.total||0)+' agents mile!</b></div>' +
+    '<div class="row"><b>' + (r.total||0) + ' agents mile!</b></div>' +
     (r.agents||[]).map(a =>
-    '<div class="row"><b>🤖 '+esc(a.name)+'</b> <span class="pill cy">'+esc(a.skillName)+'</span><div class="sub">skill: '+esc(a.skill)+'</div><div class="sub">goal: '+esc(a.goal)+'</div></div>').join(''));
+      '<div class="row"><b>🤖 ' + esc(a.name) + '</b> <span class="pill cy">' + esc(a.skillName) + '</span><div class="sub">skill: ' + esc(a.skill) + '</div><div class="sub">goal: ' + esc(a.goal) + '</div></div>').join(''));
 }
 async function sendPersonal(){
   const agent = ($('pc-agent')||{}).value;
   const msg = ($('pc-msg')||{}).value;
   if(!agent || !msg) return;
-  setHTML('pc-out', '<div class="ln"><span class="who">'+esc(agent)+'</span> soch raha hai...<span class="cursor"></span></div>');
+  setHTML('pc-out', '<div class="ln"><span class="who">' + esc(agent) + '</span> soch raha hai...<span class="cursor"></span></div>');
   const r = await j2('/api/chat/personal', {agent: agent, message: msg});
   if(r.ok){
     setHTML('pc-out', (r.history||[]).map(h =>
-      '<div class="ln"><span class="who">'+esc(h.from)+'</span> <span class="arrow">&gt;</span> '+esc(h.text)+'</div>').join('') + '<div class="ln"><span class="arrow">&gt;</span> chatting<span class="cursor"></span></div>');
+      '<div class="ln"><span class="who">' + esc(h.from) + '</span> <span class="arrow">&gt;</span> ' + esc(h.text) + '</div>').join('') + '<div class="ln"><span class="arrow">&gt;</span> chatting<span class="cursor"></span></div>');
     const pm = $('pc-msg'); if(pm) pm.value = '';
   } else {
-    setHTML('pc-out', '<div class="ln"><span class="arrow">❌</span> '+esc(r.err||'error')+'</div>');
+    setHTML('pc-out', '<div class="ln"><span class="arrow">❌</span> ' + esc(r.err || 'error') + '</div>');
+    toast(r.err || 'Personal chat fail!', false);
   }
 }
 async function createTask(){
   const task = ($('tk-task')||{}).value;
   if(!task){ setHTML('tk-res', '<span class="pill pk">pehle task likho!</span>'); return; }
   const r = await j2('/api/tasks', {task: task});
-  setHTML('tk-res', r.ok ? '<span class="pill gr">📋 TASK SET! '+esc(r.task.id)+'</span>' : '<span class="pill pk">error!</span>');
+  setHTML('tk-res', r.ok ? '<span class="pill gr">📋 TASK SET! ' + esc(r.task.id) + '</span>' : '<span class="pill pk">error!</span>');
+  if(r.ok) toast('Task SET — colony kaam karegi! 📋', true);
   refreshAll();
 }
 async function collectTask(id){
   const r = await j2('/api/tasks/' + encodeURIComponent(id) + '/collect', {});
   if(r.ok){
+    toast('Task result ready! (' + r.contributions + ' agents!) 🏆', true);
     alert('🏆 TASK RESULT (' + r.contributions + ' agents):\n\n' + String(r.result||'').slice(0, 800));
-  } else { alert('❌ ' + (r.err||'error')); }
+  } else { toast(r.err || 'collect fail!', false); }
   refreshAll();
 }
 async function addCustomApi(){
@@ -663,7 +868,8 @@ async function addCustomApi(){
     url: ($('api-url')||{}).value,
     desc: ($('api-desc')||{}).value
   });
-  setHTML('api-res', r.ok ? '<span class="pill gr">➕ API ADD HO GAYI!</span>' : '<span class="pill pk">'+esc(r.err||'error')+'</span>');
+  setHTML('api-res', r.ok ? '<span class="pill gr">➕ API ADD HO GAYI!</span>' : '<span class="pill pk">' + esc(r.err||'error') + '</span>');
+  if(r.ok) toast('Custom API ADD! ➕', true);
   refreshAll();
 }
 async function saveSettings(){
@@ -674,17 +880,20 @@ async function saveSettings(){
     chatSpeed: ($('st-speed')||{}).value
   });
   setHTML('st-res', r.ok ? '<span class="pill gr">💾 SAVED!</span>' : '<span class="pill pk">error!</span>');
+  if(r.ok) toast('Settings SAVED! ⚙️', true);
 }
 async function runSelfImprove(){
   setHTML('ops-out', '<div class="ln"><span class="arrow">&gt;</span> cycle chal raha hai (30-60s)...<span class="cursor"></span></div>');
   const r = await j2('/api/self-improve', {run:1});
   const res = r.result || {};
-  setHTML('ops-out', '<div class="ln"><span class="arrow">&gt;</span> step: <span class="who">'+esc(res.step)+'</span></div><div class="ln">change: '+esc(res.change||'—')+'</div><div class="ln">by: '+esc(res.by||'—')+'<span class="cursor"></span></div>');
+  setHTML('ops-out', '<div class="ln"><span class="arrow">&gt;</span> step: <span class="who">' + esc(res.step) + '</span></div><div class="ln">change: ' + esc(res.change || '—') + '</div><div class="ln">by: ' + esc(res.by || '—') + '<span class="cursor"></span></div>');
+  toast('Self-improve: ' + (res.step || 'done!'), true);
 }
 async function auditNow(){
   const cp = await j('/api/control-plane');
   setHTML('cp-out', (cp.results||[]).map(r =>
-    '<div class="ln"><span class="arrow">'+(r.ok?'✅':'❌')+'</span> '+esc(r.invariant)+'</div>').join('') + '<div class="ln">schema v'+esc(cp.schemaVersion)+'<span class="cursor"></span></div>');
+    '<div class="ln"><span class="arrow">' + (r.ok ? '✅' : '❌') + '</span> ' + esc(r.invariant) + '</div>').join('') + '<div class="ln">schema v' + esc(cp.schemaVersion) + '<span class="cursor"></span></div>');
+  toast('Audit complete: ' + (cp.ok ? '3/3 PASS! 🛡️' : 'check!'), !!cp.ok);
 }
 </script>
 </body>
