@@ -2415,7 +2415,7 @@ async function learnMoney(force) {
 function pushActionChat(agent, text) {
   if (!text || !agent) return;
   try {
-    state.chat.push({ id: ++state.msgId, t: new Date().toISOString(), agent: agent.name, color: agent.color || '#7c9cff', vibe: 'action', text: String(text).slice(0, 220), kind: 'action' });
+    state.chat.push({ id: ++state.msgId, t: new Date().toISOString(), agent: agent.name, aid: agent.id, color: agent.color || '#7c9cff', vibe: 'action', text: String(text).slice(0, 220), kind: 'action' });
   } catch (e) {}
 }
 
