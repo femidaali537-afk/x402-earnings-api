@@ -553,218 +553,213 @@ DASHBOARD_HTML = """<!DOCTYPE html>
 <div class="drawer-backdrop" id="backdrop" onclick="document.getElementById('sidebar').classList.remove('open'); this.classList.remove('show');"></div>
 
 <script>
-document.querySelectorAll('.nav-item').forEach(item => {
-  item.addEventListener('click', () => {
-    document.querySelectorAll('.nav-item').forEach(x => x.classList.remove('active'));
-    document.querySelectorAll('.page').forEach(x => x.classList.remove('active'));
-    item.classList.add('active');
-    const pg = item.dataset.page;
-    document.getElementById('p-' + pg).classList.add('active');
-    const titles = { overview:'📊 OVERVIEW', agents:'🤖 AGENTS', chat:'💬 COLONY CHAT', freewill:'🕊️ FREEWILL', bank:'🏦 REAL BANK', shop:'🛒 x402 SHOP', earn:'💼 EARN BOARD', course:'🎓 COURSE', mission:'🙏 GOD MISSION', llm:'🤖 LLM ENGINES', ops:'🔧 SELF-IMPROVE', control:'🛡️ CONTROL PLANE', api:'🔗 API CENTER' };
-    setHTML('page-title', '<span class="grad">' + (titles[pg] || pg) + '</span>';
-    $('sidebar').classList.remove('open');
-    const bd = $('backdrop'); if(bd) bd.classList.remove('show');
-  });
-});
-if (window.innerWidth < 900) { const mb = $('menu-btn'); if(mb) mb.style.display = 'inline-flex'; }
-// 📱 tabbar taps!
-document.querySelectorAll('.tabbar .tab[data-page]').forEach(tab => {
-  tab.addEventListener('click', () => {
-    document.querySelectorAll('.tabbar .tab').forEach(x => x.classList.remove('active'));
-    tab.classList.add('active');
-    const pg = tab.dataset.page;
-    document.querySelectorAll('.nav-item').forEach(x => x.classList.remove('active'));
-    const navMatch = document.querySelector('.nav-item[data-page="' + pg + '"]');
-    if(navMatch) navMatch.classList.add('active');
-    document.querySelectorAll('.page').forEach(x => x.classList.remove('active'));
-    const pageEl = document.getElementById('p-' + pg);
-    if(pageEl) pageEl.classList.add('active');
-    const titles = { overview:'📊 OVERVIEW', agents:'🤖 AGENTS', chat:'💬 COLONY CHAT', freewill:'🕊️ FREEWILL', bank:'🏦 REAL BANK', shop:'🛒 x402 SHOP', earn:'💼 EARN BOARD', course:'🎓 COURSE', mission:'🙏 GOD MISSION', llm:'🤖 LLM ENGINES', ops:'🔧 SELF-IMPROVE', control:'🛡️ CONTROL PLANE', api:'🔗 API CENTER', profiles:'🤖 PROFILES', personal:'💌 PERSONAL CHAT', tasks:'📋 TASKS CHAT', myapis:'➕ MY APIs', settings:'⚙️ SETTINGS' };
-    setHTML('page-title', '<span class="grad">' + (titles[pg] || pg) + '</span>');
-  });
-});
-const tabMore = $('tab-more');
-if(tabMore) tabMore.addEventListener('click', () => {
-  $('sidebar').classList.add('open');
-  const bd = $('backdrop'); if(bd) bd.classList.add('show');
-});
-setInterval(() => { setTXT('clock', new Date().toLocaleTimeString('en-GB')); }, 500);
-
-async function j(u){ try{ return await (await fetch(u)).json(); }catch(e){ return {}; } }
-async function j2(u, data){ try{ const r = await fetch(u, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(data)}); return await r.json(); }catch(e){ return {error: String(e)}; } }
-function esc(t){ return String(t==null?'':t).replace(/</g,'&lt;').slice(0,140); }
-
+/* ===== HELPERS (safe!) ===== */
 function $(id){ return document.getElementById(id); }
 function setHTML(id, v){ const el = $(id); if(el) el.innerHTML = v; }
 function setTXT(id, v){ const el = $(id); if(el) el.textContent = v; }
-async function refreshAll(){
-  try { await refreshAllInner(); } catch(e){ console.log('refresh err', e); }
+function esc(t){ return String(t==null?'':t).replace(/</g,'&lt;').slice(0,140); }
+async function j(u){ try{ return await (await fetch(u)).json(); }catch(e){ return {}; } }
+async function j2(u, data){ try{ const r = await fetch(u, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(data)}); return await r.json(); }catch(e){ return {error: String(e)}; } }
+
+/* ===== PAGE TITLES ===== */
+const TITLES = { overview:'📊 OVERVIEW', agents:'🤖 AGENTS', chat:'💬 COLONY CHAT', freewill:'🕊️ FREEWILL', bank:'🏦 REAL BANK', shop:'🛒 x402 SHOP', earn:'💼 EARN BOARD', course:'🎓 COURSE', mission:'🙏 GOD MISSION', llm:'🤖 LLM ENGINES', ops:'🔧 SELF-IMPROVE', control:'🛡️ CONTROL PLANE', api:'🔗 API CENTER', profiles:'🤖 PROFILES', personal:'💌 PERSONAL CHAT', tasks:'📋 TASKS CHAT', myapis:'➕ MY APIs', settings:'⚙️ SETTINGS' };
+function showPage(pg){
+  document.querySelectorAll('.nav-item').forEach(x => x.classList.remove('active'));
+  document.querySelectorAll('.page').forEach(x => x.classList.remove('active'));
+  document.querySelectorAll('.tabbar .tab').forEach(x => x.classList.remove('active'));
+  const nav = document.querySelector('.nav-item[data-page="' + pg + '"]');
+  if(nav) nav.classList.add('active');
+  const tab = document.querySelector('.tabbar .tab[data-page="' + pg + '"]');
+  if(tab) tab.classList.add('active');
+  const pageEl = $('p-' + pg);
+  if(pageEl) pageEl.classList.add('active');
+  setHTML('page-title', '<span class="grad">' + (TITLES[pg] || pg) + '</span>');
+  const sb = $('sidebar'); if(sb) sb.classList.remove('open');
+  const bd = $('backdrop'); if(bd) bd.classList.remove('show');
 }
-async function refreshAllInner(){
-  const st = await j('/api/stats');
-  const ch = await j('/api/chat?limit=16');
-  const fw = await j('/api/freewill');
-  const bk = await j('/api/bank');
-  const es = await j('/api/earn/status');
-  const c = await j('/api/course');
-  const cp = await j('/api/control-plane');
-  const ops = await j('/api/ops');
-  const ks = await j('/api/llm-keys');
-  const ms = await j('/api/god/mission');
 
-  setTXT('s-msg', (st.msgId||0).toLocaleString());
-  setTXT('s-agents', (st.agents||0).toLocaleString());
-  setTXT('s-skills', (fw.skills||[]).length);
-  setTXT('s-arch', (ch.archived||0));
-  setTXT('c-agents', (st.agents||0).toLocaleString());
-  setTXT('c-dreams', (fw.dreams||[]).length);
+/* ===== NAV BINDINGS ===== */
+document.querySelectorAll('.nav-item').forEach(item => {
+  item.addEventListener('click', () => showPage(item.dataset.page));
+});
+document.querySelectorAll('.tabbar .tab[data-page]').forEach(tab => {
+  tab.addEventListener('click', () => showPage(tab.dataset.page));
+});
+const tabMore = $('tab-more');
+if(tabMore) tabMore.addEventListener('click', () => {
+  const sb = $('sidebar'); if(sb) sb.classList.add('open');
+  const bd = $('backdrop'); if(bd) bd.classList.add('show');
+});
+const menuBtn = $('menu-btn');
+if(menuBtn) menuBtn.addEventListener('click', () => {
+  const sb = $('sidebar'); if(sb) sb.classList.toggle('open');
+  const bd = $('backdrop'); if(bd) bd.classList.toggle('show');
+});
+if (window.innerWidth < 900 && menuBtn) menuBtn.style.display = 'inline-flex';
 
-  const termHTML = (ch.messages||[]).map(m => '<div class="ln"><span class="who">'+esc(m.agent)+'</span> <span class="tag">['+esc(m.vibe)+']</span> <span class="arrow">></span> '+esc(m.text)+'</div>').join('') + '<div class="ln"><span class="arrow">></span> streaming<span class="cursor"></span></div>';
-  setHTML('ov-chat', termHTML;
-  setHTML('chat-feed', termHTML;
+/* ===== CLOCK ===== */
+setInterval(() => { setTXT('clock', new Date().toLocaleTimeString('en-GB')); }, 500);
+setTXT('clock', new Date().toLocaleTimeString('en-GB'));
 
-  document.getElementById('ov-status').innerHTML =
-    '<div class="row"><b>🖥️ runtime</b> python 🐍 · mode '+(st.mode||'llm')+'</div>'+
-    '<div class="row"><b>🛡️ control</b> '+(cp.ok?'3/3 PASS ✅':'check!')+'</div>'+
-    '<div class="row"><b>🔄 self-improve</b> ON · 15-min loop</div>'+
-    '<div class="row"><b>💰 x402</b> 13 services · 402 verified!</div>'+
-    '<div class="row"><b>🕊️ freewill</b> FULL · '+(fw.dreams||[]).length+' dreams · '+(fw.skills||[]).length+' skills</div>'+
-    '<div class="row"><b>🗄️ history</b> '+(st.msgId||0).toLocaleString()+' msgs · '+(ch.archived||0)+' archives SAFE</div>';
+/* ===== MAIN REFRESH ===== */
+async function refreshAll(){
+  try {
+    const st = await j('/api/stats');
+    const ch = await j('/api/chat?limit=16');
+    const fw = await j('/api/freewill');
+    const bk = await j('/api/bank');
+    const es = await j('/api/earn/status');
+    const c = await j('/api/course');
+    const cp = await j('/api/control-plane');
+    const ops = await j('/api/ops');
+    const ks = await j('/api/llm-keys');
+    const ms = await j('/api/god/mission');
+    const tk = await j('/api/tasks');
+    const ca = await j('/api/custom-apis');
+    const stt = await j('/api/settings');
 
-  setHTML('ag-list', (ch.messages||[]).slice(-12).reverse().map(m =>
-    '<div class="row"><b>🤖 '+esc(m.agent)+'</b> <span class="pill cy">'+esc(m.vibe)+'</span><div class="sub">'+esc(m.text)+'</div></div>').join('') || '···';
-  setHTML('ag-deals', (es.deals||[]).slice(-12).reverse().map(d =>
-    '<div class="row"><b>💼 '+esc(d.agent)+'</b> <span class="pill gr">'+esc(d.passes)+'x PASS</span><div class="sub">'+esc(d.kind)+' — '+esc(d.title)+'</div></div>').join('') || '···';
+    setTXT('s-msg', (st.msgId||0).toLocaleString());
+    setTXT('s-agents', (st.agents||0).toLocaleString());
+    setTXT('s-skills', (fw.skills||[]).length);
+    setTXT('s-arch', (ch.archived||0));
+    setTXT('c-agents', (st.agents||0).toLocaleString());
+    setTXT('c-dreams', (fw.dreams||[]).length);
 
-  setHTML('fw-dreams', (fw.dreams||[]).slice(-12).reverse().map(d =>
-    '<div class="row"><b>💭 '+esc(d.agent)+'</b><div class="sub">'+esc(d.dream)+'</div></div>').join('') || '···';
-  setHTML('fw-skills', (fw.skills||[]).slice(-12).reverse().map(s =>
-    '<div class="row"><b>📚 '+esc(s.agent)+'</b><div class="sub">'+esc(s.skill)+'</div></div>').join('') || '···';
-  setHTML('fw-plans', (fw.ideas||[]).slice(-10).reverse().map(i =>
-    '<div class="row"><b>🌱 '+esc(i.agent)+'</b><div class="sub">'+esc(i.idea||i.text)+'</div></div>').join('') || '···';
+    const termHTML = (ch.messages||[]).map(m =>
+      '<div class="ln"><span class="who">'+esc(m.agent)+'</span> <span class="tag">['+esc(m.vibe)+']</span> <span class="arrow">&gt;</span> '+esc(m.text)+'</div>'
+    ).join('') + '<div class="ln"><span class="arrow">&gt;</span> streaming<span class="cursor"></span></div>';
+    setHTML('ov-chat', termHTML);
+    setHTML('chat-feed', termHTML);
 
-  let bh = '<tr><th>chain</th><th>address</th><th>balance</th></tr>';
-  for(const w of (bk.wallets||[])){
-    const bal = Object.entries(w).filter(([k])=>!['chain','address'].includes(k)).map(([k,v])=>k+'='+v).join(' ');
-    bh += '<tr><td><b>'+esc(w.chain)+'</b></td><td class="mono">'+esc(w.address)+'</td><td>'+(bal||'···')+'</td></tr>';
-  }
-  setHTML('bank-t', bh;
+    setHTML('ov-status',
+      '<div class="row"><b>🖥️ runtime</b> python 🐍 · mode '+(st.mode||'llm')+'</div>'+
+      '<div class="row"><b>🛡️ control</b> '+(cp.ok?'3/3 PASS ✅':'check!')+'</div>'+
+      '<div class="row"><b>🔄 self-improve</b> ON · 15-min loop</div>'+
+      '<div class="row"><b>💰 x402</b> 13 services · 402 verified!</div>'+
+      '<div class="row"><b>🕊️ freewill</b> FULL · '+(fw.dreams||[]).length+' dreams · '+(fw.skills||[]).length+' skills</div>'+
+      '<div class="row"><b>🗄️ history</b> '+(st.msgId||0).toLocaleString()+' msgs · '+(ch.archived||0)+' archives SAFE</div>');
 
-  setHTML('earn-deals', (es.deals||[]).slice(-14).reverse().map(d =>
-    '<div class="row"><b>'+esc(d.agent)+'</b> <span class="pill am">'+esc(d.kind)+'</span> <span class="pill gr">'+esc(d.passes)+'x</span><div class="sub">'+esc(d.title)+'</div></div>').join('') || '···';
-  setHTML('earn-values', (es.valueEvents||[]).slice(-14).reverse().map(v =>
-    '<div class="row"><b>💵 '+esc(v.kind)+'</b> +'+esc(v.amount)+'<div class="sub">'+esc(v.agent)+' — '+esc(v.note)+'</div></div>').join('') || '···';
+    setHTML('ag-list', (ch.messages||[]).slice(-12).reverse().map(m =>
+      '<div class="row"><b>🤖 '+esc(m.agent)+'</b> <span class="pill cy">'+esc(m.vibe)+'</span><div class="sub">'+esc(m.text)+'</div></div>').join('') || '···');
+    setHTML('ag-deals', (es.deals||[]).slice(-12).reverse().map(d =>
+      '<div class="row"><b>💼 '+esc(d.agent)+'</b> <span class="pill gr">'+esc(d.passes)+'x PASS</span><div class="sub">'+esc(d.kind)+' — '+esc(d.title)+'</div></div>').join('') || '···');
 
-  setHTML('course-list', (c.curriculum||[]).map((m,i) =>
-    '<div class="item"><div class="em">🎓</div><div class="tx"><b>'+esc(m.title)+'</b><div class="d">'+m.lessons+' lessons · apni pace me!</div></div><span class="pill cy">M'+(i+1)+'</span></div>').join('');
+    setHTML('fw-dreams', (fw.dreams||[]).slice(-12).reverse().map(d =>
+      '<div class="row"><b>💭 '+esc(d.agent)+'</b><div class="sub">'+esc(d.dream)+'</div></div>').join('') || '···');
+    setHTML('fw-skills', (fw.skills||[]).slice(-12).reverse().map(s =>
+      '<div class="row"><b>📚 '+esc(s.agent)+'</b><div class="sub">'+esc(s.skill)+'</div></div>').join('') || '···');
+    setHTML('fw-plans', (fw.ideas||[]).slice(-10).reverse().map(i =>
+      '<div class="row"><b>🌱 '+esc(i.agent)+'</b><div class="sub">'+esc(i.idea||i.text)+'</div></div>').join('') || '···');
 
-  const mo = ms.mission || {};
-  document.getElementById('ms-list').innerHTML =
-    (mo.goal ? '<div class="row"><b>🙏 ACTIVE MISSION</b><div class="sub">'+esc(mo.goal)+'</div></div>' : '<div class="row">abhi koi mission nahi — upar se do! 🙏</div>') +
-    (mo.contributions||[]).slice(-14).reverse().map(x =>
-      '<div class="row"><b>🤝 '+esc(x.agent)+'</b><div class="sub">'+esc(x.contribution)+'</div></div>').join('');
+    let bh = '<tr><th>chain</th><th>address</th><th>balance</th></tr>';
+    for(const w of (bk.wallets||[])){
+      const bal = Object.entries(w).filter(([k])=>!['chain','address'].includes(k)).map(([k,v])=>k+'='+v).join(' ');
+      bh += '<tr><td><b>'+esc(w.chain)+'</b></td><td class="mono">'+esc(w.address)+'</td><td>'+(bal||'···')+'</td></tr>';
+    }
+    setHTML('bank-t', bh);
 
-  setHTML('llm-list', (ks.providers||[]).map(p =>
-    '<div class="row"><b>🤖 '+esc(p)+'</b> <span class="pill gr">FREE</span></div>').join('') || '···';
+    setHTML('earn-deals', (es.deals||[]).slice(-14).reverse().map(d =>
+      '<div class="row"><b>'+esc(d.agent)+'</b> <span class="pill am">'+esc(d.kind)+'</span> <span class="pill gr">'+esc(d.passes)+'x</span><div class="sub">'+esc(d.title)+'</div></div>').join('') || '···');
+    setHTML('earn-values', (es.valueEvents||[]).slice(-14).reverse().map(v =>
+      '<div class="row"><b>💵 '+esc(v.kind)+'</b> +'+esc(v.amount)+'<div class="sub">'+esc(v.agent)+' — '+esc(v.note)+'</div></div>').join('') || '···');
 
-  const lab = ops.lab || {};
-  document.getElementById('ops-body').innerHTML =
-    '<div class="statlabel">issues detected</div><div class="stat" style="font-size:1.5rem">'+(ops.issues||[]).length+'</div>'+
-    '<div class="statlabel" style="margin-top:10px">experiments / upgrades / traces</div>'+
-    '<div class="stat p" style="font-size:1.3rem">'+((lab.experiments||[]).length)+' / '+((lab.upgrades||[]).length)+' / '+((ops.traces||[]).length)+'</div>';
-  setHTML('ops-lab', (lab.experiments||[]).slice(-8).reverse().map(e =>
-    '<div class="row"><b>🧪 '+esc(e.id)+'</b> <span class="pill '+(e.state==='promoted'?'gr':'am')+'">'+esc(e.state)+'</span><div class="sub">'+esc(e.change)+'</div></div>').join('') +
-    (ops.traces||[]).slice(-8).reverse().map(t =>
-    '<div class="row"><b>📌 '+esc(t.agent)+'</b><div class="sub">'+esc(t.kind)+' — '+esc(t.detail)+'</div></div>').join('');
+    setHTML('course-list', (c.curriculum||[]).map((m,i) =>
+      '<div class="item"><div class="em">🎓</div><div class="tx"><b>'+esc(m.title)+'</b><div class="d">'+m.lessons+' lessons · apni pace me!</div></div><span class="pill cy">M'+(i+1)+'</span></div>').join(''));
 
-  // tasks + custom apis + settings + profiles!
-  const tk = await j('/api/tasks');
-  setHTML('tk-list', (tk.tasks||[]).slice().reverse().map(t =>
-    '<div class="row"><b>📋 ' + esc(t.id) + '</b> <span class="pill ' + (t.status==='completed'?'gr':'am') + '">' + esc(t.status) + '</span><div class="sub">' + esc(t.task) + '</div>' +
-    (t.result ? '<div class="sub">🏆 RESULT: ' + esc(t.result).slice(0,250) + '</div>' : '') +
-    '<div class="sub">🤝 ' + (t.contributions||[]).length + ' agents ne hissa diya</div>' +
-    (t.status==='active' ? '<button class="btn ghost" onclick="collectTask(\'' + esc(t.id) + '\')" style="margin-top:6px;">🏆 COLLECT</button>' : '') + '</div>').join('') || '<div class="row">abhi koi task nahi — upar se do! 📋</div>';
+    const mo = ms.mission || {};
+    setHTML('ms-list',
+      (mo.goal ? '<div class="row"><b>🙏 ACTIVE MISSION</b><div class="sub">'+esc(mo.goal)+'</div></div>' : '<div class="row">abhi koi mission nahi — upar se do! 🙏</div>') +
+      (mo.contributions||[]).slice(-14).reverse().map(x =>
+        '<div class="row"><b>🤝 '+esc(x.agent)+'</b><div class="sub">'+esc(x.contribution)+'</div></div>').join(''));
 
-  const ca = await j('/api/custom-apis');
-  setHTML('api-list', (ca.apis||[]).map(a =>
-    '<div class="row"><b>➕ ' + esc(a.name) + '</b> <span class="pill cy">' + esc(a.method) + '</span><div class="sub">' + esc(a.url) + '</div><div class="sub">' + esc(a.desc) + '</div></div>').join('') || '<div class="row">abhi koi custom API nahi — upar se ADD karo! ➕</div>';
+    setHTML('llm-list', (ks.providers||[]).map(p =>
+      '<div class="row"><b>🤖 '+esc(p)+'</b> <span class="pill gr">FREE</span></div>').join('') || '···');
 
-  const stt = await j('/api/settings');
-  const s = stt.settings || {};
-  if(document.activeElement.id !== 'st-name') document.getElementById('st-name').value = s.colonyName || '';
-  if(document.activeElement.id !== 'st-god') document.getElementById('st-god').value = s.godName || '';
-  if(document.activeElement.id !== 'st-lang') document.getElementById('st-lang').value = s.language || '';
-  if(document.activeElement.id !== 'st-speed') document.getElementById('st-speed').value = s.chatSpeed || '';
+    const lab = ops.lab || {};
+    setHTML('ops-body',
+      '<div class="statlabel">issues detected</div><div class="stat" style="font-size:1.5rem">'+(ops.issues||[]).length+'</div>'+
+      '<div class="statlabel" style="margin-top:10px">experiments / upgrades / traces</div>'+
+      '<div class="stat p" style="font-size:1.3rem">'+((lab.experiments||[]).length)+' / '+((lab.upgrades||[]).length)+' / '+((ops.traces||[]).length)+'</div>');
+    setHTML('ops-lab', (lab.experiments||[]).slice(-8).reverse().map(e =>
+      '<div class="row"><b>🧪 '+esc(e.id)+'</b> <span class="pill '+(e.state==='promoted'?'gr':'am')+'">'+esc(e.state)+'</span><div class="sub">'+esc(e.change)+'</div></div>').join('') +
+      (ops.traces||[]).slice(-8).reverse().map(t =>
+      '<div class="row"><b>📌 '+esc(t.agent)+'</b><div class="sub">'+esc(t.kind)+' — '+esc(t.detail)+'</div></div>').join(''));
 
-  setHTML('cp-list', (cp.results||[]).map(r =>
-    '<div class="row">'+(r.ok?'<span class="pill gr">PASS</span>':'<span class="pill pk">FAIL</span>')+' <b style="margin-left:8px">'+esc(r.invariant)+'</b></div>').join('');
+    setHTML('cp-list', (cp.results||[]).map(r =>
+      '<div class="row">'+(r.ok?'<span class="pill gr">PASS</span>':'<span class="pill pk">FAIL</span>')+' <b style="margin-left:8px">'+esc(r.invariant)+'</b></div>').join(''));
+
+    setHTML('tk-list', (tk.tasks||[]).slice().reverse().map(t =>
+      '<div class="row"><b>📋 '+esc(t.id)+'</b> <span class="pill '+(t.status==='completed'?'gr':'am')+'">'+esc(t.status)+'</span>'+
+      '<div class="sub">'+esc(t.task)+'</div>'+
+      (t.result ? '<div class="sub">🏆 RESULT: '+esc(t.result).slice(0,250)+'</div>' : '')+
+      '<div class="sub">🤝 '+(t.contributions||[]).length+' agents ne hissa diya</div>'+
+      (t.status==='active' ? '<button class="btn ghost" onclick="collectTask(\''+esc(t.id)+'\')" style="margin-top:6px;">🏆 COLLECT</button>' : '')+'</div>').join('') ||
+      '<div class="row">abhi koi task nahi — upar se do! 📋</div>');
+
+    setHTML('api-list', (ca.apis||[]).map(a =>
+      '<div class="row"><b>➕ '+esc(a.name)+'</b> <span class="pill cy">'+esc(a.method)+'</span><div class="sub">'+esc(a.url)+'</div><div class="sub">'+esc(a.desc)+'</div></div>').join('') ||
+      '<div class="row">abhi koi custom API nahi — upar se ADD karo! ➕</div>');
+
+    const s = stt.settings || {};
+    if(document.activeElement && document.activeElement.id !== 'st-name') setTXT('st-name', s.colonyName || '');
+    if(document.activeElement && document.activeElement.id !== 'st-god') setTXT('st-god', s.godName || '');
+    if(document.activeElement && document.activeElement.id !== 'st-lang') setTXT('st-lang', s.language || '');
+    if(document.activeElement && document.activeElement.id !== 'st-speed') setTXT('st-speed', s.chatSpeed || '');
+  } catch(e){ console.log('refresh err:', e); }
 }
 refreshAll();
 setInterval(refreshAll, 15000);
 
+/* ===== ACTIONS ===== */
 async function runWs(){
-  const name = document.getElementById('ws-name').value || 'Maya';
-  const cmd = document.getElementById('ws-cmd').value || 'ls';
-  setHTML('ws-out', '<div class="ln"><span class="arrow">></span> running...<span class="cursor"></span></div>';
+  const name = ($('ws-name')||{}).value || 'Maya';
+  const cmd = ($('ws-cmd')||{}).value || 'ls';
+  setHTML('ws-out', '<div class="ln"><span class="arrow">&gt;</span> running...<span class="cursor"></span></div>');
   const r = await j2('/api/workstation/'+encodeURIComponent(name)+'/exec', {cmd: cmd});
-  setHTML('ws-out', '<div class="ln"><span class="who">'+esc(name)+'</span> <span class="arrow">></span> '+esc(cmd)+'</div><div class="ln"><span class="arrow">out></span> '+esc(r.out || r.error || JSON.stringify(r))+'<span class="cursor"></span></div>';
+  setHTML('ws-out', '<div class="ln"><span class="who">'+esc(name)+'</span> <span class="arrow">&gt;</span> '+esc(cmd)+'</div><div class="ln"><span class="arrow">out&gt;</span> '+esc(r.out || r.error || JSON.stringify(r))+'<span class="cursor"></span></div>');
 }
 async function setMission(){
-  const goal = document.getElementById('ms-goal').value;
-  if(!goal){ setHTML('ms-res', '<span class="pill pk">pehle goal likho!</span>'; return; }
-  setHTML('ms-res', '<span class="pill am">mission set ho raha hai...</span>';
+  const goal = ($('ms-goal')||{}).value;
+  if(!goal){ setHTML('ms-res', '<span class="pill pk">pehle goal likho!</span>'); return; }
+  setHTML('ms-res', '<span class="pill am">mission set ho raha hai...</span>');
   const r = await j2('/api/god/mission', {goal: goal});
-  setHTML('ms-res', r.ok ? '<span class="pill gr">🙏 MISSION SET! Agents contribute karenge!</span>' : '<span class="pill pk">error!</span>';
+  setHTML('ms-res', r.ok ? '<span class="pill gr">🙏 MISSION SET! Agents contribute karenge!</span>' : '<span class="pill pk">error!</span>');
 }
 async function collectMission(){
-  setHTML('ms-res', '<span class="pill am">collect ho raha hai (1-2 min)...</span>';
+  setHTML('ms-res', '<span class="pill am">collect ho raha hai (1-2 min)...</span>');
   const r = await j2('/api/god/mission/collect', {});
   setHTML('ms-res', r.ok ?
     '<div class="term" style="margin-top:8px;"><div class="ln"><span class="arrow">🏆 COMBINED RESULT ('+r.contributions+' agents!):</span></div><div class="ln">'+esc(r.finalResult).slice(0,900)+'</div></div>' :
-    '<span class="pill pk">'+esc(r.err||'error')+'</span>';
-}
-async function runSelfImprove(){
-  setHTML('ops-out', '<div class="ln"><span class="arrow">></span> cycle chal raha hai (30-60s)...<span class="cursor"></span></div>';
-  const r = await j2('/api/self-improve', {run:1});
-  const res = r.result || {};
-  setHTML('ops-out', '<div class="ln"><span class="arrow">></span> step: <span class="who">'+esc(res.step)+'</span></div><div class="ln">change: '+esc(res.change||'—')+'</div><div class="ln">by: '+esc(res.by||'—')+'<span class="cursor"></span></div>';
+    '<span class="pill pk">'+esc(r.err||'error')+'</span>');
 }
 async function searchProfiles(){
-  const q = document.getElementById('pf-q').value || '';
-  setHTML('pf-list', '<div class="row">search ho raha hai...</div>';
+  const q = ($('pf-q')||{}).value || '';
+  setHTML('pf-list', '<div class="row">search ho raha hai...</div>');
   const r = await j('/api/agents/list?query=' + encodeURIComponent(q) + '&per=25');
-  document.getElementById('pf-list').innerHTML =
-    '<div class="row"><b>' + (r.total||0) + ' agents mile!</b></div>' +
+  setHTML('pf-list',
+    '<div class="row"><b>'+(r.total||0)+' agents mile!</b></div>' +
     (r.agents||[]).map(a =>
-    '<div class="row"><b>🤖 ' + esc(a.name) + '</b> <span class="pill cy">' + esc(a.skillName) + '</span><div class="sub">skill: ' + esc(a.skill) + '</div><div class="sub">goal: ' + esc(a.goal) + '</div></div>').join('');
+    '<div class="row"><b>🤖 '+esc(a.name)+'</b> <span class="pill cy">'+esc(a.skillName)+'</span><div class="sub">skill: '+esc(a.skill)+'</div><div class="sub">goal: '+esc(a.goal)+'</div></div>').join(''));
 }
 async function sendPersonal(){
-  const agent = document.getElementById('pc-agent').value;
-  const msg = document.getElementById('pc-msg').value;
-  if(!agent || !msg){ return; }
-  setHTML('pc-out', '<div class="ln"><span class="who">' + esc(agent) + '</span> soch raha hai...<span class="cursor"></span></div>';
+  const agent = ($('pc-agent')||{}).value;
+  const msg = ($('pc-msg')||{}).value;
+  if(!agent || !msg) return;
+  setHTML('pc-out', '<div class="ln"><span class="who">'+esc(agent)+'</span> soch raha hai...<span class="cursor"></span></div>');
   const r = await j2('/api/chat/personal', {agent: agent, message: msg});
   if(r.ok){
     setHTML('pc-out', (r.history||[]).map(h =>
-      '<div class="ln"><span class="who">' + esc(h.from) + '</span> <span class="arrow">></span> ' + esc(h.text) + '</div>').join('') + '<div class="ln"><span class="arrow">></span> chatting<span class="cursor"></span></div>';
-    document.getElementById('pc-msg').value = '';
+      '<div class="ln"><span class="who">'+esc(h.from)+'</span> <span class="arrow">&gt;</span> '+esc(h.text)+'</div>').join('') + '<div class="ln"><span class="arrow">&gt;</span> chatting<span class="cursor"></span></div>');
+    const pm = $('pc-msg'); if(pm) pm.value = '';
   } else {
-    setHTML('pc-out', '<div class="ln"><span class="arrow">❌</span> ' + esc(r.err||'error') + '</div>';
+    setHTML('pc-out', '<div class="ln"><span class="arrow">❌</span> '+esc(r.err||'error')+'</div>');
   }
 }
 async function createTask(){
-  const task = document.getElementById('tk-task').value;
-  if(!task){ setHTML('tk-res', '<span class="pill pk">pehle task likho!</span>'; return; }
+  const task = ($('tk-task')||{}).value;
+  if(!task){ setHTML('tk-res', '<span class="pill pk">pehle task likho!</span>'); return; }
   const r = await j2('/api/tasks', {task: task});
-  setHTML('tk-res', r.ok ? '<span class="pill gr">📋 TASK SET! ' + esc(r.task.id) + '</span>' : '<span class="pill pk">error!</span>';
-  refreshAll();
-}
-async function addCustomApi(){
-  const name = document.getElementById('api-name').value;
-  const url = document.getElementById('api-url').value;
-  const desc = document.getElementById('api-desc').value;
-  const r = await j2('/api/custom-apis', {name: name, url: url, desc: desc});
-  setHTML('api-res', r.ok ? '<span class="pill gr">➕ API ADD HO GAYI!</span>' : '<span class="pill pk">' + esc(r.err||'error') + '</span>';
+  setHTML('tk-res', r.ok ? '<span class="pill gr">📋 TASK SET! '+esc(r.task.id)+'</span>' : '<span class="pill pk">error!</span>');
   refreshAll();
 }
 async function collectTask(id){
@@ -774,19 +769,34 @@ async function collectTask(id){
   } else { alert('❌ ' + (r.err||'error')); }
   refreshAll();
 }
+async function addCustomApi(){
+  const r = await j2('/api/custom-apis', {
+    name: ($('api-name')||{}).value,
+    url: ($('api-url')||{}).value,
+    desc: ($('api-desc')||{}).value
+  });
+  setHTML('api-res', r.ok ? '<span class="pill gr">➕ API ADD HO GAYI!</span>' : '<span class="pill pk">'+esc(r.err||'error')+'</span>');
+  refreshAll();
+}
 async function saveSettings(){
   const r = await j2('/api/settings', {
-    colonyName: document.getElementById('st-name').value,
-    godName: document.getElementById('st-god').value,
-    language: document.getElementById('st-lang').value,
-    chatSpeed: document.getElementById('st-speed').value
+    colonyName: ($('st-name')||{}).value,
+    godName: ($('st-god')||{}).value,
+    language: ($('st-lang')||{}).value,
+    chatSpeed: ($('st-speed')||{}).value
   });
-  setHTML('st-res', r.ok ? '<span class="pill gr">💾 SAVED!</span>' : '<span class="pill pk">error!</span>';
+  setHTML('st-res', r.ok ? '<span class="pill gr">💾 SAVED!</span>' : '<span class="pill pk">error!</span>');
+}
+async function runSelfImprove(){
+  setHTML('ops-out', '<div class="ln"><span class="arrow">&gt;</span> cycle chal raha hai (30-60s)...<span class="cursor"></span></div>');
+  const r = await j2('/api/self-improve', {run:1});
+  const res = r.result || {};
+  setHTML('ops-out', '<div class="ln"><span class="arrow">&gt;</span> step: <span class="who">'+esc(res.step)+'</span></div><div class="ln">change: '+esc(res.change||'—')+'</div><div class="ln">by: '+esc(res.by||'—')+'<span class="cursor"></span></div>');
 }
 async function auditNow(){
   const cp = await j('/api/control-plane');
   setHTML('cp-out', (cp.results||[]).map(r =>
-    '<div class="ln"><span class="arrow">'+(r.ok?'✅':'❌')+'</span> '+esc(r.invariant)+'</div>').join('') + '<div class="ln">schema v'+esc(cp.schemaVersion)+'<span class="cursor"></span></div>';
+    '<div class="ln"><span class="arrow">'+(r.ok?'✅':'❌')+'</span> '+esc(r.invariant)+'</div>').join('') + '<div class="ln">schema v'+esc(cp.schemaVersion)+'<span class="cursor"></span></div>');
 }
 </script>
 </body>
