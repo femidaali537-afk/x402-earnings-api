@@ -27,6 +27,19 @@ state = {
     'actions': [], 'pendingHuman': None,
 }
 
+def nudge_to(sender, target, text):
+    try:
+        state['world'].setdefault('dms', []).append({'from': sender, 'to': target, 'text': str(text)[:200], 'at': now()})
+        if len(state['world']['dms']) > 500: state['world']['dms'] = state['world']['dms'][-500:]
+    except Exception:
+        pass
+
+
+def smart(t, n=160):
+    t = str(t or '').strip()
+    return t if len(t) <= n else t[:n-1] + '\u2026'
+
+
 def now(): return datetime.now(timezone.utc).isoformat()
 def pick(xs): return random.choice(xs) if xs else None
 
@@ -588,7 +601,7 @@ def contribute_to_mission(agent):
         f"Tumhara skill: {agent.get('skill','')} | Tumhara goal: {agent.get('goal','')}\n"
         f"MISSION me apna CHHOTA-SA hissa do — ek idea, ek suggestion, ek step, ya ek draft line. "
         f"30 words me. Hindi/Hinglish.")
-    resp = llm_message(agent, prompt)
+    resp = call_llm(prompt, 120)
     text = smart((resp or 'Mera hissa: apni skills se mission me madad karunga! 🤝'), 160)
     entry = {'agent': agent['name'], 'contribution': text, 'at': now(), 'skill': agent.get('skill', '')}
     mission.setdefault('contributions', []).append(entry)
@@ -728,7 +741,7 @@ def contribute_to_mission(agent):
         f"Tumhara skill: {agent.get('skill','')} | Tumhara goal: {agent.get('goal','')}\n"
         f"MISSION me apna CHHOTA-SA hissa do — ek idea, ek suggestion, ek step, ya ek draft line. "
         f"30 words me. Hindi/Hinglish.")
-    resp = llm_message(agent, prompt)
+    resp = call_llm(prompt, 120)
     text = smart((resp or 'Mera hissa: apni skills se mission me madad karunga! 🤝'), 160)
     entry = {'agent': agent['name'], 'contribution': text, 'at': now(), 'skill': agent.get('skill', '')}
     mission.setdefault('contributions', []).append(entry)
