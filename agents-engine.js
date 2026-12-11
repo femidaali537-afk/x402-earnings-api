@@ -768,7 +768,7 @@ function isIllegalIntent(q) { return ILLEGAL_RE.test(String(q || '')); }
 function webBudget() {
   const hr = Math.floor(Date.now() / 3600000);
   if (state.webHour !== hr) { state.webHour = hr; state.webCalls = 0; }
-  return state.webCalls < 120; // SAB ACTIVE — generous budget
+  return state.webCalls < 220; // SAB ACTIVE — generous budget
 }
 async function webSearch(q) {
   if (!webBudget() || isIllegalIntent(q)) return [];
@@ -1140,7 +1140,7 @@ const inetFetch = async (url) => {
   try {
     const hr = Math.floor(Date.now() / 3600000);
     if (state.inetHour !== hr) { state.inetHour = hr; state.inetCalls = 0; }
-    if ((state.inetCalls || 0) >= 140) return null; // internet budget — generous
+    if ((state.inetCalls || 0) >= 220) return null; // internet budget — generous
     state.inetCalls = (state.inetCalls || 0) + 1;
     const r = await fetch(url, { headers: { 'User-Agent': WEB_UA }, signal: AbortSignal.timeout(10000) });
     return await r.json();
@@ -1854,7 +1854,7 @@ async function turn() {
   const speaker = pickSpeaker();
   // 🌐 SAB KE SAB ACTIVE — har turn me poore roster se N agents KARTE hain (round-robin: koi inactive nahi!)
   try {
-    const BATCH = 12;
+    const BATCH = 40; // 🚀 MAX AGENTS ACTIVE — 40 agents har turn me!
     state.world.rr = state.world.rr || 0;
     for (let i = 0; i < BATCH && state.agents.length; i++) {
       const a = state.agents[(state.world.rr + i) % state.agents.length];
@@ -2248,7 +2248,7 @@ async function turn() {
 }
 
 function schedule() {
-  const wait = state.hot > 0 ? Math.round(rnd(1800, 3800)) : Math.round(rnd(4500, 8000));
+  const wait = state.hot > 0 ? Math.round(rnd(9000, 16000)) : Math.round(rnd(26000, 46000)); // MAX ACTIVE — fast turns
   if (state.hot > 0) state.hot--; // garam thread -> fast exchange
   state.timer = setTimeout(() => { turn().catch((e) => { console.error('TURN ERR:', e && e.stack || e); schedule(); }); }, wait);
 }
@@ -2260,6 +2260,31 @@ function schedule() {
 const HISTORY_URL = process.env.HISTORY_URL ||
   'https://raw.githubusercontent.com/femidaali537-afk/x402-earnings-api/chat-history/chat-history.json';
 
+// 🗄️ CHAT ARCHIVES — history NEVER lost: purana hissa archive files me, live buffer FAST
+async function putArchiveFile(name, data) {
+  try {
+    const token = process.env.GH_MODELS_TOKEN || process.env.GH_AGENT_TOKEN || '';
+    if (!token) return false;
+    const url = `https://api.github.com/repos/${SNAP_REPO}/contents/${name}`;
+    let sha = null;
+    try {
+      const fr = await fetch(url + '?ref=chat-history', { headers: { Authorization: `Bearer ${token}`, 'User-Agent': 'x402-snap', Accept: 'application/vnd.github+json' }, signal: AbortSignal.timeout(10000) });
+      if (fr.ok) sha = (await fr.json()).sha;
+    } catch (e) {}
+    const body = { message: `archive ${name} [auto]`, content: Buffer.from(JSON.stringify(data)).toString('base64'), branch: 'chat-history' };
+    if (sha) body.sha = sha;
+    const r = await fetch(url, { method: 'PUT', headers: { Authorization: `Bearer ${token}`, 'User-Agent': 'x402-snap', 'Content-Type': 'application/json', Accept: 'application/vnd.github+json' }, body: JSON.stringify(body) });
+    return r.ok;
+  } catch (e) { return false; }
+}
+async function compactChat() {
+  if (state.chat.length <= 12000) return;
+  const chunk = state.chat.slice(0, 8000);
+  const n = (state.archiveN || 0) + 1;
+  const ok = await putArchiveFile(`chat-archive-${n}.json`, chunk);
+  if (ok) { state.archiveN = n; state.chat = state.chat.slice(8000); }
+}
+
 async function loadHistory() {
   try {
     const ctrl = new AbortController();
@@ -2269,6 +2294,16 @@ async function loadHistory() {
     if (!r.ok) throw new Error('http ' + r.status);
     const snap = await r.json();
     if (Array.isArray(snap.messages) && snap.messages.length) state.chat = snap.messages;
+    state.archiveN = snap.archiveN || 0;
+    for (let n = state.archiveN; n >= 1; n--) {
+      try {
+        const ar = await fetch(`https://raw.githubusercontent.com/${SNAP_REPO}/chat-history/chat-archive-${n}.json`, { cache: 'no-store', signal: AbortSignal.timeout(12000) });
+        if (ar.ok) {
+          const msgs = await ar.json();
+          if (Array.isArray(msgs) && msgs.length) state.chat = [...msgs, ...state.chat];
+        }
+      } catch (e) {}
+    }
     if (Array.isArray(snap.agents) && snap.agents.length) state.agents = snap.agents;
     if (Array.isArray(snap.knowledge) && snap.knowledge.length) state.knowledge = [...new Set(snap.knowledge)];
     if (Array.isArray(snap.lessons)) state.lessons = snap.lessons;
@@ -2302,8 +2337,9 @@ async function saveHistory() {
   const token = process.env.GH_MODELS_TOKEN;
   if (!token) return;
   try {
+    await compactChat(); // 🗄️ history safe archive me, live buffer fast
     const snap = JSON.stringify({
-      v: 1, savedAt: new Date().toISOString(), msgId: state.msgId,
+      v: 1, savedAt: new Date().toISOString(), msgId: state.msgId, archiveN: state.archiveN || 0,
       agents: state.agents, messages: state.chat, knowledge: state.knowledge,
       lessons: state.lessons, pendingHuman: state.pendingHuman,
       world: state.world, actions: state.actions, dms: state.dms, valueEvents: state.valueEvents, earnBoard: state.earnBoard, entangled: state.entangled,
