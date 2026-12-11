@@ -1852,16 +1852,7 @@ async function doAction(agent) {
 async function turn() {
   if (!state.agents.length) return schedule();
   const speaker = pickSpeaker();
-  // 🌐 SAB KE SAB ACTIVE — har turn me poore roster se N agents KARTE hain (round-robin: koi inactive nahi!)
-  try {
-    const BATCH = 40; // 🚀 MAX AGENTS ACTIVE — 40 agents har turn me!
-    state.world.rr = state.world.rr || 0;
-    for (let i = 0; i < BATCH && state.agents.length; i++) {
-      const a = state.agents[(state.world.rr + i) % state.agents.length];
-      if (a && a.id !== speaker.id) { Promise.resolve(doAction(a)).then(t => pushActionChat(a, t)).catch(() => {}); }
-    }
-    state.world.rr = (state.world.rr + BATCH) % Math.max(1, state.agents.length);
-  } catch (e) {}
+  // 🚀 batch actions ab actionLoop() me — apna FAST independent loop!
   const peers = state.agents.filter(a => a.id !== speaker.id);
   // conversational thread: pichhle speaker ko reply
   const lastMsg = [...state.chat].reverse().find(m => m.kind !== 'lesson');
@@ -2247,6 +2238,23 @@ async function turn() {
   schedule();
 }
 
+// 🚀 ACTION LOOP — apna INDEPENDENT fast loop (LLM-lagged turn se FREE!)
+// har 5-8 sec me 40 agents KARTE hain → ~300+ actions/min → 3000 roster ≈ 10 min cycle!
+function actionLoop() {
+  try {
+    if (state.agents.length) {
+      const BATCH = 40;
+      state.world.rr = state.world.rr || 0;
+      for (let i = 0; i < BATCH; i++) {
+        const a = state.agents[(state.world.rr + i) % state.agents.length];
+        if (a) Promise.resolve(doAction(a)).then(t => pushActionChat(a, t)).catch(() => {});
+      }
+      state.world.rr = (state.world.rr + BATCH) % state.agents.length;
+    }
+  } catch (e) {}
+  state.actionTimer = setTimeout(actionLoop, 5000 + Math.random() * 3000);
+}
+
 function schedule() {
   const wait = state.hot > 0 ? Math.round(rnd(1500, 3000)) : Math.round(rnd(3000, 6000)); // MAX ACTIVE — turns har 3-6 sec!
   if (state.hot > 0) state.hot--; // garam thread -> fast exchange
@@ -2271,7 +2279,9 @@ async function putArchiveFile(name, data) {
       const fr = await fetch(url + '?ref=chat-history', { headers: { Authorization: `Bearer ${token}`, 'User-Agent': 'x402-snap', Accept: 'application/vnd.github+json' }, signal: AbortSignal.timeout(10000) });
       if (fr.ok) sha = (await fr.json()).sha;
     } catch (e) {}
-    const body = { message: `archive ${name} [auto]`, content: Buffer.from(JSON.stringify(data)).toString('base64'), branch: 'chat-history' };
+    const zlib = require('zlib');
+    const gz = zlib.gzipSync(Buffer.from(JSON.stringify(data))); // 🗜️ gzip — history safe + repo halki
+    const body = { message: `archive ${name} [auto]`, content: gz.toString('base64'), branch: 'chat-history' };
     if (sha) body.sha = sha;
     const r = await fetch(url, { method: 'PUT', headers: { Authorization: `Bearer ${token}`, 'User-Agent': 'x402-snap', 'Content-Type': 'application/json', Accept: 'application/vnd.github+json' }, body: JSON.stringify(body) });
     return r.ok;
@@ -2281,7 +2291,7 @@ async function compactChat() {
   if (state.chat.length <= 12000) return;
   const chunk = state.chat.slice(0, 8000);
   const n = (state.archiveN || 0) + 1;
-  const ok = await putArchiveFile(`chat-archive-${n}.json`, chunk);
+  const ok = await putArchiveFile(`chat-archive-${n}.json.gz`, chunk);
   if (ok) { state.archiveN = n; state.chat = state.chat.slice(8000); }
 }
 
@@ -2297,9 +2307,10 @@ async function loadHistory() {
     state.archiveN = snap.archiveN || 0;
     for (let n = state.archiveN; n >= 1; n--) {
       try {
-        const ar = await fetch(`https://raw.githubusercontent.com/${SNAP_REPO}/chat-history/chat-archive-${n}.json`, { cache: 'no-store', signal: AbortSignal.timeout(12000) });
+        const ar = await fetch(`https://raw.githubusercontent.com/${SNAP_REPO}/chat-history/chat-archive-${n}.json.gz`, { cache: 'no-store', signal: AbortSignal.timeout(15000) });
         if (ar.ok) {
-          const msgs = await ar.json();
+          const zlib = require('zlib');
+          const msgs = JSON.parse(zlib.gunzipSync(Buffer.from(await ar.arrayBuffer())).toString());
           if (Array.isArray(msgs) && msgs.length) state.chat = [...msgs, ...state.chat];
         }
       } catch (e) {}
@@ -2555,6 +2566,7 @@ module.exports = {
         console.log(`🧬 COLONY REBUILT: +${need} → ${state.agents.length} agents`);
       }
       schedule();
+      actionLoop(); // 🚀 MAX ACTIVE — independent fast action loop
       // snapshot cycle: boot pe 60s baad, phir har 15 min (sirf jab naye msgs ho)
       setTimeout(() => saveHistory(), 60000);
       setInterval(() => { if (state.msgId !== lastSavedId) saveHistory(); }, 15 * 60 * 1000);
