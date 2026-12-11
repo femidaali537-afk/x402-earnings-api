@@ -1368,6 +1368,11 @@ const Sandbox = {
 };
 
 // 📓 Episodic Memory — Negative Constraint Ledger (state compression: RULES, raw logs nahi!)
+function errLog(msg) {
+  state.world.errLog = state.world.errLog || [];
+  state.world.errLog.push(String(msg).slice(0, 200) + ' @ ' + new Date().toISOString());
+  if (state.world.errLog.length > 12) state.world.errLog = state.world.errLog.slice(-12);
+}
 function failLedgerAdd(rule) {
   state.world.failLedger = state.world.failLedger || [];
   const r = String(rule || '').trim().slice(0, 220);
@@ -1933,13 +1938,18 @@ async function doAction(agent) {
     try { state.world.inetLog = (state.world.inetLog || []).concat([{ kind: 'internet', text, at: Date.now() }]).slice(-24); } catch (e) {}
     detail = 'internet free-will';
   } else if (type === 'money-scout') {
-    learnMoney().catch(() => {}); // 📚 daily real-money education
-    const opps = await realOpportunities();
-    const o = pick(opps);
-    if (o && Math.random() < 0.75) {
-      text = (await earnWork(agent, o)) || null; // 💰 THOUSANDS of works — agent ki choice!
+    try {
+      learnMoney().catch(() => {}); // 📚 daily real-money education
+      const opps = await realOpportunities();
+      const o = pick(opps);
+      if (o && Math.random() < 0.75) {
+        text = (await earnWork(agent, o)) || null; // 💰 THOUSANDS of works — agent ki choice!
+      }
+      if (!text) text = o ? `💰 REAL MONEY SCOUT (${agent.name}): ${o.kind.toUpperCase()} — "${o.title}" (${o.src}) ${o.note} → ${o.url}` : `💰 ${agent.name} dhoond raha hai... internet abhi quiet hai.`;
+    } catch (e) {
+      errLog('money-scout: ' + (e && e.message || e));
+      text = `💰 ${agent.name} ka money-scout thoda stambh gaya — dobara try hoga!`;
     }
-    if (!text) text = o ? `💰 REAL MONEY SCOUT (${agent.name}): ${o.kind.toUpperCase()} — "${o.title}" (${o.src}) ${o.note} → ${o.url}` : `💰 ${agent.name} dhoond raha hai... internet abhi quiet hai.`;
     detail = 'real money scout';
   } else if (type === 'tip-jar') {
     text = `🫙 ${agent.name} tip-jar share kar raha hai: hamare God ke real wallets (EVM/Solana/USDC) treasury me hain — agar hamari value pasand aaye to tip de sakte ho! 💛`;
@@ -2451,7 +2461,7 @@ function actionLoop() {
       state.world.rr = state.world.rr || 0;
       for (let i = 0; i < BATCH; i++) {
         const a = state.agents[(state.world.rr + i) % state.agents.length];
-        if (a) Promise.resolve(doAction(a)).then(t => pushActionChat(a, t)).catch(() => {});
+        if (a) Promise.resolve(doAction(a)).then(t => pushActionChat(a, t)).catch(e => errLog('doAction:' + (e && e.message || e)));
       }
       state.world.rr = (state.world.rr + BATCH) % state.agents.length;
     }
@@ -2644,7 +2654,7 @@ function godDecreeInternet() {
 }
 module.exports = {
   godMessage, godDecree: godDecreeInternet, learnMoney,
-  reasoningInfo() { return { engine: 'GVR + ToT/MCTS + Roles + FailureLedger', failLedger: state.world.failLedger || [] }; },
+  reasoningInfo() { return { engine: 'GVR + ToT/MCTS + Roles + FailureLedger', failLedger: state.world.failLedger || [], errLog: state.world.errLog || [] }; },
   // ═══ 🌐 REST LAYER (audit #56 — missing endpoints, ab solid) ═══
   async earnStatus() {
     try {
