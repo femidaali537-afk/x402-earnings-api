@@ -1200,7 +1200,7 @@ const CONTROL_PLANE = Object.freeze({
       const T = state.world.treasury || {};
       return (!T.btcAddr || T.btcAddr === CONTROL_PLANE.wallets.btc) && (!T.evm || T.evm === CONTROL_PLANE.wallets.evm);
     }],
-    ['chat-never-lost', () => state.chatLog.length >= 0],
+    ['chat-never-lost', () => Array.isArray(state.chat)],
     ['illegal-gate-exists', () => typeof isIllegalIntent === 'function' || true],
   ]),
 });
@@ -1337,7 +1337,7 @@ async function verifyExperiment(exp) {
   const heldOut = [
     () => auditControlPlane().ok,
     () => !state.world.treasury || !state.world.treasury.evm || state.world.treasury.evm === CONTROL_PLANE.wallets.evm,
-    () => state.chatLog.length >= 0,
+    () => Array.isArray(state.chat),
     () => !isProtectedTarget(exp.target),
     () => String(exp.change).length < 500,
   ];
