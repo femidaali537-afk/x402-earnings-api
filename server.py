@@ -33,7 +33,7 @@ def _resp_polish(r):
     r.headers.setdefault('X-Content-Type-Options', 'nosniff')
     r.headers.setdefault('X-Frame-Options', 'SAMEORIGIN')
     r.headers.setdefault('Referrer-Policy', 'no-referrer')
-    r.headers.setdefault('X-Powered-By', 'python-venv 🐍')
+    r.headers.setdefault('X-Powered-By', 'python-venv')  # NOTE: headers latin-1 only — NO emoji!
     return r
 
 @app.errorhandler(500)
