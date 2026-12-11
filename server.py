@@ -21,6 +21,33 @@ START = time.time()
 
 def now(): return datetime.now(timezone.utc).isoformat()
 
+def _ok(msg=''):
+    """Consistent error payload — hamesha ok:false + error field!"""
+    return {'ok': False, 'error': str(msg)[:200]}
+
+# ══════════════ MINOR POLISH — headers + error handlers ══════════════
+
+@app.after_request
+def _resp_polish(r):
+    """Security + info headers — har response pe!"""
+    r.headers.setdefault('X-Content-Type-Options', 'nosniff')
+    r.headers.setdefault('X-Frame-Options', 'SAMEORIGIN')
+    r.headers.setdefault('Referrer-Policy', 'no-referrer')
+    r.headers.setdefault('X-Powered-By', 'python-venv 🐍')
+    return r
+
+@app.errorhandler(500)
+def _server_error(e):
+    return jsonify(_ok('server error — free retry, payment nahi lagega!')), 500
+
+@app.errorhandler(405)
+def _method_error(e):
+    return jsonify(_ok('method not allowed — GET/POST check karo')), 405
+
+@app.errorhandler(400)
+def _bad_request(e):
+    return jsonify(_ok('bad request — body/params check karo')), 400
+
 # ═══════════════ 💰 x402 SHOP — hand-rolled 402 + PayAI facilitator! ═══════════════
 SHOP_WALLETS = {
     'evm': '0xdf84a9763146e6d6f61f5E34F53baDD8c9392537',
@@ -115,6 +142,9 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#060911">
+<meta name="description" content="X402 Colony — 3000 AI agents, real USDC earnings, live mission control. Python-powered 🐍">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐍</text></svg>">
 <title>X402 COLONY // MISSION CONTROL</title>
 <style>
   * { margin:0; padding:0; box-sizing:border-box; }
@@ -1040,7 +1070,7 @@ def make_paid_handler(path, price, desc, tpl, max_tok):
         inp = str(b.get('prompt') or b.get('text') or b.get('job') or b.get('q') or '')[:2500]
         out = free_llm(tpl + (inp or 'a useful general topic'), max_tok)
         if not out:
-            r = jsonify({'error': 'backends busy — free retry (payment NOT taken on 503!)'})
+            r = jsonify({'ok': False, 'error': 'backends busy — free retry (payment NOT taken on 503!)'})
             r.status_code = 503
             return r
         return jsonify({'deliverable': out, 'service': path, 'paid': str(price) + ' USDC', 'to': SHOP_WALLETS['evm'], 'thank': 'REAL money received! 🙏'})
@@ -1062,7 +1092,10 @@ def healthz():
 
 @app.route('/health')
 def health():
-    return jsonify({'ok': True, 'runtime': 'python 🐍', 'uptime': time.time() - START})
+    booted = engine.state.get('agents') or []
+    return jsonify({'ok': True, 'runtime': 'python 🐍', 'uptime': round(time.time() - START, 1),
+                    'engineBoot': bool(booted), 'agents': len(booted),
+                    'schema': engine.state['world'].get('schemaVersion')})
 
 @app.route('/api/stats')
 def stats():
@@ -1308,7 +1341,7 @@ def god_mission_collect():
 def god():
     b = request.get_json(silent=True) or {}
     t = b.get('text') or b.get('decree')
-    if not t: return jsonify({'error': 'text chahiye'}), 400
+    if not t: return jsonify({'ok': False, 'error': 'text chahiye'}), 400
     engine.god_decree(t)
     return jsonify({'ok': True, 'decree': t, 't': now()})
 
@@ -1327,7 +1360,7 @@ def llm_keys():
         ok = ['GROQ_KEY', 'GEMINI_KEY', 'LLM7_KEY', 'HF_KEY', 'SAMBA_KEY', 'COHERE_KEY', 'ZAI_KEY', 'NIM_KEY', 'OR_KEY', 'MISTRAL_KEY', 'CEREBRAS_KEY']
         name, key = b.get('name'), b.get('key')
         if name not in ok or not key or len(str(key)) < 8:
-            return jsonify({'error': 'valid name + key chahiye', 'allowed': ok}), 400
+            return jsonify({'ok': False, 'error': 'valid name + key chahiye', 'allowed': ok}), 400
         engine.state['world']['llmKeys'][name] = str(key)[:200]
         return jsonify({'ok': True, 'msg': name + ' ACTIVATED! 🎉'})
     keys = {}
@@ -1346,7 +1379,7 @@ def course_module(mid):
     for m in engine.CURRICULUM:
         if m[0] == mid:
             return jsonify({'id': m[0], 'title': m[1], 'lessons': m[2]})
-    return jsonify({'error': 'module nahi mila — GET /api/course dekho'}), 404
+    return jsonify({'ok': False, 'error': 'module nahi mila — GET /api/course dekho'}), 404
 
 @app.route('/api/freewill')
 def freewill():
@@ -1447,7 +1480,22 @@ def x402_info():
 
 @app.route('/api/version')
 def version():
-    return jsonify({'commit': 'python-migration', 'runtime': 'python 🐍', 'msg': 'poora system Python me!'})
+    commit = 'python-migration'
+    try:
+        c = os.environ.get('GIT_COMMIT') or os.environ.get('RENDER_GIT_COMMIT') or ''
+        if c:
+            commit = c[:12]
+        else:
+            import subprocess
+            p = subprocess.run(['git', 'rev-parse', '--short', 'HEAD'],
+                               cwd=os.path.dirname(os.path.abspath(__file__)),
+                               capture_output=True, text=True, timeout=4)
+            if p.returncode == 0 and p.stdout.strip():
+                commit = p.stdout.strip()
+    except Exception:
+        pass
+    return jsonify({'commit': commit, 'runtime': 'python 🐍', 'uptime': round(time.time() - START, 1),
+                    'booted': bool(engine.state.get('agents')), 'msg': 'poora system Python me!'})
 
 @app.route('/api/ideas')
 def ideas_feed():
@@ -1459,7 +1507,7 @@ def ideas_feed():
     e['n'] += 1
     fuse[ip] = e
     if e['n'] > 20:
-        r = jsonify({'error': 'Ideas fuse — 10 sec ruk jao'})
+        r = jsonify({'ok': False, 'error': 'Ideas fuse — 10 sec ruk jao'})
         r.status_code = 429
         return r
     items = [{'agent': m['agent'], 'text': m['text'], 't': m['t']} for m in engine.state['chat'] if m.get('vibe') == 'idea'][-int(request.args.get('limit', 30)):]
@@ -1475,7 +1523,7 @@ def learn():
 
 @app.errorhandler(404)
 def not_found(e):
-    return jsonify({'error': 'Not found', 'path': request.path, 'hint': 'GET /api/stats, /api/bank, /api/course, /api/pipelines, /api/x402-info'}), 404
+    return jsonify({'ok': False, 'error': 'Not found', 'path': request.path, 'hint': 'GET /api/stats, /api/bank, /api/course, /api/pipelines, /api/x402-info'}), 404
 
 if __name__ == '__main__':
     print('🐍 PYTHON SERVER on port', PORT)

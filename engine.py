@@ -192,11 +192,19 @@ def boot_roster():
         state['agents'].append(make_agent(i))
 
 # ══════════════ CHAT ══════════════
+def _safe(t, n=600):
+    """Control chars hatao + truncate — chat hamesha clean!"""
+    t = str(t or '')
+    t = ''.join(ch for ch in t if ch in '\n\t' or ord(ch) >= 32)
+    t = re.sub(r'\n{3,}', '\n\n', t)
+    return t[:n]
+
+
 def say(agent, text, vibe='action'):
     state['msgId'] += 1
     state['chat'].append({'id': state['msgId'], 't': now(), 'agent': agent.get('name', '?'),
                           'aid': agent.get('id', '?'), 'color': agent.get('color', '#888'),
-                          'vibe': vibe, 'text': str(text)[:600]})
+                          'vibe': vibe, 'text': _safe(text, 600)})
     if len(state['chat']) > 13000:
         threading.Thread(target=compact_chat, daemon=True).start()
     return text
@@ -1129,12 +1137,19 @@ def personal_chat(agent_name, message):
     agent = agent_by_name(agent_name)
     if not agent:
         return {'ok': False, 'err': 'agent nahi mila!'}
+    msg = _safe(message, 400).strip()
     w = state['world']
     chats = w.setdefault('personalChats', {})
     conv = chats.setdefault(agent['name'], [])
-    conv.append({'from': 'GOD 🙏', 'text': str(message)[:400], 'at': now()})
+    # edge case: khali message — LLM call waste mat karo!
+    if not msg:
+        nudge = f"Ji GOD! 🙏 {agent['name']} yahan hai — boliye, kya baat karni hai?"
+        conv.append({'from': agent['name'], 'text': nudge, 'at': now()})
+        if len(conv) > 100: chats[agent['name']] = conv[-100:]
+        return {'ok': True, 'agent': agent['name'], 'reply': nudge, 'history': conv[-20:]}
+    conv.append({'from': 'GOD 🙏', 'text': msg, 'at': now()})
     prompt = (persona_full(agent['name']) +
-              f"Ye TUMHARE GOD ne personally message kiya hai: [{str(message)[:300]}] "
+              f"Ye TUMHARE GOD ne personally message kiya hai: [{msg[:300]}] "
               "Apne character me, apni marzi se jawab do (35 words).")
     # 🧠 BRAIN-ENHANCED: knowledge + insights bhi inject!
     try:
