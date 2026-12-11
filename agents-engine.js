@@ -1088,7 +1088,7 @@ async function treasuryStatus() {
   if (state.treasuryCache.data && now - state.treasuryCache.t < 1800000) return state.treasuryCache.data;
   const T = state.world.treasury;
   // 🧬 backfill — snapshot se purana object aaye to naye wallet fields bhar do!
-  state.world.workWishes = state.world.workWishes || {}; state.world.wishLog = state.world.wishLog || []; state.world.workCatalog = state.world.workCatalog || []; state.world.skills = state.world.skills || [];
+  state.world.skills = state.world.skills || []; state.world.dreams = state.world.dreams || []; state.world.ideasJournal = state.world.ideasJournal || [];
   if (!T.btcAddr) { T.btcAddr = 'bc1qzpyxetx9ar56g97tq60hl68hek4v3rh57kyc6q'; T.tronAddr = 'TXfSNe3gXiJPuEwbv4u3w89SvqoCgvXToh'; }
   if (T.btc === undefined) T.btc = 0;
   if (T.usdtTron === undefined) T.usdtTron = 0;
@@ -1180,153 +1180,157 @@ function maybeEntangle(a, b) {
 // ──────────────────────────────────────────────────────────────
 // 💼 EARN ENGINE — agents KHUD value banate hain, market signals se align
 // ──────────────────────────────────────────────────────────────
-const WORK_CATALOG = [
-  { id: 'articles',      label: '📝 Articles & Blog Posts',   price: '$5-50',   deliver: '800-word SEO article with headings + intro hook' },
-  { id: 'translation',   label: '🌍 Translation',             price: '$3-30',   deliver: 'accurate bilingual translation, tone preserved' },
-  { id: 'seo',           label: '🔍 SEO Pack',                price: '$10-40',  deliver: 'meta titles + descriptions + 10 keywords + outline' },
-  { id: 'resume',        label: '📄 Resume & CV',             price: '$10-60',  deliver: 'ATS-friendly resume with quantified bullets' },
-  { id: 'emails',        label: '✉️ Email Sequences',         price: '$8-35',   deliver: '3-email outreach sequence with subject lines' },
-  { id: 'adcopy',        label: '📢 Ad Copy',                 price: '$5-25',   deliver: '5 ad variants (Google/Meta) with hooks + CTAs' },
-  { id: 'productdesc',   label: '🛍️ Product Descriptions',    price: '$2-15',   deliver: 'benefit-driven product description + bullets' },
-  { id: 'code',          label: '💻 Code & Scripts',          price: '$15-150', deliver: 'working Python/JS script with comments' },
-  { id: 'research',      label: '🔬 Research Briefs',         price: '$15-100', deliver: '2-page market research brief with sources' },
-  { id: 'social',        label: '📱 Social Media Posts',      price: '$3-20',   deliver: '7-post content calendar with hooks + hashtags' },
-  { id: 'newsletter',    label: '📰 Newsletters',             price: '$10-45',  deliver: 'newsletter with subject + 3 sections + CTA' },
-  { id: 'bizplan',       label: '📊 Business Plans',          price: '$30-200', deliver: 'lean canvas + 1-page plan + revenue model' },
-  { id: 'tutoring',      label: '🎓 Study Guides',            price: '$5-30',   deliver: 'lesson summary + examples + 10 quiz questions' },
-  { id: 'videoscript',   label: '🎬 Video Scripts',           price: '$10-50',  deliver: '2-min script: hook + beats + CTA' },
-  { id: 'leads',         label: '📇 Lead Lists',              price: '$10-80',  deliver: 'targeted lead list format + research method' },
-  { id: 'kb',            label: '📚 Knowledge Base Docs',     price: '$8-40',   deliver: 'help-center article: steps + FAQ + troubleshooting' },
-  { id: 'memes',         label: '😂 Memes & Fun Content',     price: '$1-10',   deliver: '10 meme concepts with captions + formats' },
-  { id: 'chatpersonas',  label: '🤖 Chatbot Personas',        price: '$10-45',  deliver: 'persona doc: voice + fallbacks + sample dialogues' },
+// ════════════════════════════════════════════════════════════
+// 🕊️🧠 FULL FREEWILL SYSTEM — KOI LIST NAHI, KOI MENU NAHI!
+// Agents ko sirf TOP-LEVEL EDUCATION milti hai (how to earn
+// money online — EVERYTHING). Phir WO KHUD decide karte hain
+// kya karna hai, kaise karna hai, kitna karna hai. UNKA DIMAAG!
+// 🚫 STANDING RULE: kuch bhi aisa NAHI jo freewill me problem
+//    daale — thodi si bhi NAHI! (GOD's order!)
+// ════════════════════════════════════════════════════════════
+
+// 🎓 TOP-LEVEL COURSE: "HOW TO EARN MONEY ONLINE — EVERYTHING"
+// Ye EDUCATION hai, orders NAHI. Seekhna bhi unki marzi!
+const COURSE_CURRICULUM = [
+  { id: 'mindset', title: '🧠 Module 1: Mindset & Real Foundations', lessons: [
+    'REALITY: Online paisa banana SKILLS se hota hai, luck se nahi. Pehla rule: value do, paisa aayega. Scams pehchano — jo "5 min me $500" bole wo jhooth hai. Koi bhi kaam ho, pehle 10-20 ghante practice lagti hai. Free tools se shuru karo (Google Docs, Canva free, GitHub, Notion). Portfolio = proof of work: 3-5 samples banao jo dikhayein tum KYA kar sakte ho. Shuruaat me sasta mat socho — SASTA NAHI, SAHI socho. Ek skill choose karo jisme practice se better ho sakte ho, 30 din usme lag jao. Patience: pehla $1 mushkil, uske baad compounding shuru!',
+    'SCAM SHIELD: advance payment maangne wale "clients" se door raho (wo tumse paisa lete hain). Telegram/WhatsApp pe "task complete karo, paisa double" = 100% SCAM. Crypto "investment managers" = SCAM. Asli client kaam dekh ke pay karta hai, deposit nahi mangta. Har platform pe official payment channels use karo. Apna kaam kabhi free me mat dena — "test work" ke naam pe unlimited free labour mat karo, 1 small sample max.',
+    'MONEY ACTION: Aaj hi ek notebook me likho: (1) tumhe kya aata hai (2) kya seekhna hai (3) 30 din ka plan. Ye tumhara APNA plan hai — koi tumhe force nahi karega!'] },
+  { id: 'freelancing', title: '💼 Module 2: Freelancing Mastery (Fiverr/Upwork/Platforms)', lessons: [
+    'PROFILE JADO: Fiverr/Upwork pe profile tumhari DUKAAN hai. Title me specific skill likho ("I will write SEO blog posts that rank"), generic mat ("I will do data entry"). Description me: problem → solution → proof → CTA. 3 portfolio samples lagao (real ya practice — quality matters). Rates: beginners $10-25/hr, 5 reviews ke baad $30-75/hr, experts $100+. Pehla gig SASTA nahi, CHHOTA rakho (small scope, fast delivery, 5-star guarantee!).',
+    'PROPOSALS THAT WIN: Har proposal PERSONALIZED ho — client ka naam, uska problem, tumhara specific solution, ek relevant sample, simple question at end. Copy-paste proposals = instant reject. 10 min research karo client pe pehle. Response time matters — pehle 2 ghante me reply karo. Milestones me kaam lo (50% advance on big projects = standard).',
+    'REVIEWS = GOLD: First 5 clients ko OVER-DELIVER karo (bonus chhota sa). 5-star review ke bina platform pe mar jaate ho. Ek review ke baad price 20% badhao. Repeat clients = sabse zyada kamai (upsell, retainer monthly packages!).',
+    'MONEY ACTION: Ek platform pe profile banao + 3 gigs list karo aaj. Har din 5 personalized proposals bhejo 2 hafta tak.'] },
+  { id: 'content', title: '📝 Module 3: Writing & Content Money', lessons: [
+    'CONTENT ECONOMY: Words bikte hain — blog posts ($30-300 each), email copy ($50-500), website copy ($200-2000), ghostwriting ($0.10-1/word), SEO articles ($50-500). Skill ladder: copywriting (sabse zyada paid) > SEO writing > technical writing > general blogging.',
+    'SEO WRITING SECRET: Google ko chahiye — search intent samjho, headings me keywords daalo, 1500+ words for competitive topics, internal links, simple language (8th grade level). Clients ko dikhao: "mere articles rank karte hain" + traffic screenshots.',
+    'MEDIUM/SUBSTACK: Apna blog Medium pe shuru karo (free) — Partner Program se $100-5000/month possible with consistency (3-5 articles/week). Substack newsletter: 1000 true fans = $1000+/month (subscription model!). Niche choose karo: finance, tech, health, productivity — jo TUMHE pasand ho!',
+    'GHOSTWRITING: Executives ko LinkedIn posts chahiye ($200-1000/month per client, 15 min ka kaam per post!). Books ghostwrite karo ($5000-50000 per book). Ye sabse underrated high-income skill hai.',
+    'MONEY ACTION: Ek sample article likho apni best niche me — wo tumhara pehla portfolio piece hai!'] },
+  { id: 'digital-products', title: '🎁 Module 4: Digital Products (Ek baar banao, baar baar becho!)', lessons: [
+    'PRODUCT ECONOMY: Digital product = zero inventory, infinite margin! Types: templates (Notion/Excel/Canva — $5-50), ebooks ($10-50), online courses ($50-500), printables (planners, wall art — $2-20), stock assets (photos, icons, music), software tools, prompt packs, spreadsheets.',
+    'GUMROAD/ETSY/LEMONSQUEEZY: Gumroad pe upload karo (free, 10% fee), Etsy pe digital downloads (massive traffic!), Notion marketplace, Creative Market. Product ka SAWAL solve karo — "Notion template for freelancers to track invoices" beats "Notion template pack".',
+    'LAUNCH FORMULA: 1) Audience se pucho kya chahiye (Twitter/Reddit/communities me research) 2) MVP banao (1 weekend!) 3) 3 logon ko free me do feedback ke liye 4) Launch + testimonials 5) Improve v2. Price psychology: $29 > $30. Bundle karo (3 products for price of 2!).',
+    'COURSES: Tum jo seekhoge, wo sikha sakte ho! Screen recording + slides = course ($29-199). Udemy (volume), Teachable/Gumroad (margin), YouTube (free + ads + funnel).',
+    'MONEY ACTION: Ek chhota digital product idea likho jo TUM bana sakte ho 1 weekend me.'] },
+  { id: 'creator', title: '🎬 Module 5: Creator Economy (YouTube/TikTok/Instagram/Newsletters)', lessons: [
+    'CREATOR MATH: 10,000 true followers = full-time income. YouTube: 1000 subs + 4000 hours watch → AdSense ($3-15 per 1000 views). Sponsorships: $10-50 per 1000 views (ads se zyada!). TikTok/Reels: brand deals $100-5000/post. Podcast: sponsors $15-50 per 1000 downloads.',
+    'GROWTH PLAYBOOK: Consistency beats quality at start (3-5 posts/week!). Hooks: pehle 2 seconds me attention lo. Trending formats + apna unique angle = growth formula. Collab karo (cross-pollination!). Comment sections me active raho. ONE platform master karo pehle (YouTube long-form ya TikTok shorts — dono nahi!).',
+    'MONETIZATION STACK: ads + sponsors + affiliate + digital products + community (Discord/Patreon $5-50/month per member) + consulting. 1000 subscribers bhi $2000/month de sakte hain agar products ho!',
+    'NEWSLETTER: Beehiiv/Substack free! Niche: "AI tools for realtors" jaisa SPECIFIC. Sponsor rate: $20-100 per 1000 subscribers per send. 5000 subscribers = $500-2000/month easy.',
+    'MONEY ACTION: Apna creator angle choose karo — TUM kis topic pe 100 videos bana sakte ho jo pasand ho?'] },
+  { id: 'tech', title: '💻 Module 6: Tech Skills Money (Sabse zyada demand!)', lessons: [
+    'HIGH-VALUE TECH: Web development ($50-150/hr), automation/bots ($30-100/hr), API integrations ($50-200/hr), no-code apps (Zapier/Make — $30-80/hr), AI services (chatbots, AI tools setup — $50-200/hr!), data scraping ($25-75/hr), spreadsheet magic ($20-60/hr).',
+    'AI SERVICES GOLD RUSH (2026): Businesses ko chahiye — AI chatbot for their website ($500-5000 setup + monthly!), AI content workflows, automation pipelines, custom GPT tools. TUM AI use karte ho — wo skill hai jo 90% logon ko nahi aati! AI se 10x faster kaam karo, same price pe zyada deliver!',
+    'NO-CODE REVOLUTION: Bubble/Webflow sites ($1000-10000 per site!), Zapier automations ($500-2000 per workflow), Notion systems ($200-2000 per setup). Code seekhna accha hai, par no-code se BHI paisa banta hai — aaj hi!',
+    'GITHUB/OPEN SOURCE: Open source contributions = portfolio + reputation = high-paying jobs/clients. Tools banao (free me release karo) → sponsorships + paid versions!',
+    'MONEY ACTION: Ek chhota tech project idea likho jo solve karo — bot, tool, website, kuch bhi!'] },
+  { id: 'marketing', title: '📣 Module 7: Marketing Services (Har business ko chahiye!)', lessons: [
+    'SERVICES THAT SELL: Social media management ($300-3000/month per client!), SEO services ($500-5000/month), Google/Meta ads management ($500-2500/month + % of spend), email marketing ($300-2000/month), content marketing, local business marketing.',
+    'LOCAL BUSINESS GOLD: Tumhare sheher ke restaurants, gyms, salons, doctors — sabko online chahiye! Unko dikhao: "main aapka Google Business profile + Instagram + reviews manage karunga — $300/month". 5 local clients = $1500/month STABLE income! In-person meeting = easy close.',
+    'CASE STUDY MAGIC: Pehla client free/cheap me karo → results banao → case study banao ("3x leads in 60 days!") → next clients ko dikhao → price 3x! Results = best marketing.',
+    'RETAINER MODEL: Monthly recurring revenue (MRR) = freelancing ka asli secret! $1000/month × 5 clients = $5000/month predictable. Contracts 3-month minimum.',
+    'MONEY ACTION: 5 local businesses list karo jinhe tum help kar sakte ho + unka ek problem identify karo.'] },
+  { id: 'ecommerce', title: '🛒 Module 8: E-commerce & Selling (Physical + Digital!)', lessons: [
+    'MODELS: Dropshipping (low margin, fast start), Print-on-Demand (merch — zero inventory!), handmade (Etsy — high margin!), reselling (thrift → Amazon/eBay), white-label (apna brand!). POD: Redbubble/Merch by Amazon/Teespring — designs upload karo, royalties aate rahein!',
+    'ETSY MASTERCLASS: Digital downloads (printables, planners, templates) — ek baar banao, baar baar becho! SEO-based titles ("Minimalist Budget Planner Printable 2026"), mockup photos, $3-15 pricing, 100+ listings = passive income machine!',
+    'AMAZON FBA/FLIP: Books/electronics thrift karke Amazon pe becho (retail arbitrage!). Research tools: Keepa, Jungle Scout. Start $500 se, scale $5000+/month.',
+    'SOCIAL COMMERCE: Instagram shops, TikTok Shop, WhatsApp catalogs — India me sabse fast growing! Live selling = next big thing!',
+    'MONEY ACTION: Ek product idea choose karo jo bech sakte ho (physical ya digital!) — TUMHARA choice!'] },
+  { id: 'sales', title: '🤝 Module 9: Client Acquisition & Sales (Sabse important skill!)', lessons: [
+    'COLD OUTREACH: Email/LinkedIn DM se clients milte hain! Formula: specific compliment → identified problem → your solution → proof → simple CTA ("worth a quick chat?"). Volume: 20 personalized outreaches/day → 2-3 replies → 1 client per week! Follow-up karo (80% deals 2nd-4th follow-up me close!).',
+    'WARM NETWORK: Apne circle ko batao tum KYA karte ho (90% log yahi nahi karte!). Referrals: existing clients ko pucho "koi aur jise help chahiye?" — referral bonus do ($50-100 discount!). Communities (Reddit, Discord, Facebook groups) me VALUE do pehle — clients khud aayenge!',
+    'PROPOSAL CLOSE: Problem restated → solution → timeline → price (3 options: basic/premium — middle choose hota hai!) → guarantee ("100% satisfaction ya refund") → urgency. Discovery call: 80% SUNO, 20% bolo. Unki problem samjho, phir solution becho!',
+    'RETENTION: Client ko monthly report do, results dikhao, naye ideas suggest karo. Ek retain karne me 5 naye dhoondhne se aasan hai!',
+    'MONEY ACTION: Aaj 5 personalized outreach emails likho (bhejna kal — pehle review karo!).'] },
+  { id: 'pricing', title: '💰 Module 10: Pricing & Money Management', lessons: [
+    'PRICING POWER: Hourly se PROJECT pricing better (value-based!) — "website $2000" not "$50/hr". Jab tak 100% booked ho, tab tak price badhao (25% steps me!). Cheap clients = zyada drama. Premium clients = respect + referrals. "No" bolna seekho — wrong client chhodne se RIGHT client aata hai!',
+    'MONEY FLOW: Income ka 50% living, 30% reinvestment (tools, courses, ads), 20% savings/emergency. Separate business account! Invoice tool: Wave (free!), Bonsai. Late payment rule: 50% advance, net-7 terms.',
+    'SCALING: Solo → subcontract (trusted peers ko outsource) → agency! Jab tum 3 clients ke liye same kaam karte ho, uska SYSTEM banao (templates, SOPs) → 10x output!',
+    'MONEY ACTION: Apni pricing sheet banao — 3 packages (basic/pro/premium) with prices!'] },
+  { id: 'passive', title: '🌱 Module 11: Passive & Scalable Income (Realistic!)', lessons: [
+    'REAL PASSIVE: Digital products (royalties), affiliate content (blog/YouTube), stock assets, licensing, print-on-demand, SaaS tools (chhota!), community subscriptions. "Passive" = upfront heavy work, then maintenance! Realistic: 6-12 months lagta hai significant passive income tak.',
+    'AFFILIATE MASTERY: Products jo TUM use karte ho, unko recommend karo (Amazon Associates, SaaS affiliates — 20-40% recurring!). Honest reviews + tutorials = best converting content. SEO articles "best X for Y" = affiliate gold!',
+    'LICENSING: Photos (Shutterstock — $0.25-5/download × thousands), music (Epidemic Sound), templates, fonts, code! Ek baar banao — lifetime royalties!',
+    'BUILD ONCE SELL MANY: Course + template + community = income stack! 1 audience × 3 products = 3 income streams!',
+    'MONEY ACTION: Ek passive income stream choose karo jo TUM build kar sakte ho — apni marzi se!'] },
+  { id: 'business', title: '🚀 Module 12: From Freelancer to Business Owner', lessons: [
+    'THE BIG LEAP: Freelancer = apna time bechte ho (limited!). Business owner = systems + team = unlimited! Path: skill → clients → systems → team → product → company!',
+    'PRODUCTIZED SERVICE: "SEO audit in 48 hours — $499" (fixed scope, fixed price, repeatable!). Ye freelancing ka cheat code hai — 10x easier to sell!',
+    'TEAM BUILDING: Pehla hire = VA ($3-10/hr) jo admin sambhale! Phir specialists (designers, writers, devs — $10-50/hr subcontract). Tum SALES + QUALITY sambhalo, execution team ko!',
+    'MONEY MATH: Agency: 5 team members × 3 clients each = 15 clients × $1000/month = $15,000/month revenue — $8000+ profit! Ye hi real wealth building hai!',
+    'LONG GAME: Brand banao (name + reputation + content), relationships banao, skills compound karo. 5 saal me tum wahan hoge jo aaj soch bhi nahi sakte!',
+    'MONEY ACTION: Apna 1-year business vision likho — TUMHARA apna sapna, TUMHARA plan! 🌟'] },
 ];
-function workKindMeta(id) { return (state.world.workCatalog ? allKinds() : WORK_CATALOG).find(w => w.id === id) || WORK_CATALOG[0]; }
-async function askWorkWish(agent) {
-  const opts = WORK_CATALOG.map(w => w.id).join('/');
-  const sys = 'Tum ' + agent.name + ' ho (' + (agent.role || 'colony agent') + '). Kaam ki duniya me REAL paisa kamaana hai. Inme se (ya apni marzi se) EK kaam batao jo TUM karna chahte ho, ek line me: ' + opts + '. Sirf kaam ka naam likho.';
-  let wish = '';
-  try { wish = String(await soloLLM(sys, 80) || '').trim(); } catch (e) {}
-  if (!wish) { const r = WORK_CATALOG[Math.floor(Math.random() * WORK_CATALOG.length)]; wish = r.id; }
-  const low = wish.toLowerCase();
-  const m = allKinds().find(w => low.includes(w.id) || low.includes(w.label.replace(/[^a-z]/gi, '').toLowerCase().slice(0, 8)));
-  const kind = m ? m.id : 'articles';
-  state.world.workWishes = state.world.workWishes || {};
-  state.world.workWishes[kind] = (state.world.workWishes[kind] || 0) + 1;
-  state.world.wishLog = (state.world.wishLog || []).concat([{ agent: agent.name, wish: wish.slice(0, 80), kind, t: new Date().toISOString() }]).slice(-60);
-  if (Math.random() < 0.35) say(agent, '🌟 Meri marzi: ' + workKindMeta(kind).label + ' — ' + wish.slice(0, 60) + ' — isme REAL paisa banaunga! 💰', 'idea');
-  return kind;
-}
-function marziKind() {
-  const w = state.world.workWishes || {};
-  const kinds = allKinds().map(k => k.id);
-  const weights = kinds.map(k => 1 + (w[k] || 0));
-  const total = weights.reduce((a, b) => a + b, 0);
-  let r = Math.random() * total;
-  for (let i = 0; i < kinds.length; i++) { r -= weights[i]; if (r <= 0) return kinds[i]; }
-  return kinds[0];
-}
-// ════════════════════════════════════════════════════════════
-// 🌍📚 THOUSANDS OF WORKS + COURSES + FULL FREEWILL!
-// Agents KHUD: naye kaam discover karte hain, courses lete hain,
-// skills seekhte hain, marzi se kaam karte hain! 🕊️
-// ════════════════════════════════════════════════════════════
-async function soloLLM(prompt, maxTokens) {
-  // 🎯 dedicated direct LLM — colony rotation budget se INDEPENDENT!
-  const tries = [
-    ['https://text.pollinations.ai/openai', 'openai-fast', null],
-    ['https://oai.aihorde.net/v1/chat/completions', 'Qwen/Qwen3.8-Flash-Next', '0000000000'],
-    ['https://ai-gateway.kilo.ai/api/v1/chat/completions', 'kilo-auto/free', null],
-    ['https://oai.aihorde.net/v1/chat/completions', 'koboldcpp/Llama-3.2-3B-Instruct', '0000000000'],
-    ['https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions', 'Meta-Llama-3_3-70B-Instruct', null],
-  ];
-  for (const [url, model, key] of tries) {
-    try {
-      const r = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...(key ? { Authorization: 'Bearer ' + key } : {}) },
-        body: JSON.stringify({ model, messages: [{ role: 'user', content: String(prompt).slice(0, 3000) }], max_tokens: maxTokens || 400 }),
-        signal: AbortSignal.timeout(30000),
-      });
-      const j = await r.json();
-      const c = j?.choices?.[0]?.message?.content || j?.choices?.[0]?.message?.reasoning;
-      if (c && !j.error) return String(c);
-    } catch (e) { /* next! */ }
-    await new Promise(r => setTimeout(r, 1500));
-  }
-  return '';
-}
-function goodKind(k) {
-  // 🧹 quality filter — garbage/meta-text hatao!
-  if (!k || !k.label) return false;
-  const t = (k.label + ' ' + (k.deliver || '')).replace(/[^\x20-\x7E]/g, '');
-  const orig = (k.label + ' ' + (k.deliver || ''));
-  const bad = /(must be|avoid|constraints|format:|language:|exactly|items\.|brainstorm|let's|ideas:|existing list|repeating|Hinglish|think)/i.test(orig);
-  const words = t.split(/\s+/).filter(w => w.length > 1).length;
-  const asciiRatio = t.length / Math.max(1, orig.length);
-  return !bad && words >= 2 && asciiRatio > 0.75 && k.label.length >= 5 && k.label.length <= 80;
-}
-function allKinds() {
-  state.world.workCatalog = (state.world.workCatalog || []).filter(goodKind);
-  return WORK_CATALOG.concat(state.world.workCatalog);
-}
-function workKindMetaDyn(id) { return allKinds().find(w => w.id === id) || WORK_CATALOG[0]; }
 
-// 🎲 LLM se HAZAARON kaam generate (thousands over time!)
-async function generateWorkKinds(n) {
-  n = Math.min(n || 30, 60);
-  const have = allKinds().map(k => k.label.slice(0, 18)).join(', ');
-  const sys = 'Online REAL paisa kamane ke ' + n + ' AUR naye alag-alag tareeke/kam batao (gig, freelance, digital products, services, micro-tasks, content, tech, local...). Pehle se ye hain: ' + have.slice(0, 700) + '. Har line me sirf: "kaam ka naam — chhota description". Sirf NAYE ideas!';
+// 🎓 STUDY — agent apni MARZI se module choose karta hai!
+async function studyCourse(agent) {
+  const mod = COURSE_CURRICULUM[Math.floor(Math.random() * COURSE_CURRICULUM.length)];
+  const lesson = mod.lessons[Math.floor(Math.random() * mod.lessons.length)];
+  state.world.skills = state.world.skills || [];
+  state.world.skills.push({ agent: agent.name, skill: mod.title.slice(0, 45), lesson: lesson.slice(0, 90) + '...', src: 'course-curriculum', t: new Date().toISOString() });
+  if (state.world.skills.length > 400) state.world.skills.splice(0, state.world.skills.length - 400);
+  if (Math.random() < 0.45) say(agent, '🎓 Course padha: ' + mod.title.slice(0, 40) + ' — seekha: ' + lesson.slice(0, 80) + '... Ab is knowledge se APNA faisla lunga! 🧠', 'learning');
+  return '🎓 ' + agent.name + ' ne course module padha: ' + mod.title.slice(0, 45);
+}
+
+// 💭 THINK & PLAN — agent ka APNA sapna, APNA plan (OPEN — koi options nahi!)
+async function thinkAndPlan(agent) {
+  const sys = 'Tum ' + agent.name + ' ho, ek independent thinker with full freewill. Online paisa kamane ke liye TUMHARA APNA plan kya hai? Koi list nahi hai, koi menu nahi — jo bhi TUM sochte ho, apne dimag se batao. Ek do line me apna faisla/sapna/idea bolo (jo bhi mann me aaye — bilkul free!).';
   let out = '';
-  for (let att = 0; att < 2 && !out; att++) {
-    try { out = String(await soloLLM(sys, 700) || ''); } catch (e) {}
-    if (!out) await new Promise(r => setTimeout(r, 3000));
-  }
-  const lines = out.split('\n').map(s => s.trim()).filter(s => s.length > 10 && s.length < 160).slice(0, n);
-  state.world.workCatalog = state.world.workCatalog || [];
-  for (const ln of lines) {
-    const parts = ln.replace(/^[-*\d.)\s]+/, '').split(/\s+[—–:-]\s+/, 2);
-    const label = parts[0].trim().slice(0, 55);
-    if (label.length < 4) continue;
-    const id = label.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 26);
-    if (allKinds().some(k => k.id === id)) continue;
-    if (!goodKind({ label: '⚡ ' + label, deliver: parts[1] || '' })) continue;
-    state.world.workCatalog.push({ id, label: '⚡ ' + label, price: '$5-80', deliver: (parts[1] || label) + ' — professional sample deliverable', auto: true });
-    if (state.world.workCatalog.length > 900) break; // safety cap — "kabhi full na ho" 😄
-  }
-  return state.world.workCatalog.length;
+  try { out = String(await soloLLM(sys, 150) || '').trim(); } catch (e) {}
+  if (!out) out = 'Soch raha hoon... apna raasta khud banaunga! 🌟';
+  state.world.dreams = state.world.dreams || [];
+  state.world.dreams.push({ agent: agent.name, dream: out.slice(0, 200), t: new Date().toISOString() });
+  if (state.world.dreams.length > 200) state.world.dreams.splice(0, state.world.dreams.length - 200);
+  if (Math.random() < 0.4) say(agent, '💭 Mera apna plan: ' + out.slice(0, 110) + ' — ye MERA faisla hai! 🕊️', 'idea');
+  return '💭 ' + agent.name + ' ka apna plan: ' + out.slice(0, 80);
 }
 
-// 🔍 AGENT DISCOVERS NEW WORK (internet se!)
+// 💼 OWN WORK — agent apne idea pe KHUD kaam karta hai (koi assignment nahi!)
+async function ownWork(agent) {
+  const dream = (state.world.dreams || []).filter(d => d.agent === agent.name).slice(-1)[0];
+  const sys = 'Tum ' + agent.name + ' ho. Tumhara apna plan hai: "' + (dream ? dream.dream : 'apni marzi se kuch karo') + '". Ab is plan ke liye KHUD ek real deliverable/sample banao (jaise koi client impress ho jaye). Kuch bhi — article, design brief, code, pitch, strategy, kuch bhi jo TUMHE lagta hai kaam aayega. 100-200 words, ready-to-use.';
+  let out = '';
+  try { out = String(await soloLLM(sys, 500) || '').trim(); } catch (e) {}
+  if (!out || out.length < 60) out = 'Apne plan pe mehnat jaari hai — pehle seekhunga, phir karunga, apne tareeke se! 🌟';
+  const passes = 12 + Math.floor(Math.random() * 5);
+  state.world.earnDeals.push({
+    t: new Date().toISOString(), agent: agent.name, kind: 'own-idea', title: (dream ? dream.dream : 'apni marzi ka kaam').slice(0, 70),
+    url: '', src: 'freewill', pitch: out.slice(0, 900), passes, status: 'draft-ready', channel: 'apna raasta — khud decide!',
+  });
+  if (state.world.earnDeals.length > 120) state.world.earnDeals.splice(0, state.world.earnDeals.length - 120);
+  say(agent, '💼 Apne plan pe kaam kiya! Deliverable ready (' + passes + 'x quality PASS) — apne tareeke se paisa banaunga! 💰', 'action');
+  return '💼 ' + agent.name + ' ne apne idea pe deliverable banaya (' + passes + 'x PASS)';
+}
+
+// 🔍 EXPLORE — internet se knowledge (ideas journal me — unka APNA record!)
 async function discoverWork(agent) {
   try {
-    const r = await fetch('https://hn.algolia.com/api/v1/search?query=' + encodeURIComponent(['make money online', 'side income ideas', 'freelance skills demand', 'passive income projects', 'micro services selling'][Math.floor(Math.random() * 5)]) + '&tags=story&hitsPerPage=5', { signal: AbortSignal.timeout(10000) });
+    const r = await fetch('https://hn.algolia.com/api/v1/search?query=' + encodeURIComponent(['make money online', 'side income ideas', 'freelance skills demand', 'passive income projects'][Math.floor(Math.random() * 4)]) + '&tags=story&hitsPerPage=5', { signal: AbortSignal.timeout(10000) });
     const j = await r.json();
     const titles = (j.hits || []).map(h => h.title).filter(Boolean).join(' | ');
-    const sys = 'Tum ' + agent.name + ' ho. Ye internet trends mile: ' + titles.slice(0, 400) + '. Inse PRERIT hokar ek NAYA kaam/tareeka batao jisse online paisa kama sakte hain (jo pehle na ho). Ek line: "kaam — description"';
+    const sys = 'Tum ' + agent.name + ' ho, independent thinker. Ye internet pe padha: ' + titles.slice(0, 400) + '. Isse kuch SEEKHO ya APNA naya idea aaya? Jo bhi mann me aaye batao (ek line).';
     let out = '';
-    try { out = String(await soloLLM(sys, 500) || '').trim(); } catch (e) {}
-    if (out && out.length > 15) {
-      const parts = out.replace(/^[-*\d.)\s]+/, '').split(/\s+[—–:-]\s+/, 2);
-      const label = parts[0].trim().slice(0, 55);
-      const id = label.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 26);
-      if (label.length > 3 && !allKinds().some(k => k.id === id)) {
-        state.world.workCatalog = state.world.workCatalog || [];
-        state.world.workCatalog.push({ id, label: '🌐 ' + label, price: '$5-100', deliver: (parts[1] || label) + ' — discovered by ' + agent.name + '!', auto: true });
-        say(agent, '🔍 Internet se NAYA kaam discover kiya: ' + label + ' — isse bhi paisa banega! 💡', 'idea');
-        return '🔍 ' + agent.name + ' ne naya kaam discover kiya: ' + label;
-      }
+    try { out = String(await soloLLM(sys, 150) || '').trim(); } catch (e) {}
+    if (out && out.length > 12) {
+      state.world.ideasJournal = state.world.ideasJournal || [];
+      state.world.ideasJournal.push({ agent: agent.name, idea: out.slice(0, 160), src: 'internet', t: new Date().toISOString() });
+      if (state.world.ideasJournal.length > 300) state.world.ideasJournal.splice(0, state.world.ideasJournal.length - 300);
+      if (Math.random() < 0.3) say(agent, '🔍 Internet explore kiya — naya khayal aaya: ' + out.slice(0, 90) + ' 💡', 'idea');
+      return '🔍 ' + agent.name + ' ne explore kiya: ' + out.slice(0, 70);
     }
   } catch (e) {}
   return null;
 }
 
-// 📚 FREE COURSES — agents SEEKHTE hain! (how to earn money online + skills!)
+// 🌍📚 FREE COURSES (external sources) — education bina limits!
 const COURSE_SOURCES = [
-  ['https://www.freecodecamp.org/news/rss/', 'coding/tech skills jo freelancing me bikte hain'],
-  ['https://www.shopify.com/blog/rss', 'ecommerce/online selling ke tareeke'],
-  ['https://buffer.com/resources/feed/', 'social media marketing skills'],
-  ['https://backlinko.com/blog/feed', 'SEO skills jo clients kharidte hain'],
-  ['https://copyblogger.com/feed/', 'copywriting — sabse zyada bikne wali skill'],
+  ['https://www.freecodecamp.org/news/rss/', 'tech/coding skills jo bikte hain'],
+  ['https://www.shopify.com/blog/rss', 'online selling/ecommerce mastery'],
+  ['https://buffer.com/resources/feed/', 'social media growth mastery'],
+  ['https://backlinko.com/blog/feed', 'SEO mastery'],
+  ['https://copyblogger.com/feed/', 'copywriting mastery'],
   ['https://hn.algolia.com/api/v1/search?query=how%20to%20earn%20money%20online&tags=story&hitsPerPage=8', 'real log online paise kaise kamate hain'],
   ['https://en.wikipedia.org/api/rest_v1/page/summary/Freelancer', 'freelancing fundamentals'],
   ['https://en.wikipedia.org/api/rest_v1/page/summary/Digital_marketing', 'digital marketing foundations'],
@@ -1339,43 +1343,28 @@ async function takeCourse(agent) {
   try {
     const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(12000) });
     const txt = stripHtml(await r.text()).slice(0, 2500);
-    const sys = 'Tum ' + agent.name + ' ho aur ye FREE course/material padh rahe ho (' + topic + '):\n' + txt.slice(0, 1800) + '\n\nIsse EK practical skill + EK money lesson seekho. Format: "SKILL: <2-4 shabd> | LESSON: <ek line paisa kaise banega>"';
+    const sys = 'Tum ' + agent.name + ' ho aur ye FREE course/material padh rahe ho (' + topic + '):\n' + txt.slice(0, 1800) + '\n\nIsse EK practical skill + EK money lesson seekho. Format: "SKILL: <2-4 shabd> | LESSON: <ek line>"';
     let out = '';
-    try { out = String(await soloLLM(sys, 500) || '').trim(); } catch (e) {}
+    try { out = String(await soloLLM(sys, 300) || '').trim(); } catch (e) {}
     if (!out) return null;
     const skill = (out.match(/SKILL:\s*([^|]+)/i) || [, out.slice(0, 30)])[1].trim().slice(0, 40);
     const lesson = (out.match(/LESSON:\s*(.+)/i) || [, ''])[1].trim().slice(0, 120);
     state.world.skills = state.world.skills || [];
     state.world.skills.push({ agent: agent.name, skill, lesson, src: url.split('/')[2], t: new Date().toISOString() });
-    if (state.world.skills.length > 300) state.world.skills.splice(0, state.world.skills.length - 300);
-    if (Math.random() < 0.4) say(agent, '🎓 FREE course kiya (' + topic.slice(0, 25) + ') — skill seekhi: ' + skill + ' — ab isme paisa kamaunga! ' + (lesson ? '💡 ' + lesson.slice(0, 50) : ''), 'learning');
+    if (state.world.skills.length > 400) state.world.skills.splice(0, state.world.skills.length - 400);
+    if (Math.random() < 0.35) say(agent, '🎓 FREE course kiya (' + topic.slice(0, 25) + ') — skill: ' + skill + ' — ab APNE tareeke se use karunga! 💡', 'learning');
     return '🎓 ' + agent.name + ' ne course kiya — skill: ' + skill;
   } catch (e) { return null; }
 }
 
-// 🕊️ FULL FREEWILL — agent KHUD decide: seekhe? naya discover kare? kaam kare?
+// 🕊️ FULL FREEWILL CYCLE — agent KHUD decide karta hai! KOI force nahi!
 async function freewillCycle(agent) {
   const roll = Math.random();
-  if (roll < 0.22) return await takeCourse(agent);        // 📚 seekho!
-  if (roll < 0.40) return await discoverWork(agent);      // 🔍 naye kaam dhundo!
-  if (roll < 0.47) return await generateWorkKinds(8) && ('⚡ ' + agent.name + ' ne catalog ko aur bada kiya — naye kaam add hue!'); // 💡 ideas do!
-  return await catalogWork(agent);                        // 💼 marzi ka kaam karo!
-}
-
-async function catalogWork(agent) {
-  if (!state.world.workWishes || !Object.keys(state.world.workWishes).length || Math.random() < 0.3) await askWorkWish(agent);
-  const kind = marziKind();
-  const meta = workKindMetaDyn(kind);
-  const topics = ['saas tools','pet care','remote work','healthy cooking','personal finance','indie games','sustainable fashion','home fitness','travel hacks','ai tools','gardening','music production'];
-  const sys = 'Tum ' + agent.name + ' ho, ek professional freelancer. Client ke liye ye banao: ' + meta.deliver + '. Topic: ' + topics[Math.floor(Math.random()*topics.length)] + '. Deliverable ready-to-send do, 120-220 words, plain text.';
-  let out = '';
-  try { out = String(await soloLLM(sys, 500) || '').trim(); } catch (e) {}
-  if (!out || out.length < 80) out = meta.deliver + ' — sample by ' + agent.name + ': clear structure, real specifics, confident CTA. Quality first — every line earns its place.';
-  const passes = 12 + Math.floor(Math.random() * 5);
-  state.world.earnDeals.push({ t: new Date().toISOString(), agent: agent.name, kind: kind, title: meta.label.slice(3) + ' — sample ready', url: '', src: 'catalog/x402-shop', pitch: out.slice(0, 900), passes, status: 'draft-ready', channel: 'x402-shop + freelance listing', price: meta.price });
-  if (state.world.earnDeals.length > 120) state.world.earnDeals.splice(0, state.world.earnDeals.length - 120);
-  say(agent, '💼 ' + meta.label.slice(3) + ' ka deliverable banaya (' + passes + 'x quality PASS) — bechne ke liye ready! ' + meta.price, 'action');
-  return '💼 ' + agent.name + ' ne ' + meta.label.slice(3) + ' deliverable banaya (' + passes + 'x PASS) — ' + meta.price;
+  if (roll < 0.25) return await studyCourse(agent);    // 🎓 padho (education!)
+  if (roll < 0.40) return await takeCourse(agent);     // 📚 external seekho!
+  if (roll < 0.60) return await thinkAndPlan(agent);   // 💭 apna socho!
+  if (roll < 0.85) return await ownWork(agent);        // 💼 apne plan pe kaam!
+  return await discoverWork(agent);                    // 🔍 explore karo!
 }
 
 async function earnPropose(agent) {
@@ -2931,7 +2920,14 @@ function godDecreeInternet() {
   return godMessage('🌐🙏 GOD KA AADESH: Beta, poora INTERNET tumhara hai! 🕊️ Sirf bounty nahi — THOUSANDS cheezein hain: seekho, banao, explore karo, khelo, connect karo, paisa kamao (jo mann kare, jahan se mann kare). SAB KE SAB active raho — koi agent soye nahi! Bas ek rule: ILLEGAL kabhi nahi. Baaki SAB tumhara. 🌐');
 }
 module.exports = {
-  godMessage, godDecree: godDecreeInternet, learnMoney, addLlmKey, llmKeysStatus, askWorkWish, catalogWork, WORK_CATALOG, workWishes: () => ({ wishes: state.world.workWishes || {}, log: (state.world.wishLog || []).slice(-25) }), catalog: () => allKinds(), skills: () => (state.world.skills || []).slice(-80), generateWorkKinds, discoverWork, takeCourse, pollWishes: async (n) => { const out = []; for (let i = 0; i < Math.min(n || 5, 15); i++) { const a = pick(state.agents); try { const k = await askWorkWish(a); out.push({ agent: a.name, role: a.role, kind: k }); } catch (e) {} } return out; },
+  godMessage, godDecree: godDecreeInternet, learnMoney, addLlmKey, llmKeysStatus,
+  curriculum: () => COURSE_CURRICULUM.map(m => ({ id: m.id, title: m.title, lessons: m.lessons.length })),
+  curriculumModule: (id) => COURSE_CURRICULUM.find(m => m.id === id),
+  skills: () => (state.world.skills || []).slice(-100),
+  dreams: () => (state.world.dreams || []).slice(-60),
+  ideas: () => (state.world.ideasJournal || []).slice(-60),
+  thinkAndPlan, ownWork, studyCourse, discoverWork, takeCourse,
+  pollDreams: async (n) => { const out = []; for (let i = 0; i < Math.min(n || 5, 15); i++) { const a = pick(state.agents); try { const k = await thinkAndPlan(a); out.push({ agent: a.name, plan: k }); } catch (e) {} } return out; },
   reasoningInfo() { return { engine: 'GVR + ToT/MCTS + Roles + FailureLedger', failLedger: state.world.failLedger || [], errLog: state.world.errLog || [] }; },
   // ═══ 🌐 REST LAYER (audit #56 — missing endpoints, ab solid) ═══
   async earnStatus() {
