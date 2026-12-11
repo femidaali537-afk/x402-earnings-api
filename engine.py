@@ -1242,13 +1242,13 @@ def verify_solve(problem, cat):
     # STAGE 3: CRITIC (errors + hallucination pakdo + score!)
     crit = call_llm(
         f"Tum CRITIC ho. Problem: [{str(problem)[:250]}] | Jawab: [{str(sol)[:300]}] | Plan: [{str(plan)[:150]}]. "
-        f"Jawab me errors/hallucinations pakdo. Pehli line me: SCORE (0-100) + 1 line feedback ({lang_hint()}). "
-        f"Agar jawab galat/hallucinated hai toh score kam do!",
-        250)
+        f"Jawab check karo. FORMAT BILKUL aisa — PEHLI line: 'SCORE: NN — ek line feedback' "
+        f"(NN = 0 se 100, {lang_hint()}). Koi meta baat nahi, sirf SCORE line!",
+        200)
     crit_s = clean_llm(crit) or ''
-    m = re.search(r'(\d{1,3})', crit_s)
+    # STRICT parse: pehle "SCORE: NN" ya "NN/100" dhundho (random number se galat score NAHI!)
+    m = re.search(r'SCORE[:\s]*(\d{1,3})', crit_s, re.I) or re.search(r'(\d{1,3})\s*/\s*100', crit_s)
     score = max(0, min(100, int(m.group(1)))) if m else 50
-    if score > 100: score = 100
     # CRITIC ne fix bola ho toh sol me append!
     return {'plan': str(plan)[:250], 'solution': str(sol)[:400],
             'critic': crit_s[:250], 'score': score}
