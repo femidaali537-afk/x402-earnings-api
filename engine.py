@@ -993,9 +993,10 @@ def soul_diary(agent):
     mem = [str(m)[:50] for m in a.get('memory', [])[-2:]]
     prompt = (f"Tum {a['name']} ho ({a.get('tone','')} style). Aaj ka din kaisa raha? "
               f"Yaad: {mem}. Mood: {a.get('mood','normal')}. "
-              f"Diary me 20 words likho ({lang_hint()}): aaj kya achha hua, kya seekha. SIRF diary!")
+              f"Apni diary me aaj ki baat likho — kya achha hua, kya seekha, kya kal karoge ({lang_hint()}, 25 words). "
+              "Pehle person me likho, jaise khud ko bata rahe ho!")
     d = clean_llm(call_llm(prompt, 150))
-    if d and d != 'Main ispe kaam karunga! 🤔':
+    if d and d != 'Main ispe kaam karunga! 🤔' and 'kaam karunga' not in d:
         s['diary'].append({'entry': str(d)[:250], 't': now()})
         s['diary'] = s['diary'][-20:]
         return d
