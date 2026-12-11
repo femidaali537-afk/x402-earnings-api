@@ -1,2 +1,4 @@
-# No Python dependencies — trading engine removed (2026-12-10).
-# Node.js (server.js) is the only runtime now.
+# 🐍 PYTHON RUNTIME — colony engine + server!
+flask>=3.0
+requests>=2.31
+gunicorn>=21.2

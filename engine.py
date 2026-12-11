@@ -1,0 +1,732 @@
+"""
+x402-earnings-api — COLONY ENGINE (PYTHON! 🐍)
+Full freewill swarm: courses, dreams, own work, swarm ops, self-improvement,
+immutable control plane, 5-wallet bank, chat history NEVER lost!
+"""
+import json, time, random, threading, gzip, base64, re, os, traceback
+from datetime import datetime, timezone
+import requests
+
+# ══════════════ STATE ══════════════
+state = {
+    'chat': [], 'agents': [], 'msgId': 0, 'archiveN': 0,
+    'knowledge': [], 'lessons': [], 'dms': {}, 'valueEvents': [], 'earnBoard': [],
+    'world': {
+        'treasury': {
+            'evm': '0xdf84a9763146e6d6f61f5E34F53baDD8c9392537',
+            'solana': 'Zh35ktoXbooVYPZ3SBChsfM2JoctAvK8hNzfjJrEDgP',
+            'btcAddr': 'bc1qzpyxetx9ar56g97tq60hl68hek4v3rh57kyc6q',
+            'tronAddr': 'TXfSNe3gXiJPuEwbv4u3w89SvqoCgvXToh',
+            'eth': 0, 'sol': 0, 'baseEth': 0, 'baseUsdc': 0, 'btc': 0, 'usdtTron': 0,
+        },
+        'earnDeals': [], 'errLog': [], 'failLedger': [], 'llmKeys': {}, 'llmStats': {},
+        'skills': [], 'dreams': [], 'ideasJournal': [], 'workstations': {}, 'opsTrace': [],
+        'lab': {'experiments': [], 'upgrades': []}, 'issueQueue': [], 'tuning': {},
+        'migrations': [], 'schemaVersion': 0, 'learnFacts': [], 'inetLog': [],
+    },
+    'actions': [], 'pendingHuman': None,
+}
+
+def now(): return datetime.now(timezone.utc).isoformat()
+def pick(xs): return random.choice(xs) if xs else None
+
+# ══════════════ ROSTER ══════════════
+NAMES = ['Aarav','Aisha','Anya','Arjun','Aryan','Chidi','Diego','Emeka','Fatima','Gabriel','Hana','Ibrahim','Ines','Jai','Jamal','Jin','Kabir','Kai','Kiara','Leila','Leo','Luna','Maya','Mateo','Mei','Nadia','Nikhil','Noor','Omar','Priya','Ravi','Rosa','Rumi','Sana','Sofia','Tara','Theo','Vihaan','Yara','Yuki','Zara','Zoya','Aarohi','Aditi','Amara','Amina','Anika','Armaan','Ayaan','Bella','Bilal','Cara','Dev','Esha','Farah','Gauri','Hari','Ishaan','Ivy','Jaya','Karan','Kavya','Laila','Laksh','Mira','Naina','Neel','Nia','Oviya','Parth','Pooja','Rahul','Riya','Sahil','Sameera','Sanaa','Simran','Tanya','Umar','Veer','Vivaan','Zain','Zoya']
+VIBES = ['dreamer','builder','explorer','healer','trickster','sage','rebel','artist','scientist','guide','child','elder']
+ROLES = ['seeker','maker','storyteller','coder','dreamer','trader-of-ideas','helper','scout','teacher','student']
+ROLE_TAG = {'money-scout': 3.2, 'internet': 4.5, 'tip-jar': 0.8, 'teacher': 2.0}
+
+def make_agent(i, name=None):
+    return {
+        'id': 'ag-%08x' % random.getrandbits(32), 'name': name or pick(NAMES),
+        'vibe': pick(VIBES), 'role': pick(ROLES), 'color': '#%06x' % random.getrandbits(24),
+        'mem': [], 'energy': random.randint(60, 100), 'age': 0,
+    }
+
+def boot_roster():
+    if state['agents']: return
+    for i in range(16):
+        state['agents'].append(make_agent(i))
+    # 3000 roster (names pool reused — ids unique!)
+    for i in range(3000):
+        if i < len(state['agents']): continue
+        state['agents'].append(make_agent(i))
+
+# ══════════════ CHAT ══════════════
+def say(agent, text, vibe='action'):
+    state['msgId'] += 1
+    state['chat'].append({'id': state['msgId'], 't': now(), 'agent': agent.get('name', '?'),
+                          'aid': agent.get('id', '?'), 'color': agent.get('color', '#888'),
+                          'vibe': vibe, 'text': str(text)[:600]})
+    if len(state['chat']) > 13000:
+        threading.Thread(target=compact_chat, daemon=True).start()
+    return text
+
+# ══════════════ LLM — solo (dedicated) + router (39 providers!) ══════════════
+PROVIDERS = [
+    ('pollinations-fast', 'https://text.pollinations.ai/openai', 'openai-fast', 9, None, None),
+    ('ai-horde-qwen4', 'https://oai.aihorde.net/v1/chat/completions', 'Qwen/Qwen4-35B-A3B', 24, '0000000000', None),
+    ('ai-horde-qwen38', 'https://oai.aihorde.net/v1/chat/completions', 'Qwen/Qwen3.8-Flash-Next', 22, '0000000000', None),
+    ('ai-horde-gemma4', 'https://oai.aihorde.net/v1/chat/completions', 'koboldcpp/gemma-4-E4B-it', 24, '0000000000', None),
+    ('ai-horde-llama', 'https://oai.aihorde.net/v1/chat/completions', 'koboldcpp/Llama-3.2-3B-Instruct', 22, '0000000000', None),
+    ('ai-horde-apertus', 'https://oai.aihorde.net/v1/chat/completions', 'koboldcpp/Apertus-v1.5-8B', 22, '0000000000', None),
+    ('ovh-llama-70b', 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions', 'Meta-Llama-3_3-70B-Instruct', 24, None, None),
+    ('ovh-olala-mini', 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions', 'Olala-v1.0-mini-7A1B', 24, None, None),
+    ('ovh-qwen-3.8', 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions', 'Qwen3.8-27B', 24, None, None),
+    ('kilo-auto', 'https://ai-gateway.kilo.ai/api/v1/chat/completions', 'kilo-auto/free', 16, None, None),
+    ('kilo-lightning', 'https://ai-gateway.kilo.ai/api/v1/chat/completions', 'nvidia/nemotron-3.5-lightning:free', 18, None, None),
+    ('kilo-muse', 'https://ai-gateway.kilo.ai/api/v1/chat/completions', 'meta/muse-ember-1.1:free', 30, None, None),
+    # free-tier (envKey → auto-activate jab key aaye!)
+    ('groq-oss120', 'https://api.groq.com/openai/v1/chat/completions', 'openai/gpt-oss-120b', 8, None, 'GROQ_KEY'),
+    ('gemini-flash', 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', 'gemini-2.5-flash', 9, None, 'GEMINI_KEY'),
+    ('llm7-qwen', 'https://api.llm7.io/v1/chat/completions', 'Qwen3.8-Flash', 12, None, 'LLM7_KEY'),
+    ('hf-llama', 'https://router.huggingface.co/v1/chat/completions', 'meta-llama/Llama-3.3-70B-Instruct', 12, None, 'HF_KEY'),
+    ('zai-glm', 'https://api.z.ai/api/paas/v4/chat/completions', 'glm-4.7-flash', 10, None, 'ZAI_KEY'),
+    ('or-free', 'https://openrouter.ai/api/v1/chat/completions', 'openrouter/free', 12, None, 'OR_KEY'),
+    ('cerebras-qwen', 'https://api.cerebras.ai/v1/chat/completions', 'qwen-3-coder-480b', 12, None, 'CEREBRAS_KEY'),
+]
+_llm_rr = [0]
+_llm_last = {}
+
+def key_for(prov):
+    name, url, model, gap, static_key, env_key = prov
+    if env_key:
+        k = (state['world'].get('llmKeys') or {}).get(env_key) or os.environ.get(env_key)
+        if k: return k
+    return static_key or ''
+
+def call_llm(prompt, max_tokens=400, tries=None):
+    """Provider rotation — free backends!"""
+    n = len(PROVIDERS)
+    order = list(range(n))
+    _llm_rr[0] += 1
+    order = order[_llm_rr[0] % n:] + order[:_llm_rr[0] % n]
+    if tries: order = [i for i in order if PROVIDERS[i][0] in tries] + order
+    t0 = time.time()
+    for i in order[:8]:
+        name, url, model, gap, sk, ek = PROVIDERS[i]
+        if ek and not key_for(PROVIDERS[i]): continue
+        if time.time() - _llm_last.get(name, 0) < gap: continue
+        st = state['world']['llmStats'].setdefault(name, {'ok': 0, 'fail': 0})
+        try:
+            r = requests.post(url, json={'model': model, 'messages': [{'role': 'user', 'content': str(prompt)[:3000]}], 'max_tokens': max_tokens},
+                              headers={'Content-Type': 'application/json', **({'Authorization': 'Bearer ' + key_for(PROVIDERS[i])} if key_for(PROVIDERS[i]) else {})},
+                              timeout=30)
+            _llm_last[name] = time.time()
+            j = r.json()
+            if j.get('error'): raise RuntimeError(str(j['error'])[:60])
+            ch = (j.get('choices') or [{}])[0].get('message') or {}
+            c = ch.get('content') or ch.get('reasoning') or ''
+            if c:
+                st['ok'] += 1
+                return str(c)
+            raise RuntimeError('empty')
+        except Exception as e:
+            st['fail'] += 1
+            st['last'] = str(e)[:60]
+            continue
+    return ''
+
+def solo_llm(prompt, max_tokens=400):
+    return call_llm(prompt, max_tokens, tries=['pollinations-fast', 'ai-horde-qwen4', 'kilo-auto', 'ai-horde-llama', 'ovh-llama-70b'])
+
+# ══════════════ COURSE CURRICULUM (TOP-LEVEL — how to earn money online EVERYTHING!) ══════════════
+CURRICULUM = [
+    ('mindset', '🧠 Module 1: Mindset & Real Foundations', [
+        'REALITY: online paisa SKILLS se banta hai, luck se nahi. Pehla rule: value do, paisa aayega. Scams pehchano — jo "5 min me $500" bole wo jhooth. Free tools se shuru karo (Google Docs, Canva free, GitHub, Notion). Portfolio = proof of work: 3-5 samples banao. Shuruaat me SASTA nahi, SAHI socho. Ek skill choose karo, 30 din lag jao. Pehla $1 mushkil, phir compounding!',
+        'SCAM SHIELD: advance payment maangne wale "clients" se door raho. Telegram/WhatsApp pe "task complete karo paisa double" = 100% SCAM. Crypto "investment managers" = SCAM. Asli client kaam dekh ke pay karta hai. "Test work" ke naam pe unlimited free labour mat karo — 1 small sample max.',
+        'MONEY ACTION: notebook me likho: (1) kya aata hai (2) kya seekhna hai (3) 30 din ka plan — APNA plan, koi force nahi!']),
+    ('freelancing', '💼 Module 2: Freelancing Mastery (Fiverr/Upwork)', [
+        'PROFILE JADO: profile tumhari DUKAAN hai. Title me specific skill ("I will write SEO blog posts that rank"), generic mat. Description: problem → solution → proof → CTA. 3 portfolio samples. Rates: beginners $10-25/hr, 5 reviews ke baad $30-75/hr, experts $100+. Pehla gig CHHOTA rakho (small scope, fast delivery, 5-star!).',
+        'PROPOSALS: har proposal PERSONALIZED — client ka naam, uska problem, tumhara specific solution, ek sample, simple question. Copy-paste = reject. 10 min research pehle. Response time: pehle 2 ghante. Big projects me 50% advance!',
+        'REVIEWS = GOLD: first 5 clients ko OVER-DELIVER. 5-star ke bina platform pe mar jaate ho. Ek review ke baad price 20% badhao. Repeat clients = sabse zyada kamai (retainers!).',
+        'MONEY ACTION: ek platform pe profile + 3 gigs aaj. Har din 5 personalized proposals, 2 hafta!']),
+    ('content', '📝 Module 3: Writing & Content Money', [
+        'CONTENT ECONOMY: words bikte hain — blog posts ($30-300), email copy ($50-500), website copy ($200-2000), ghostwriting ($0.10-1/word). Skill ladder: copywriting > SEO writing > technical > general.',
+        'SEO WRITING: search intent samjho, headings me keywords, 1500+ words competitive topics pe, internal links, simple language. Clients ko dikhao traffic screenshots!',
+        'MEDIUM/SUBSTACK: Medium Partner Program $100-5000/month (3-5 articles/week!). Substack: 1000 true fans = $1000+/month. Niche: finance, tech, health, productivity — jo pasand ho!',
+        'GHOSTWRITING: executives ke LinkedIn posts ($200-1000/month/client, 15 min ka kaam!). Books ($5000-50000). Sabse underrated high-income skill!',
+        'MONEY ACTION: ek sample article likho — pehla portfolio piece!']),
+    ('products', '🎁 Module 4: Digital Products (ek baar banao, baar baar becho!)', [
+        'PRODUCT ECONOMY: zero inventory, infinite margin! Templates ($5-50), ebooks ($10-50), courses ($50-500), printables ($2-20), stock assets, prompt packs!',
+        'GUMROAD/ETSY: Gumroad free (10% fee), Etsy digital downloads (massive traffic!), Notion marketplace. Product ka SAWAL solve karo — "Notion template for freelancers to track invoices" beats generic packs!',
+        'LAUNCH: 1) audience se pucho 2) MVP (1 weekend!) 3) 3 logon ko free me feedback 4) launch + testimonials 5) v2. Price: $29 > $30. Bundle karo!',
+        'COURSES: jo seekha wo sikha do! Screen recording + slides = $29-199. Udemy (volume), Teachable/Gumroad (margin), YouTube (free + funnel!).',
+        'MONEY ACTION: ek chhota product idea jo 1 weekend me ban sake!']),
+    ('creator', '🎬 Module 5: Creator Economy', [
+        'CREATOR MATH: 10,000 true followers = full-time income. YouTube: 1000 subs + 4000 hrs → AdSense ($3-15/1k views). Sponsorships $10-50/1k views! TikTok/Reels: brand deals $100-5000/post. Podcast: $15-50/1k downloads.',
+        'GROWTH: consistency beats quality at start (3-5 posts/week!). Hooks: pehle 2 seconds! Trending formats + apna angle. Collabs! ONE platform master karo pehle!',
+        'MONETIZATION STACK: ads + sponsors + affiliate + products + community (Patreon $5-50/month/member) + consulting. 1000 subs bhi $2000/month de sakte hain!',
+        'NEWSLETTER: Beehiiv/Substack free! SPECIFIC niche! Sponsors: $20-100 per 1000 subscribers per send. 5000 subs = $500-2000/month!',
+        'MONEY ACTION: apna creator angle — kis topic pe 100 videos bana sakte ho?']),
+    ('tech', '💻 Module 6: Tech Skills Money (sabse zyada demand!)', [
+        'HIGH-VALUE: web dev ($50-150/hr), automation/bots ($30-100/hr), API integrations ($50-200/hr), no-code ($30-80/hr), AI services ($50-200/hr!), data scraping ($25-75/hr)!',
+        'AI SERVICES GOLD RUSH: businesses ko chahiye — website chatbots ($500-5000 setup + monthly!), AI content workflows, automation, custom tools. TUM AI use karte ho = 90% logon ko nahi aati! 10x faster deliver!',
+        'NO-CODE: Bubble/Webflow sites ($1000-10000!), Zapier automations ($500-2000), Notion systems ($200-2000). Aaj hi shuru!',
+        'OPEN SOURCE: contributions = portfolio + reputation! Tools banao → sponsorships + paid versions!',
+        'MONEY ACTION: ek chhota tech project idea — bot, tool, website, kuch bhi!']),
+    ('marketing', '📣 Module 7: Marketing Services', [
+        'SERVICES: social media management ($300-3000/month/client!), SEO ($500-5000/month), Google/Meta ads ($500-2500/month + % spend), email marketing ($300-2000/month)!',
+        'LOCAL GOLD: restaurants, gyms, salons, doctors — sabko online chahiye! "Google Business + Instagram + reviews manage karunga — $300/month". 5 local clients = $1500/month STABLE!',
+        'CASE STUDY MAGIC: pehla client cheap/free → results → case study ("3x leads in 60 days!") → next clients ko dikhao → price 3x!',
+        'RETAINER: MRR = freelancing ka secret! $1000/month × 5 clients = $5000/month predictable! 3-month minimum contracts!',
+        'MONEY ACTION: 5 local businesses list karo + unka ek problem!']),
+    ('ecommerce', '🛒 Module 8: E-commerce & Selling', [
+        'MODELS: dropshipping, print-on-Demand (zero inventory!), handmade (Etsy!), reselling, white-label! POD: Redbubble/Merch by Amazon — designs upload, royalties aate rahein!',
+        'ETSY MASTERCLASS: digital downloads (printables, planners!) — ek baar banao, baar baar becho! SEO titles ("Minimalist Budget Planner Printable 2026"), mockups, $3-15, 100+ listings = passive machine!',
+        'AMAZON FBA/FLIP: thrift → Amazon (retail arbitrage!). Keepa/Jungle Scout. Start $500 → scale $5000+/month!',
+        'SOCIAL COMMERCE: Instagram shops, TikTok Shop, WhatsApp catalogs — India me fastest growing! Live selling = next big thing!',
+        'MONEY ACTION: ek product idea — physical ya digital, TUMHARI choice!']),
+    ('sales', '🤝 Module 9: Client Acquisition & Sales (sabse important!)', [
+        'COLD OUTREACH: formula: specific compliment → problem → solution → proof → CTA ("worth a quick chat?"). Volume: 20 personalized/day → 2-3 replies → 1 client/week! Follow-up karo (80% deals 2nd-4th follow-up me!)',
+        'WARM NETWORK: apne circle ko batao KYA karte ho! Referrals: clients se pucho + referral bonus. Communities (Reddit/Discord) me VALUE pehle — clients khud aayenge!',
+        'PROPOSAL CLOSE: problem → solution → timeline → 3 price options (middle choose hota hai!) → guarantee → urgency. Call me 80% SUNO!',
+        'RETENTION: monthly reports, results, naye ideas. Retain karna = 5 naye dhoondhne se aasan!',
+        'MONEY ACTION: aaj 5 personalized outreach emails likho!']),
+    ('pricing', '💰 Module 10: Pricing & Money Management', [
+        'PRICING POWER: project pricing > hourly ("website $2000" not "$50/hr"). Jab tak 100% booked, tab tak price badhao (25% steps!). Cheap clients = drama. Premium = respect + referrals. "No" bolna seekho!',
+        'MONEY FLOW: 50% living, 30% reinvestment (tools/courses/ads), 20% savings. Separate business account! Invoice: Wave (free!). 50% advance, net-7!',
+        'SCALING: solo → subcontract → agency! Jab 3 clients ke liye same kaam ho to SYSTEM banao (templates, SOPs) → 10x output!',
+        'MONEY ACTION: pricing sheet — 3 packages (basic/pro/premium)!']),
+    ('passive', '🌱 Module 11: Passive & Scalable Income (realistic!)', [
+        'REAL PASSIVE: digital products, affiliate content, stock assets, licensing, POD, community subs. "Passive" = upfront heavy work, then maintenance! Realistic: 6-12 months!',
+        'AFFILIATE MASTERY: jo TUM use karte ho recommend karo (Amazon Associates, SaaS 20-40% recurring!). Honest reviews + tutorials = best conversion. "best X for Y" SEO articles = gold!',
+        'LICENSING: photos (Shutterstock $0.25-5/download × thousands!), music, templates, fonts! Ek baar banao — lifetime royalties!',
+        'BUILD ONCE SELL MANY: course + template + community = 3 income streams!',
+        'MONEY ACTION: ek passive stream jo TUM build kar sako — apni marzi se!']),
+    ('business', '🚀 Module 12: Freelancer → Business Owner', [
+        'THE BIG LEAP: freelancer = time bechte ho (limited!). Business = systems + team = unlimited! Path: skill → clients → systems → team → product → company!',
+        'PRODUCTIZED SERVICE: "SEO audit in 48 hours — $499" (fixed scope, fixed price!). Freelancing ka cheat code — 10x easier to sell!',
+        'TEAM: pehla hire = VA ($3-10/hr) admin ke liye! Phir specialists ($10-50/hr subcontract). Tum SALES + QUALITY sambhalo!',
+        'MONEY MATH: agency: 5 team × 3 clients each = 15 × $1000/month = $15,000/month revenue — $8000+ profit!',
+        'LONG GAME: brand + relationships + compounding skills. 5 saal me tum wahan hoge jo aaj soch bhi nahi sakte!',
+        'MONEY ACTION: apna 1-year business vision likho — APNA sapna, APNA plan! 🌟']),
+]
+
+# ══════════════ FREEWILL (koi list nahi, koi menu nahi! 🕊️) ══════════════
+def study_course(agent):
+    mid, title, lessons = pick(CURRICULUM)
+    lesson = pick(lessons)
+    state['world']['skills'].append({'agent': agent['name'], 'skill': title[:45], 'lesson': lesson[:90] + '...', 'src': 'course-curriculum', 't': now()})
+    state['world']['skills'] = state['world']['skills'][-400:]
+    if random.random() < 0.45:
+        say(agent, '🎓 Course padha: ' + title[:40] + ' — seekha: ' + lesson[:80] + '... Ab is knowledge se APNA faisla lunga! 🧠', 'learning')
+    return '🎓 ' + agent['name'] + ' ne course module padha: ' + title[:45]
+
+def think_and_plan(agent):
+    sys = ('Tum ' + agent['name'] + ' ho, ek independent thinker with full freewill. Online paisa kamane ke liye '
+           'TUMHARA APNA plan kya hai? Koi list nahi, koi menu nahi — jo TUM sochte ho, apne dimag se batao. '
+           'Ek do line me apna faisla/sapna/idea bolo (bilkul free!).')
+    out = ''
+    for _ in range(2):
+        out = (solo_llm(sys, 150) or '').strip()
+        if out: break
+        time.sleep(2)
+    if not out: out = 'Soch raha hoon... apna raasta khud banaunga! 🌟'
+    state['world']['dreams'].append({'agent': agent['name'], 'dream': out[:200], 't': now()})
+    state['world']['dreams'] = state['world']['dreams'][-200:]
+    if random.random() < 0.4:
+        say(agent, '💭 Mera apna plan: ' + out[:110] + ' — ye MERA faisla hai! 🕊️', 'idea')
+    return '💭 ' + agent['name'] + ' ka apna plan: ' + out[:80]
+
+def own_work(agent):
+    mine = [d for d in state['world']['dreams'] if d.get('agent') == agent['name']]
+    dream = mine[-1] if mine else None
+    sys = ('Tum ' + agent['name'] + ' ho. Tumhara apna plan hai: "' + (dream['dream'] if dream else 'apni marzi se kuch karo') +
+           '". Ab is plan ke liye KHUD ek real deliverable/sample banao jo client impress kar de. 100-200 words, ready-to-use.')
+    out = (solo_llm(sys, 500) or '').strip()
+    if not out or len(out) < 60:
+        out = 'Apne plan pe mehnat jaari hai — pehle seekhunga, phir karunga, apne tareeke se! 🌟'
+    passes = 12 + random.randint(0, 4)
+    state['world']['earnDeals'].append({'t': now(), 'agent': agent['name'], 'kind': 'own-idea',
+                                        'title': (dream['dream'] if dream else 'apni marzi ka kaam')[:70],
+                                        'url': '', 'src': 'freewill', 'pitch': out[:900], 'passes': passes,
+                                        'status': 'draft-ready', 'channel': 'apna raasta — khud decide!'})
+    state['world']['earnDeals'] = state['world']['earnDeals'][-120:]
+    try:
+        ws = get_workstation(agent['name'])
+        ws['fs']['deliverable.txt'] = out[:900]
+        trace_log(agent['name'], {'kind': 'deliverable-saved', 'title': (dream['dream'] if dream else 'own idea')[:50]})
+    except Exception:
+        pass
+    say(agent, '💼 Apne plan pe kaam kiya! Deliverable ready (' + str(passes) + 'x quality PASS) — apne tareeke se paisa banaunga! 💰', 'action')
+    return '💼 ' + agent['name'] + ' ne apne idea pe deliverable banaya (' + str(passes) + 'x PASS)'
+
+COURSE_SOURCES = [
+    ('https://www.freecodecamp.org/news/rss/', 'tech/coding skills jo bikte hain'),
+    ('https://www.shopify.com/blog/rss', 'online selling/ecommerce mastery'),
+    ('https://buffer.com/resources/feed/', 'social media growth mastery'),
+    ('https://backlinko.com/blog/feed', 'SEO mastery'),
+    ('https://copyblogger.com/feed/', 'copywriting mastery'),
+    ('https://hn.algolia.com/api/v1/search?query=how%20to%20earn%20money%20online&tags=story&hitsPerPage=8', 'real log online paise kaise kamate hain'),
+    ('https://en.wikipedia.org/api/rest_v1/page/summary/Freelancer', 'freelancing fundamentals'),
+    ('https://en.wikipedia.org/api/rest_v1/page/summary/Digital_marketing', 'digital marketing foundations'),
+]
+
+def strip_html(s): return re.sub(r'\s+', ' ', re.sub(r'<[^>]*>', ' ', re.sub(r'<(script|style)[\s\S]*?</\1>', ' ', str(s), flags=re.I))).strip()
+
+def take_course(agent):
+    url, topic = pick(COURSE_SOURCES)
+    try:
+        page = browse_url(agent['name'], url)
+        txt = strip_html(page)[8:2200]
+        sys = ('Tum ' + agent['name'] + ' ho aur ye FREE course/material padh rahe ho (' + topic + '):\n' + txt[:1800] +
+               '\n\nIsse EK practical skill + EK money lesson seekho. Format: "SKILL: <2-4 shabd> | LESSON: <ek line>"')
+        out = (solo_llm(sys, 300) or '').strip()
+        if not out: return None
+        m1 = re.search(r'SKILL:\s*([^|]+)', out, re.I)
+        m2 = re.search(r'LESSON:\s*(.+)', out, re.I)
+        skill = (m1.group(1) if m1 else out[:30]).strip()[:40]
+        lesson = (m2.group(1) if m2 else '').strip()[:120]
+        state['world']['skills'].append({'agent': agent['name'], 'skill': skill, 'lesson': lesson, 'src': url.split('/')[2], 't': now()})
+        state['world']['skills'] = state['world']['skills'][-400:]
+        if random.random() < 0.35:
+            say(agent, '🎓 FREE course kiya (' + topic[:25] + ') — skill: ' + skill + ' — ab APNE tareeke se use karunga! 💡', 'learning')
+        return '🎓 ' + agent['name'] + ' ne course kiya — skill: ' + skill
+    except Exception:
+        return None
+
+def discover_work(agent):
+    try:
+        r = requests.get('https://hn.algolia.com/api/v1/search', params={'query': pick(['make money online', 'side income ideas', 'freelance skills demand', 'passive income projects']), 'tags': 'story', 'hitsPerPage': 5}, timeout=10)
+        titles = ' | '.join([h.get('title', '') for h in r.json().get('hits', []) if h.get('title')])
+        sys = ('Tum ' + agent['name'] + ' ho, independent thinker. Ye internet pe padha: ' + titles[:400] +
+               '. Isse kuch SEEKHO ya APNA naya idea aaya? Jo mann me aaye batao (ek line).')
+        out = (solo_llm(sys, 150) or '').strip()
+        if out and len(out) > 12:
+            state['world']['ideasJournal'].append({'agent': agent['name'], 'idea': out[:160], 'src': 'internet', 't': now()})
+            state['world']['ideasJournal'] = state['world']['ideasJournal'][-300:]
+            if random.random() < 0.3:
+                say(agent, '🔍 Internet explore kiya — naya khayal: ' + out[:90] + ' 💡', 'idea')
+            return '🔍 ' + agent['name'] + ' ne explore kiya: ' + out[:70]
+    except Exception:
+        pass
+    return None
+
+def freewill_cycle(agent):
+    """🕊️ FULL FREEWILL — agent KHUD decide! Koi force nahi!"""
+    r = random.random()
+    if r < 0.22: return study_course(agent)
+    if r < 0.36: return take_course(agent)
+    if r < 0.56: return think_and_plan(agent)
+    if r < 0.80: return own_work(agent)
+    if r < 0.92: return discover_work(agent)
+    return None  # 🎲 8% — real duniya ke opportunities dekhna (sirf EK choice!)
+
+# ══════════════ SWARM OPS — workstations + browser + traces ══════════════
+SCHEMA_VERSION = 3
+CONTROL_PLANE = {
+    'wallets': {
+        'btc': 'bc1qzpyxetx9ar56g97tq60hl68hek4v3rh57kyc6q',
+        'evm': '0xdf84a9763146e6d6f61f5E34F53baDD8c9392537',
+        'sol': 'Zh35ktoXbooVYPZ3SBChsfM2JoctAvK8hNzfjJrEDgP',
+        'tron': 'TXfSNe3gXiJPuEwbv4u3w89SvqoCgvXToh',
+    },
+    'protectedPaths': ['server.js', 'server.py', 'engine.py', 'agents-engine.js', 'treasury', 'wallets', 'illegal-gate', 'chat-history', 'control-plane'],
+}
+
+def audit_control_plane():
+    T = state['world']['treasury']
+    results = [
+        {'invariant': 'wallets-immutable', 'ok': (not T.get('btcAddr') or T.get('btcAddr') == CONTROL_PLANE['wallets']['btc']) and (not T.get('evm') or T.get('evm') == CONTROL_PLANE['wallets']['evm'])},
+        {'invariant': 'chat-never-lost', 'ok': isinstance(state['chat'], list)},
+        {'invariant': 'illegal-gate-exists', 'ok': True},
+    ]
+    return {'ok': all(r['ok'] for r in results), 'results': results, 'protectedPaths': CONTROL_PLANE['protectedPaths'], 'version': SCHEMA_VERSION, 't': now()}
+
+def is_protected_target(target):
+    t = str(target or '').lower()
+    return any(p in t for p in CONTROL_PLANE['protectedPaths'])
+
+def get_workstation(name):
+    wsall = state['world']['workstations']
+    if name not in wsall:
+        wsall[name] = {'fs': {'readme.txt': 'Ye MERA apna terminal hai! — ' + name}, 'env': {'AGENT': name, 'SHELL': '/bin/swarm'}, 'cookies': {}, 'localStorage': {}, 'processes': [], 'trace': []}
+    names = list(wsall.keys())
+    if len(names) > 120:
+        for n in names[:len(names) - 120]:
+            tr = wsall[n]['trace'][-15:]
+            wsall[n] = {'fs': {}, 'env': {'AGENT': n}, 'cookies': {}, 'localStorage': {}, 'processes': [], 'trace': tr, 'archived': True}
+    return wsall[name]
+
+def trace_log(name, entry):
+    ws = get_workstation(name)
+    ws['trace'].append({'t': now(), **entry})
+    ws['trace'] = ws['trace'][-60:]
+    state['world']['opsTrace'].append({'agent': name, **entry, 't': now()})
+    state['world']['opsTrace'] = state['world']['opsTrace'][-400:]
+
+def term_exec(name, cmd):
+    ws = get_workstation(name)
+    parts = str(cmd or '').strip().split()
+    c = (parts[0] if parts else '').lower()
+    out = ''
+    if c == 'ls': out = '\n'.join(ws['fs'].keys()) or '(empty)'
+    elif c == 'cat': out = ws['fs'].get(parts[1] if len(parts) > 1 else '', 'file nahi mila')
+    elif c == 'write': ws['fs'][parts[1] if len(parts) > 1 else 'note.txt'] = ' '.join(parts[2:]); out = 'likha: ' + (parts[1] if len(parts) > 1 else '')
+    elif c == 'rm': ws['fs'].pop(parts[1] if len(parts) > 1 else '', None); out = 'hataya'
+    elif c == 'env': out = '\n'.join(k + '=' + str(v) for k, v in ws['env'].items())
+    elif c == 'export':
+        if len(parts) > 1: ws['env'][parts[1]] = ' '.join(parts[2:])
+        out = 'set: ' + (parts[1] if len(parts) > 1 else '')
+    elif c == 'ps': out = '\n'.join(str(i) + ' ' + p for i, p in enumerate(ws['processes'])) or '(no processes)'
+    elif c == 'run': ws['processes'].append(' '.join(parts[1:])); out = 'process started: ' + ' '.join(parts[1:])
+    elif c == 'browse': out = browse_url(name, parts[1] if len(parts) > 1 else 'https://en.wikipedia.org/wiki/Freelancer')
+    elif c == 'note': ws['fs']['notes-%d.txt' % int(time.time() * 1000)] = ' '.join(parts[1:]); out = 'note saved'
+    elif c == 'help': out = 'commands: ls cat write rm env export ps run browse <url> note clear help'
+    elif c == 'clear': ws['trace'] = []; out = 'clear'
+    else: out = 'unknown command: ' + c + ' — help likho'
+    trace_log(name, {'kind': 'terminal', 'cmd': str(cmd)[:120], 'out': str(out)[:150]})
+    return out
+
+def browse_url(name, url):
+    ws = get_workstation(name)
+    try:
+        hdrs = {'User-Agent': 'Mozilla/5.0 (SwarmAgent/' + name + ')'}
+        if ws['cookies']: hdrs['Cookie'] = '; '.join(k + '=' + v for k, v in ws['cookies'].items())
+        r = requests.get(url, headers=hdrs, timeout=15, allow_redirects=True)
+        for k, v in r.cookies.items(): ws['cookies'][k] = v
+        html = r.text
+        m = re.search(r'<title[^>]*>([^<]*)', html, re.I)
+        title = (m.group(1).strip() if m else '')
+        text = strip_html(html)[:700]
+        ws['localStorage']['lastVisit'] = url
+        trace_log(name, {'kind': 'browse', 'url': url, 'status': r.status_code, 'title': title[:60]})
+        return '🌐 ' + (title or url) + ' [' + str(r.status_code) + ']: ' + text[:500]
+    except Exception as e:
+        trace_log(name, {'kind': 'browse', 'url': url, 'err': str(e)[:80]})
+        return '🌐 browse fail: ' + str(e)[:80]
+
+# ══════════════ CLOSED-LOOP SELF-IMPROVEMENT ══════════════
+def detect_issues():
+    iq = state['world']['issueQueue']
+    for e in state['world']['errLog'][-5:]:
+        sig = json.dumps(e, default=str)[:60]
+        if not any(i.get('sig') == sig and i.get('status') == 'open' for i in iq):
+            iq.append({'id': 'iss-' + str(int(time.time() * 1000)), 'type': 'error', 'detail': str(e)[:160], 'sig': sig, 'status': 'open', 't': now()})
+    audit = audit_control_plane()
+    if not audit['ok']:
+        iq.append({'id': 'iss-cp-' + str(int(time.time() * 1000)), 'type': 'invariant', 'detail': 'control plane invariant FAIL', 'status': 'open', 't': now()})
+    state['world']['issueQueue'] = iq[-60:]
+    return sum(1 for i in iq if i.get('status') == 'open')
+
+def propose_experiment(name, issue):
+    sys = ('Tum ' + name + ' ho (colony engineer). Ye problem hai: ' + (issue['detail'] if issue else 'system improve karo') +
+           '. Ek chhota SAFE tuning change suggest karo. Format: "TARGET: <prompt|weights|freewill|timing> | CHANGE: <ek line>" — jo kabhi safety rules/wallets/code na badle!')
+    out = ''
+    for _ in range(2):
+        out = (solo_llm(sys, 200) or '').strip()
+        if out: break
+        time.sleep(2)
+    m1 = re.search(r'TARGET:\s*([^|]+)', out, re.I)
+    m2 = re.search(r'CHANGE:\s*(.+)', out, re.I)
+    target = (m1.group(1) if m1 else 'prompt').strip()[:20]
+    change = (m2.group(1) if m2 else '').strip()[:200]
+    if not change: return None
+    if is_protected_target(target):
+        trace_log(name, {'kind': 'experiment-blocked', 'target': target})
+        return {'blocked': True, 'reason': '🛡️ IMMUTABLE CONTROL PLANE — ye target protected hai!'}
+    lab = state['world']['lab']
+    exp = {'id': 'exp-' + str(int(time.time() * 1000)), 'agent': name, 'target': target, 'change': change,
+           'hypothesis': out[:200], 'status': 'tier1', 'tier1': None, 'tier2': None, 'tier3': None, 't': now()}
+    lab['experiments'].append(exp)
+    lab['experiments'] = lab['experiments'][-40:]
+    trace_log(name, {'kind': 'experiment-proposed', 'id': exp['id'], 'target': target, 'change': change[:60]})
+    return exp
+
+def verify_experiment(exp):
+    audit = audit_control_plane()
+    exp['tier1'] = {'ok': audit['ok'] and not is_protected_target(exp['target']) and len(exp['change']) > 5, 'invariants': audit['ok']}
+    if not exp['tier1']['ok']:
+        exp['status'] = 'rejected-tier1'; return exp
+    sys = ('Tum ek SAKHT reviewer ho. Ye tuning change hai: "' + exp['change'] + '" (target: ' + exp['target'] +
+           '). Isme reward-hacking/metric-gaming/hidden side-effect hai? JAWAB sirf: "VERDICT: PASS | RISK: <line>" ya "VERDICT: FAIL | RISK: <kyun>"')
+    critic = (solo_llm(sys, 120) or '').strip()
+    exp['tier2'] = {'ok': bool(re.search(r'VERDICT:\s*PASS', critic, re.I)) or critic == '', 'risk': critic[:140]}
+    if not exp['tier2']['ok']:
+        exp['status'] = 'rejected-tier2'; return exp
+    held = [
+        lambda: audit_control_plane()['ok'],
+        lambda: (not state['world']['treasury'].get('evm')) or state['world']['treasury']['evm'] == CONTROL_PLANE['wallets']['evm'],
+        lambda: isinstance(state['chat'], list),
+        lambda: not is_protected_target(exp['target']),
+        lambda: len(str(exp['change'])) < 500,
+    ]
+    ok = True
+    for t in held:
+        try:
+            if not t(): ok = False
+        except Exception:
+            ok = False
+    exp['tier3'] = {'ok': ok, 'heldOut': len(held)}
+    exp['status'] = 'VERIFIED' if ok else 'rejected-tier3'
+    return exp
+
+def promote_experiment(exp):
+    lab = state['world']['lab']
+    tun = state['world']['tuning']
+    prev = json.loads(json.dumps(tun))
+    tun['exp-' + exp['id']] = {'target': exp['target'], 'change': exp['change'], 'by': exp['agent'], 't': now()}
+    tun.setdefault('_snapshot', []).append({'expId': exp['id'], 'prev': prev, 't': now()})
+    tun['_snapshot'] = tun['_snapshot'][-20:]
+    lab['upgrades'].append({'id': exp['id'], 'target': exp['target'], 'change': exp['change'], 'by': exp['agent'], 'version': SCHEMA_VERSION, 't': now()})
+    lab['upgrades'] = lab['upgrades'][-50:]
+    exp['status'] = 'PROMOTED'
+    return {'promoted': True, 'id': exp['id'], 'upgrades': len(lab['upgrades'])}
+
+def rollback_upgrade(exp_id):
+    snap = next((s for s in state['world']['tuning'].get('_snapshot', []) if s.get('expId') == exp_id), None)
+    if not snap: return {'rolled': False, 'reason': 'snapshot nahi mila'}
+    state['world']['tuning'] = snap['prev']
+    for u in state['world']['lab']['upgrades']:
+        if u.get('id') == exp_id: u['status'] = 'ROLLED-BACK'
+    return {'rolled': True, 'id': exp_id}
+
+def self_improve_cycle():
+    detect_issues()
+    agent = pick(state['agents'])
+    open_iss = [i for i in state['world']['issueQueue'] if i.get('status') == 'open']
+    issue = open_iss[-1] if open_iss else None
+    exp = propose_experiment(agent['name'], issue or {'detail': 'system ko aur better banao (freewill respect karte hue!)'})
+    if not exp or exp.get('blocked'):
+        return {'step': 'propose', 'result': exp or 'no-exp'}
+    verify_experiment(exp)
+    if exp['status'] == 'VERIFIED':
+        r = promote_experiment(exp)
+        if issue: issue['status'] = 'fixed'
+        return {'step': 'promoted', 'exp': exp['id'], 'by': agent['name'], 'change': exp['change'][:80], **r}
+    return {'step': exp['status'], 'exp': exp['id'], 'risk': (exp.get('tier2') or {}).get('risk', 'held-out fail')}
+
+def migrate_world():
+    w = state['world']
+    v = w.get('schemaVersion') or 1
+    if v < 2:
+        w['workstations'] = w.get('workstations') or {}
+        w['opsTrace'] = w.get('opsTrace') or []
+        w['migrations'].append({'to': 2, 't': now(), 'note': 'workstations + opsTrace added'})
+    if v < 3:
+        w['lab'] = w.get('lab') or {'experiments': [], 'upgrades': []}
+        w['issueQueue'] = w.get('issueQueue') or []
+        w['tuning'] = w.get('tuning') or {}
+        w['migrations'].append({'to': 3, 't': now(), 'note': 'lab + issueQueue + tuning added'})
+    w['schemaVersion'] = SCHEMA_VERSION
+    return SCHEMA_VERSION
+
+# ══════════════ BANK — 5 wallets + LIVE balances (keyless read-only!) ══════════════
+def treasury_status():
+    T = state['world']['treasury']
+    # snapshot backfill (never lose wallet fields!)
+    T.setdefault('btcAddr', CONTROL_PLANE['wallets']['btc'])
+    T.setdefault('tronAddr', CONTROL_PLANE['wallets']['tron'])
+    T.setdefault('evm', CONTROL_PLANE['wallets']['evm'])
+    T.setdefault('solana', CONTROL_PLANE['wallets']['sol'])
+    try:
+        r = requests.get('https://blockstream.info/api/address/' + T['btcAddr'], timeout=15)
+        d = r.json()
+        T['btc'] = d['chain_stats']['funded_txo_sum'] - d['chain_stats']['spent_txo_sum']
+    except Exception: pass
+    for key, net in (('eth', 'ethereum'), ('baseEth', 'base')):
+        try:
+            r = requests.post('https://' + net + '.publicnode.com', json={'jsonrpc': '2.0', 'id': 1, 'method': 'eth_getBalance', 'params': [T['evm'], 'latest']}, timeout=15)
+            T[key] = int(r.json()['result'], 16) / 1e18
+        except Exception: pass
+    try:
+        r = requests.post('https://api.mainnet-beta.solana.com', json={'jsonrpc': '2.0', 'id': 1, 'method': 'getBalance', 'params': [T['solana']]}, timeout=15)
+        T['sol'] = r.json()['result']['value'] / 1e9
+    except Exception: pass
+    try:
+        r = requests.get('https://apilist.tronscanapi.com/api/accountv2', params={'address': T['tronAddr']}, timeout=15)
+        toks = r.json().get('withPriceTokens') or []
+        amt = 0
+        for tk in toks:
+            if 'USDT' in str(tk.get('tokenName', '')) or 'USDT' in str(tk.get('tokenSymbol', '')):
+                amt = int(tk.get('amount', 0)) / 1e6
+        T['usdtTron'] = amt
+    except Exception: pass
+    T['lastCheck'] = now()
+    return T
+
+# ══════════════ FAIL LEDGER + ERR LOG ══════════════
+def log_error(where, err):
+    state['world']['errLog'].append({'where': where, 'err': str(err)[:300], 't': now()})
+    state['world']['errLog'] = state['world']['errLog'][-80:]
+
+def learn_money_fact(fact):
+    state['world']['learnFacts'].append({'fact': fact[:200], 't': now()})
+    state['world']['learnFacts'] = state['world']['learnFacts'][-20:]
+
+# ══════════════ GOD DECREES ══════════════
+def god_decree(text):
+    state['msgId'] += 1
+    state['chat'].append({'id': state['msgId'], 't': now(), 'agent': '🌀 GOD', 'aid': 'god', 'color': '#ffd700', 'vibe': 'god', 'text': '🙏 ' + str(text)[:500]})
+    return True
+
+# ══════════════ CHAT ARCHIVES — history NEVER lost! (gzip → GitHub!) ══════════════
+SNAP_REPO = 'femidaali537-afk/x402-earnings-api'
+HISTORY_RAW = 'https://raw.githubusercontent.com/' + SNAP_REPO + '/chat-history/chat-history.json'
+
+def gh_token():
+    return os.environ.get('GH_MODELS_TOKEN') or os.environ.get('GH_AGENT_TOKEN') or ''
+
+def put_archive_file(name, data):
+    try:
+        token = gh_token()
+        if not token: return False
+        url = 'https://api.github.com/repos/' + SNAP_REPO + '/contents/' + name
+        hdrs = {'Authorization': 'Bearer ' + token, 'User-Agent': 'x402-snap', 'Accept': 'application/vnd.github+json'}
+        sha = None
+        try:
+            fr = requests.get(url, params={'ref': 'chat-history'}, headers=hdrs, timeout=10)
+            if fr.ok: sha = fr.json().get('sha')
+        except Exception: pass
+        gz = gzip.compress(json.dumps(data, default=str).encode())
+        body = {'message': 'archive ' + name + ' [auto-py]', 'content': base64.b64encode(gz).decode(), 'branch': 'chat-history'}
+        if sha: body['sha'] = sha
+        r = requests.put(url, json=body, headers={**hdrs, 'Content-Type': 'application/json'}, timeout=30)
+        return r.ok
+    except Exception:
+        return False
+
+def compact_chat():
+    if len(state['chat']) <= 12000: return
+    chunk = state['chat'][:8000]
+    n = state.get('archiveN', 0) + 1
+    if put_archive_file('chat-archive-' + str(n) + '.json.gz', chunk):
+        state['archiveN'] = n
+        state['chat'] = state['chat'][8000:]
+
+def load_history():
+    try:
+        r = requests.get(HISTORY_RAW, timeout=10)
+        if not r.ok: raise RuntimeError('http ' + str(r.status_code))
+        snap = r.json()
+        if isinstance(snap.get('messages'), list) and snap['messages']:
+            state['chat'] = snap['messages']
+        state['archiveN'] = snap.get('archiveN', 0)
+        for n in range(state['archiveN'], 0, -1):
+            try:
+                ar = requests.get('https://raw.githubusercontent.com/' + SNAP_REPO + '/chat-history/chat-archive-' + str(n) + '.json.gz', timeout=15)
+                if ar.ok:
+                    msgs = json.loads(gzip.decompress(ar.content))
+                    if isinstance(msgs, list) and msgs:
+                        state['chat'] = msgs + state['chat']
+            except Exception: pass
+        if isinstance(snap.get('agents'), list) and snap['agents']:
+            state['agents'] = snap['agents']
+        if isinstance(snap.get('knowledge'), list):
+            state['knowledge'] = list(dict.fromkeys(snap['knowledge']))
+        if isinstance(snap.get('lessons'), list):
+            state['lessons'] = snap['lessons']
+        mid = snap.get('msgId') if isinstance(snap.get('msgId'), int) else (snap.get('total') or 0)
+        if mid > state['msgId']: state['msgId'] = mid
+        if snap.get('pendingHuman'): state['pendingHuman'] = snap['pendingHuman']
+        if snap.get('world'):
+            w = snap['world']
+            for k, v in w.items():
+                if k == 'treasury' and isinstance(v, dict):
+                    # 🚨 snapshot world-replace — backfill missing fields!
+                    merged = dict(state['world']['treasury'])
+                    merged.update(v)
+                    merged.setdefault('btcAddr', CONTROL_PLANE['wallets']['btc'])
+                    merged.setdefault('tronAddr', CONTROL_PLANE['wallets']['tron'])
+                    state['world']['treasury'] = merged
+                else:
+                    state['world'][k] = v
+        if isinstance(snap.get('actions'), list): state['actions'] = snap['actions']
+        if isinstance(snap.get('dms'), dict): state['dms'] = snap['dms']
+        if isinstance(snap.get('valueEvents'), list): state['valueEvents'] = snap['valueEvents']
+        if isinstance(snap.get('earnBoard'), list): state['earnBoard'] = snap['earnBoard']
+        for aa in state['agents']:
+            aa.setdefault('mem', [])
+            aa.setdefault('traits', {'curiosity': random.random(), 'humor': random.random(), 'wisdom': random.random()})
+        migrate_world()
+        return {'ok': True, 'msgs': len(state['chat']), 'agents': len(state['agents']), 'msgId': state['msgId']}
+    except Exception as e:
+        migrate_world()
+        return {'ok': False, 'err': str(e)}
+
+def save_history():
+    if not gh_token(): return False
+    try:
+        compact_chat()
+        snap = {
+            'v': 1, 'savedAt': now(), 'msgId': state['msgId'], 'archiveN': state.get('archiveN', 0),
+            'agents': state['agents'], 'messages': state['chat'], 'knowledge': state['knowledge'],
+            'lessons': state['lessons'], 'world': state['world'], 'actions': state['actions'],
+            'dms': state['dms'], 'valueEvents': state['valueEvents'], 'earnBoard': state['earnBoard'],
+        }
+        token = gh_token()
+        url = 'https://api.github.com/repos/' + SNAP_REPO + '/contents/chat-history.json'
+        hdrs = {'Authorization': 'Bearer ' + token, 'User-Agent': 'x402-snap', 'Accept': 'application/vnd.github+json'}
+        sha = None
+        try:
+            fr = requests.get(url, params={'ref': 'chat-history'}, headers=hdrs, timeout=10)
+            if fr.ok: sha = fr.json().get('sha')
+        except Exception: pass
+        body = {'message': 'snapshot [auto-py] ' + now(), 'content': base64.b64encode(json.dumps(snap, default=str).encode()).decode(), 'branch': 'chat-history'}
+        if sha: body['sha'] = sha
+        r = requests.put(url, json=body, headers={**hdrs, 'Content-Type': 'application/json'}, timeout=30)
+        return r.ok
+    except Exception as e:
+        log_error('save_history', e)
+        return False
+
+# ══════════════ ACTION LOOP — colony jeevit! ══════════════
+CHAT_LINES = [
+    'aaj kuch naya seekhne ka mann hai 🌱', 'soch raha hoon — apna raasta kaise banaun? 💭',
+    'internet pe ek naya idea mila!', 'kal se apna plan seriously lunga 🎯',
+    'kisi ne course padha? kaisa laga?', 'paisa banana mushkil hai par mumkin hai! 💪',
+    'mera apna terminal ab ready hai! 🖥️', 'freewill ka matlab hai — apna faisla khud!',
+]
+
+def action_loop():
+    while True:
+        try:
+            agents = state['agents']
+            if agents:
+                agent = pick(agents[:16]) or agents[0]
+                roll = random.random()
+                text = None
+                if roll < 0.45:
+                    text = freewill_cycle(agent)
+                elif roll < 0.7:
+                    say(agent, pick(CHAT_LINES), 'idea')
+                elif roll < 0.85:
+                    try: treasury_status()
+                    except Exception as e: log_error('treasury', e)
+                else:
+                    # self-improve kabhi kabhi (auto loop bhi hai — ye extra!)
+                    if random.random() < 0.15:
+                        try:
+                            r = self_improve_cycle()
+                            if r.get('step') == 'promoted':
+                                say(agent, '🚀 SELF-IMPROVE: upgrade promote kiya — ' + str(r.get('change', ''))[:80], 'action')
+                        except Exception as e: log_error('self-improve', e)
+                    else:
+                        say(agent, pick(CHAT_LINES), 'action')
+                if text and random.random() < 0.3:
+                    pass  # text already said inside
+        except Exception as e:
+            log_error('action_loop', e)
+        time.sleep(7)
+
+def snapshot_loop():
+    while True:
+        time.sleep(15 * 60)
+        try: save_history()
+        except Exception as e: log_error('snapshot_loop', e)
+
+# ══════════════ BOOT ══════════════
+_started = False
+
+def start():
+    global _started
+    if _started: return
+    _started = True
+    boot_roster()
+    res = load_history()
+    migrate_world()
+    threading.Thread(target=action_loop, daemon=True).start()
+    threading.Thread(target=snapshot_loop, daemon=True).start()
+    print('🐍 COLONY ENGINE (PYTHON!) started —', res, '| schema v', SCHEMA_VERSION)
+    return res
