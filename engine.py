@@ -749,6 +749,35 @@ def load_history():
     return res
 
 
+_AGENT_IDX = {}
+def _agent_idx():
+    if not _AGENT_IDX:
+        try:
+            for a in state['agents']: _AGENT_IDX[a['name']] = a
+        except NameError:
+            pass
+    return _AGENT_IDX
+
+def mood_set(name, mood):
+    """Agent ka mood events pe badalta hai!"""
+    a = _agent_idx().get(name)
+    if a:
+        a['mood'] = mood
+
+def persona_full(name):
+    """STRONG persona — personality + memories + skills + mood + goal!"""
+    a = _agent_idx().get(name, {})
+    mem = a.get('memory', [])[-3:]
+    ms = '; '.join(str(m)[:60] for m in mem)
+    return (f"TUM {name} HO — ek REAL agent, apni PERSONALITY ke saath! "
+            f"Vibe: {a.get('vibe','')} | Tone: {a.get('tone','')} | "
+            f"Skill: {a.get('skill','')} | Goal: {a.get('goal','')} | "
+            f"Mood abhi: {a.get('mood','normal')}. "
+            f"Yaad (memories): {ms}. "
+            f"APNI PERSONALITY me bol ({a.get('tone','')} style!), {lang_hint()}. "
+            "SIRF seedha jawab — naam repeat nahi, koi heading/process/explanation nahi, meta baat kabhi nahi!")
+
+
 def personal_chat(agent_name, message):
     """PERSONAL CHAT — GOD ka kisi EK agent se private chat!"""
     agent = agent_by_name(agent_name)
@@ -758,11 +787,17 @@ def personal_chat(agent_name, message):
     chats = w.setdefault('personalChats', {})
     conv = chats.setdefault(agent['name'], [])
     conv.append({'from': 'GOD 🙏', 'text': str(message)[:400], 'at': now()})
-    prompt = (f"Tum {agent['name']} ho (skill: {agent.get('skill','')}, goal: {agent.get('goal','')}). "
+    prompt = (persona_full(agent['name']) +
               f"Ye TUMHARE GOD ne personally message kiya hai: [{str(message)[:300]}] "
-              f"Apne character me, apni marzi se jawab do (35 words, {lang_hint()}). SIRF seedha jawab — koi heading, koi process, koi explanation NAHI.")
+              "Apne character me, apni marzi se jawab do (35 words).")
     reply = clean_llm(call_llm(prompt, 120)) or 'Ji GOD! 🙏 Main sun raha hoon...'
     conv.append({'from': agent['name'], 'text': reply, 'at': now()})
+    # MEMORY: agent ko YAAD — GOD se baat + apna jawab!
+    agent.setdefault('memory', []).append(f"GOD se baat: '{str(message)[:60]}' | maine: '{str(reply)[:60]}'")
+    agent['memory'] = agent['memory'][-25:]
+    if agent['name'] not in [m.get('agent') for m in state['world'].get('ideasJournal', [])[-5:]]:
+        state['world'].setdefault('ideasJournal', []).append({'agent': agent['name'], 'idea': f"GOD chat memory: {str(reply)[:60]}", 't': now()})
+        state['world']['ideasJournal'] = state['world']['ideasJournal'][-200:]
     if len(conv) > 100: chats[agent['name']] = conv[-100:]
     return {'ok': True, 'agent': agent['name'], 'reply': reply, 'history': conv[-20:]}
 
