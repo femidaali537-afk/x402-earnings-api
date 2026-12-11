@@ -552,6 +552,22 @@ try {
   console.log('x402 shop unavailable: ' + e.message);
 }
 // (paid handlers ab factory se bante hain — upar!)
+app.get('/api/catalog', (req, res) => {
+  try {
+    const all = agents.catalog();
+    res.json({ total: all.length, kinds: all, note: 'DYNAMIC catalog — agents khud naye kaam discover + generate karte hain! 🌍' });
+  } catch (e) { res.status(500).json({ error: String(e.message || e) }); }
+});
+app.get('/api/skills', (req, res) => {
+  try { res.json({ skills: agents.skills(), note: 'Agents ke SEEKHE hue skills (free courses se!) 🎓' }); } catch (e) { res.status(500).json({ error: String(e.message || e) }); }
+});
+app.post('/api/gen-work', async (req, res) => {
+  try {
+    const n = Math.min(parseInt((req.body || {}).n || 30), 60);
+    const total = await agents.generateWorkKinds(n);
+    res.json({ ok: true, catalogTotal: total, msg: n + ' naye kaam generate hue! Catalog ab ' + total + ' kaam! 🌍' });
+  } catch (e) { res.status(500).json({ error: String(e.message || e) }); }
+});
 app.get('/api/pipelines', (req, res) => {
   try {
     const w = agents.workWishes();
@@ -559,7 +575,7 @@ app.get('/api/pipelines', (req, res) => {
     const byKind = {};
     for (const d of (agents.workWishes().log || [])) byKind[d.kind] = (byKind[d.kind] || 0) + 1;
     res.json({
-      pipelines: (agents.WORK_CATALOG || []).map(k => ({ ...k, marzi: (w.wishes || {})[k.id] || 0 })),
+      pipelines: agents.catalog().map(k => ({ ...k, marzi: (w.wishes || {})[k.id] || 0 })), catalogTotal: agents.catalog().length,
       wishes: w.wishes, recentWishes: w.log,
       paidEndpoints: 13, wallets: SHOP_WALLETS,
       note: 'Har pipeline = agent ka deliverable + x402 shop + freelance listing → REAL money in wallets!',
@@ -602,6 +618,15 @@ app.use((err, req, res, next) => {
 async function start() {
   // 🤖 start agent social engine (free-will chat, no trading)
   agents.start();
+  // 🌍 THOUSANDS OF WORKS — boot pe catalog badao (background, non-blocking!)
+  setTimeout(async () => {
+    try {
+      if (agents.catalog().length < 60) {
+        const t = await agents.generateWorkKinds(45);
+        logger.info('🌍 Work catalog expanded to ' + t + ' kinds (agents freewill ON!)');
+      }
+    } catch (e) {}
+  }, 8000);
   logger.info('🤖 Agent engine:16 agents spawned (cap3000) — free-will chat on');
 
   // Try to connect to MongoDB, but DON'T CRASH if fails

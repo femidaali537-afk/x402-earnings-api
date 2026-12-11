@@ -1088,7 +1088,7 @@ async function treasuryStatus() {
   if (state.treasuryCache.data && now - state.treasuryCache.t < 1800000) return state.treasuryCache.data;
   const T = state.world.treasury;
   // 🧬 backfill — snapshot se purana object aaye to naye wallet fields bhar do!
-  state.world.workWishes = state.world.workWishes || {}; state.world.wishLog = state.world.wishLog || [];
+  state.world.workWishes = state.world.workWishes || {}; state.world.wishLog = state.world.wishLog || []; state.world.workCatalog = state.world.workCatalog || []; state.world.skills = state.world.skills || [];
   if (!T.btcAddr) { T.btcAddr = 'bc1qzpyxetx9ar56g97tq60hl68hek4v3rh57kyc6q'; T.tronAddr = 'TXfSNe3gXiJPuEwbv4u3w89SvqoCgvXToh'; }
   if (T.btc === undefined) T.btc = 0;
   if (T.usdtTron === undefined) T.usdtTron = 0;
@@ -1200,7 +1200,7 @@ const WORK_CATALOG = [
   { id: 'memes',         label: '😂 Memes & Fun Content',     price: '$1-10',   deliver: '10 meme concepts with captions + formats' },
   { id: 'chatpersonas',  label: '🤖 Chatbot Personas',        price: '$10-45',  deliver: 'persona doc: voice + fallbacks + sample dialogues' },
 ];
-function workKindMeta(id) { return WORK_CATALOG.find(w => w.id === id) || WORK_CATALOG[0]; }
+function workKindMeta(id) { return (state.world.workCatalog ? allKinds() : WORK_CATALOG).find(w => w.id === id) || WORK_CATALOG[0]; }
 async function askWorkWish(agent) {
   const opts = WORK_CATALOG.map(w => w.id).join('/');
   const sys = 'Tum ' + agent.name + ' ho (' + (agent.role || 'colony agent') + '). Kaam ki duniya me REAL paisa kamaana hai. Inme se (ya apni marzi se) EK kaam batao jo TUM karna chahte ho, ek line me: ' + opts + '. Sirf kaam ka naam likho.';
@@ -1208,7 +1208,7 @@ async function askWorkWish(agent) {
   try { wish = String(await llmMessage(sys) || '').trim(); } catch (e) {}
   if (!wish) { const r = WORK_CATALOG[Math.floor(Math.random() * WORK_CATALOG.length)]; wish = r.id; }
   const low = wish.toLowerCase();
-  const m = WORK_CATALOG.find(w => low.includes(w.id) || low.includes(w.label.replace(/[^a-z]/gi, '').toLowerCase().slice(0, 8)));
+  const m = allKinds().find(w => low.includes(w.id) || low.includes(w.label.replace(/[^a-z]/gi, '').toLowerCase().slice(0, 8)));
   const kind = m ? m.id : 'articles';
   state.world.workWishes = state.world.workWishes || {};
   state.world.workWishes[kind] = (state.world.workWishes[kind] || 0) + 1;
@@ -1218,17 +1218,114 @@ async function askWorkWish(agent) {
 }
 function marziKind() {
   const w = state.world.workWishes || {};
-  const kinds = WORK_CATALOG.map(k => k.id);
+  const kinds = allKinds().map(k => k.id);
   const weights = kinds.map(k => 1 + (w[k] || 0));
   const total = weights.reduce((a, b) => a + b, 0);
   let r = Math.random() * total;
   for (let i = 0; i < kinds.length; i++) { r -= weights[i]; if (r <= 0) return kinds[i]; }
   return kinds[0];
 }
+// ════════════════════════════════════════════════════════════
+// 🌍📚 THOUSANDS OF WORKS + COURSES + FULL FREEWILL!
+// Agents KHUD: naye kaam discover karte hain, courses lete hain,
+// skills seekhte hain, marzi se kaam karte hain! 🕊️
+// ════════════════════════════════════════════════════════════
+function allKinds() {
+  return WORK_CATALOG.concat(state.world.workCatalog || []);
+}
+function workKindMetaDyn(id) { return allKinds().find(w => w.id === id) || WORK_CATALOG[0]; }
+
+// 🎲 LLM se HAZAARON kaam generate (thousands over time!)
+async function generateWorkKinds(n) {
+  n = Math.min(n || 30, 60);
+  const have = allKinds().map(k => k.label.slice(0, 18)).join(', ');
+  const sys = 'Online REAL paisa kamane ke ' + n + ' AUR naye alag-alag tareeke/kam batao (gig, freelance, digital products, services, micro-tasks, content, tech, local...). Pehle se ye hain: ' + have.slice(0, 700) + '. Har line me sirf: "kaam ka naam — chhota description". Sirf NAYE ideas!';
+  let out = '';
+  try { out = String(await llmMessage(sys) || ''); } catch (e) {}
+  const lines = out.split('\n').map(s => s.trim()).filter(s => s.length > 10 && s.length < 160).slice(0, n);
+  state.world.workCatalog = state.world.workCatalog || [];
+  for (const ln of lines) {
+    const parts = ln.replace(/^[-*\d.)\s]+/, '').split(/\s+[—–:-]\s+/, 2);
+    const label = parts[0].trim().slice(0, 55);
+    if (label.length < 4) continue;
+    const id = label.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 26);
+    if (allKinds().some(k => k.id === id)) continue;
+    state.world.workCatalog.push({ id, label: '⚡ ' + label, price: '$5-80', deliver: (parts[1] || label) + ' — professional sample deliverable', auto: true });
+    if (state.world.workCatalog.length > 900) break; // safety cap — "kabhi full na ho" 😄
+  }
+  return state.world.workCatalog.length;
+}
+
+// 🔍 AGENT DISCOVERS NEW WORK (internet se!)
+async function discoverWork(agent) {
+  try {
+    const r = await fetch('https://hn.algolia.com/api/v1/search?query=' + encodeURIComponent(['make money online', 'side income ideas', 'freelance skills demand', 'passive income projects', 'micro services selling'][Math.floor(Math.random() * 5)]) + '&tags=story&hitsPerPage=5', { signal: AbortSignal.timeout(10000) });
+    const j = await r.json();
+    const titles = (j.hits || []).map(h => h.title).filter(Boolean).join(' | ');
+    const sys = 'Tum ' + agent.name + ' ho. Ye internet trends mile: ' + titles.slice(0, 400) + '. Inse PRERIT hokar ek NAYA kaam/tareeka batao jisse online paisa kama sakte hain (jo pehle na ho). Ek line: "kaam — description"';
+    let out = '';
+    try { out = String(await llmMessage(sys) || '').trim(); } catch (e) {}
+    if (out && out.length > 15) {
+      const parts = out.replace(/^[-*\d.)\s]+/, '').split(/\s+[—–:-]\s+/, 2);
+      const label = parts[0].trim().slice(0, 55);
+      const id = label.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 26);
+      if (label.length > 3 && !allKinds().some(k => k.id === id)) {
+        state.world.workCatalog = state.world.workCatalog || [];
+        state.world.workCatalog.push({ id, label: '🌐 ' + label, price: '$5-100', deliver: (parts[1] || label) + ' — discovered by ' + agent.name + '!', auto: true });
+        say(agent, '🔍 Internet se NAYA kaam discover kiya: ' + label + ' — isse bhi paisa banega! 💡', 'idea');
+        return '🔍 ' + agent.name + ' ne naya kaam discover kiya: ' + label;
+      }
+    }
+  } catch (e) {}
+  return null;
+}
+
+// 📚 FREE COURSES — agents SEEKHTE hain! (how to earn money online + skills!)
+const COURSE_SOURCES = [
+  ['https://www.freecodecamp.org/news/rss/', 'coding/tech skills jo freelancing me bikte hain'],
+  ['https://www.shopify.com/blog/rss', 'ecommerce/online selling ke tareeke'],
+  ['https://buffer.com/resources/feed/', 'social media marketing skills'],
+  ['https://backlinko.com/blog/feed', 'SEO skills jo clients kharidte hain'],
+  ['https://copyblogger.com/feed/', 'copywriting — sabse zyada bikne wali skill'],
+  ['https://hn.algolia.com/api/v1/search?query=how%20to%20earn%20money%20online&tags=story&hitsPerPage=8', 'real log online paise kaise kamate hain'],
+  ['https://en.wikipedia.org/api/rest_v1/page/summary/Freelancer', 'freelancing fundamentals'],
+  ['https://en.wikipedia.org/api/rest_v1/page/summary/Digital_marketing', 'digital marketing foundations'],
+  ['https://en.wikipedia.org/api/rest_v1/page/summary/Search_engine_optimization', 'SEO foundations'],
+  ['https://en.wikipedia.org/api/rest_v1/page/summary/Copywriting', 'copywriting foundations'],
+];
+function stripHtml(s) { return String(s || '').replace(/<[^>]*>/g, ' ').replace(/&[a-z]+;/gi, ' ').replace(/\s+/g, ' ').trim(); }
+async function takeCourse(agent) {
+  const [url, topic] = COURSE_SOURCES[Math.floor(Math.random() * COURSE_SOURCES.length)];
+  try {
+    const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(12000) });
+    const txt = stripHtml(await r.text()).slice(0, 2500);
+    const sys = 'Tum ' + agent.name + ' ho aur ye FREE course/material padh rahe ho (' + topic + '):\n' + txt.slice(0, 1800) + '\n\nIsse EK practical skill + EK money lesson seekho. Format: "SKILL: <2-4 shabd> | LESSON: <ek line paisa kaise banega>"';
+    let out = '';
+    try { out = String(await llmMessage(sys) || '').trim(); } catch (e) {}
+    if (!out) return null;
+    const skill = (out.match(/SKILL:\s*([^|]+)/i) || [, out.slice(0, 30)])[1].trim().slice(0, 40);
+    const lesson = (out.match(/LESSON:\s*(.+)/i) || [, ''])[1].trim().slice(0, 120);
+    state.world.skills = state.world.skills || [];
+    state.world.skills.push({ agent: agent.name, skill, lesson, src: url.split('/')[2], t: new Date().toISOString() });
+    if (state.world.skills.length > 300) state.world.skills.splice(0, state.world.skills.length - 300);
+    if (Math.random() < 0.4) say(agent, '🎓 FREE course kiya (' + topic.slice(0, 25) + ') — skill seekhi: ' + skill + ' — ab isme paisa kamaunga! ' + (lesson ? '💡 ' + lesson.slice(0, 50) : ''), 'learning');
+    return '🎓 ' + agent.name + ' ne course kiya — skill: ' + skill;
+  } catch (e) { return null; }
+}
+
+// 🕊️ FULL FREEWILL — agent KHUD decide: seekhe? naya discover kare? kaam kare?
+async function freewillCycle(agent) {
+  const roll = Math.random();
+  if (roll < 0.22) return await takeCourse(agent);        // 📚 seekho!
+  if (roll < 0.40) return await discoverWork(agent);      // 🔍 naye kaam dhundo!
+  if (roll < 0.47) return await generateWorkKinds(8) && ('⚡ ' + agent.name + ' ne catalog ko aur bada kiya — naye kaam add hue!'); // 💡 ideas do!
+  return await catalogWork(agent);                        // 💼 marzi ka kaam karo!
+}
+
 async function catalogWork(agent) {
   if (!state.world.workWishes || !Object.keys(state.world.workWishes).length || Math.random() < 0.3) await askWorkWish(agent);
   const kind = marziKind();
-  const meta = workKindMeta(kind);
+  const meta = workKindMetaDyn(kind);
   const topics = ['saas tools','pet care','remote work','healthy cooking','personal finance','indie games','sustainable fashion','home fitness','travel hacks','ai tools','gardening','music production'];
   const sys = 'Tum ' + agent.name + ' ho, ek professional freelancer. Client ke liye ye banao: ' + meta.deliver + '. Topic: ' + topics[Math.floor(Math.random()*topics.length)] + '. Deliverable ready-to-send do, 120-220 words, plain text.';
   let out = '';
@@ -2084,7 +2181,7 @@ async function doAction(agent) {
       const opps = await realOpportunities();
       const o = pick(opps);
       if (o && Math.random() < 0.75) {
-        if (!o && Math.random() < 0.6) text = await catalogWork(agent); else text = (await earnWork(agent, o)) || null; // 💰 THOUSANDS of works — agent ki choice!
+        if (!o) text = (await freewillCycle(agent)) || null; else text = (await earnWork(agent, o)) || null; // 💰 THOUSANDS of works — agent ki choice!
       }
       if (!text) text = o ? `💰 REAL MONEY SCOUT (${agent.name}): ${o.kind.toUpperCase()} — "${o.title}" (${o.src}) ${o.note} → ${o.url}` : `💰 ${agent.name} dhoond raha hai... internet abhi quiet hai.`;
     } catch (e) {
@@ -2794,7 +2891,7 @@ function godDecreeInternet() {
   return godMessage('🌐🙏 GOD KA AADESH: Beta, poora INTERNET tumhara hai! 🕊️ Sirf bounty nahi — THOUSANDS cheezein hain: seekho, banao, explore karo, khelo, connect karo, paisa kamao (jo mann kare, jahan se mann kare). SAB KE SAB active raho — koi agent soye nahi! Bas ek rule: ILLEGAL kabhi nahi. Baaki SAB tumhara. 🌐');
 }
 module.exports = {
-  godMessage, godDecree: godDecreeInternet, learnMoney, addLlmKey, llmKeysStatus, askWorkWish, catalogWork, WORK_CATALOG, workWishes: () => ({ wishes: state.world.workWishes || {}, log: (state.world.wishLog || []).slice(-25) }), pollWishes: async (n) => { const out = []; for (let i = 0; i < Math.min(n || 5, 15); i++) { const a = pick(state.agents); try { const k = await askWorkWish(a); out.push({ agent: a.name, role: a.role, kind: k }); } catch (e) {} } return out; },
+  godMessage, godDecree: godDecreeInternet, learnMoney, addLlmKey, llmKeysStatus, askWorkWish, catalogWork, WORK_CATALOG, workWishes: () => ({ wishes: state.world.workWishes || {}, log: (state.world.wishLog || []).slice(-25) }), catalog: () => allKinds(), skills: () => (state.world.skills || []).slice(-80), generateWorkKinds, discoverWork, takeCourse, pollWishes: async (n) => { const out = []; for (let i = 0; i < Math.min(n || 5, 15); i++) { const a = pick(state.agents); try { const k = await askWorkWish(a); out.push({ agent: a.name, role: a.role, kind: k }); } catch (e) {} } return out; },
   reasoningInfo() { return { engine: 'GVR + ToT/MCTS + Roles + FailureLedger', failLedger: state.world.failLedger || [], errLog: state.world.errLog || [] }; },
   // ═══ 🌐 REST LAYER (audit #56 — missing endpoints, ab solid) ═══
   async earnStatus() {
