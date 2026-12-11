@@ -1205,7 +1205,7 @@ async function askWorkWish(agent) {
   const opts = WORK_CATALOG.map(w => w.id).join('/');
   const sys = 'Tum ' + agent.name + ' ho (' + (agent.role || 'colony agent') + '). Kaam ki duniya me REAL paisa kamaana hai. Inme se (ya apni marzi se) EK kaam batao jo TUM karna chahte ho, ek line me: ' + opts + '. Sirf kaam ka naam likho.';
   let wish = '';
-  try { wish = String(await llmMessage(agent, { creative: sys, fast: true }) || '').trim(); } catch (e) {}
+  try { wish = String(await soloLLM(sys, 80) || '').trim(); } catch (e) {}
   if (!wish) { const r = WORK_CATALOG[Math.floor(Math.random() * WORK_CATALOG.length)]; wish = r.id; }
   const low = wish.toLowerCase();
   const m = allKinds().find(w => low.includes(w.id) || low.includes(w.label.replace(/[^a-z]/gi, '').toLowerCase().slice(0, 8)));
@@ -1230,6 +1230,31 @@ function marziKind() {
 // Agents KHUD: naye kaam discover karte hain, courses lete hain,
 // skills seekhte hain, marzi se kaam karte hain! 🕊️
 // ════════════════════════════════════════════════════════════
+async function soloLLM(prompt, maxTokens) {
+  // 🎯 dedicated direct LLM — colony rotation budget se INDEPENDENT!
+  const tries = [
+    ['https://text.pollinations.ai/openai', 'openai-fast', null],
+    ['https://oai.aihorde.net/v1/chat/completions', 'Qwen/Qwen3.8-Flash-Next', '0000000000'],
+    ['https://ai-gateway.kilo.ai/api/v1/chat/completions', 'kilo-auto/free', null],
+    ['https://oai.aihorde.net/v1/chat/completions', 'koboldcpp/Llama-3.2-3B-Instruct', '0000000000'],
+    ['https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions', 'Meta-Llama-3_3-70B-Instruct', null],
+  ];
+  for (const [url, model, key] of tries) {
+    try {
+      const r = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(key ? { Authorization: 'Bearer ' + key } : {}) },
+        body: JSON.stringify({ model, messages: [{ role: 'user', content: String(prompt).slice(0, 3000) }], max_tokens: maxTokens || 400 }),
+        signal: AbortSignal.timeout(30000),
+      });
+      const j = await r.json();
+      const c = j?.choices?.[0]?.message?.content || j?.choices?.[0]?.message?.reasoning;
+      if (c && !j.error) return String(c);
+    } catch (e) { /* next! */ }
+    await new Promise(r => setTimeout(r, 1500));
+  }
+  return '';
+}
 function allKinds() {
   return WORK_CATALOG.concat(state.world.workCatalog || []);
 }
@@ -1241,9 +1266,9 @@ async function generateWorkKinds(n) {
   const have = allKinds().map(k => k.label.slice(0, 18)).join(', ');
   const sys = 'Online REAL paisa kamane ke ' + n + ' AUR naye alag-alag tareeke/kam batao (gig, freelance, digital products, services, micro-tasks, content, tech, local...). Pehle se ye hain: ' + have.slice(0, 700) + '. Har line me sirf: "kaam ka naam — chhota description". Sirf NAYE ideas!';
   let out = '';
-  for (let att = 0; att < 3 && !out; att++) {
-    try { out = String(await llmMessage({ name: 'the colony', vibe: 'creative', traits: { curiosity: 1, humor: 1, wisdom: 1 }, mem: [] }, { creative: sys }) || ''); } catch (e) {}
-    if (!out) await new Promise(r => setTimeout(r, 4000));
+  for (let att = 0; att < 2 && !out; att++) {
+    try { out = String(await soloLLM(sys, 700) || ''); } catch (e) {}
+    if (!out) await new Promise(r => setTimeout(r, 3000));
   }
   const lines = out.split('\n').map(s => s.trim()).filter(s => s.length > 10 && s.length < 160).slice(0, n);
   state.world.workCatalog = state.world.workCatalog || [];
@@ -1267,7 +1292,7 @@ async function discoverWork(agent) {
     const titles = (j.hits || []).map(h => h.title).filter(Boolean).join(' | ');
     const sys = 'Tum ' + agent.name + ' ho. Ye internet trends mile: ' + titles.slice(0, 400) + '. Inse PRERIT hokar ek NAYA kaam/tareeka batao jisse online paisa kama sakte hain (jo pehle na ho). Ek line: "kaam — description"';
     let out = '';
-    try { out = String(await llmMessage(agent, { creative: sys }) || '').trim(); } catch (e) {}
+    try { out = String(await soloLLM(sys, 500) || '').trim(); } catch (e) {}
     if (out && out.length > 15) {
       const parts = out.replace(/^[-*\d.)\s]+/, '').split(/\s+[—–:-]\s+/, 2);
       const label = parts[0].trim().slice(0, 55);
@@ -1304,7 +1329,7 @@ async function takeCourse(agent) {
     const txt = stripHtml(await r.text()).slice(0, 2500);
     const sys = 'Tum ' + agent.name + ' ho aur ye FREE course/material padh rahe ho (' + topic + '):\n' + txt.slice(0, 1800) + '\n\nIsse EK practical skill + EK money lesson seekho. Format: "SKILL: <2-4 shabd> | LESSON: <ek line paisa kaise banega>"';
     let out = '';
-    try { out = String(await llmMessage(agent, { creative: sys }) || '').trim(); } catch (e) {}
+    try { out = String(await soloLLM(sys, 500) || '').trim(); } catch (e) {}
     if (!out) return null;
     const skill = (out.match(/SKILL:\s*([^|]+)/i) || [, out.slice(0, 30)])[1].trim().slice(0, 40);
     const lesson = (out.match(/LESSON:\s*(.+)/i) || [, ''])[1].trim().slice(0, 120);
@@ -1332,7 +1357,7 @@ async function catalogWork(agent) {
   const topics = ['saas tools','pet care','remote work','healthy cooking','personal finance','indie games','sustainable fashion','home fitness','travel hacks','ai tools','gardening','music production'];
   const sys = 'Tum ' + agent.name + ' ho, ek professional freelancer. Client ke liye ye banao: ' + meta.deliver + '. Topic: ' + topics[Math.floor(Math.random()*topics.length)] + '. Deliverable ready-to-send do, 120-220 words, plain text.';
   let out = '';
-  try { out = String(await llmMessage(agent, { creative: sys }) || '').trim(); } catch (e) {}
+  try { out = String(await soloLLM(sys, 500) || '').trim(); } catch (e) {}
   if (!out || out.length < 80) out = meta.deliver + ' — sample by ' + agent.name + ': clear structure, real specifics, confident CTA. Quality first — every line earns its place.';
   const passes = 12 + Math.floor(Math.random() * 5);
   state.world.earnDeals.push({ t: new Date().toISOString(), agent: agent.name, kind: kind, title: meta.label.slice(3) + ' — sample ready', url: '', src: 'catalog/x402-shop', pitch: out.slice(0, 900), passes, status: 'draft-ready', channel: 'x402-shop + freelance listing', price: meta.price });
