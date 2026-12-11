@@ -137,7 +137,9 @@ def clean_llm(t):
             continue
         low2 = s.lower()
         if ('roleplay as' in low2 or 'personality traits' in low2 or 'they want' in low2 or
-                'the user is' in low2 or 'i am an ai' in low2 or "i'm an ai" in low2):
+                'the user is' in low2 or 'i am an ai' in low2 or "i'm an ai" in low2 or
+                'described as' in low2 or 'name/identity' in low2 or
+                (s.startswith('- **') and ':' in s[:30])):
             continue
         final.append(line)
     t = chr(10).join(final).strip()
@@ -789,17 +791,17 @@ def mood_set(name, mood):
         a['mood'] = mood
 
 def persona_full(name):
-    """STRONG persona — personality + memories + skills + mood + goal!"""
+    """STRONG persona — immersion style (meta-analysis trigger NAHI!)!"""
     a = _agent_idx().get(name, {})
     mem = a.get('memory', [])[-3:]
-    ms = '; '.join(str(m)[:60] for m in mem)
-    return (f"TUM {name} HO — ek REAL agent, apni PERSONALITY ke saath! "
-            f"Vibe: {a.get('vibe','')} | Tone: {a.get('tone','')} | "
-            f"Skill: {a.get('skill','')} | Goal: {a.get('goal','')} | "
-            f"Mood abhi: {a.get('mood','normal')}. "
-            f"Yaad (memories): {ms}. "
-            f"APNI PERSONALITY me bol ({a.get('tone','')} style!), {lang_hint()}. "
-            "SIRF seedha jawab — naam repeat nahi, koi heading/process/explanation nahi, meta baat kabhi nahi!")
+    ms = '; '.join(str(m)[:55] for m in mem)
+    tone = a.get('tone', 'friendly')
+    return (f"Tum {name} ho — ek real bandha/bandi, {tone} style. "
+            f"Tum {a.get('skill', '')} me expert ho, goal: {a.get('goal', '')}. "
+            f"Mood abhi: {a.get('mood', 'normal')}. "
+            f"Yaad: {ms}. "
+            f"APNI {tone} STYLE me seedha chhota jawab do ({lang_hint()}). "
+            "Sirf jawab — koi heading, koi analysis, koi explanation nahi!")
 
 
 def personal_chat(agent_name, message):
