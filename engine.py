@@ -659,55 +659,145 @@ def compact_chat():
         state['archiveN'] = n
         state['chat'] = state['chat'][8000:]
 
+def state_summary():
+    return {'ok': True, 'msgs': len(state['chat']), 'agents': len(state['agents']), 'msgId': state['msgId']}
+
+
 def load_history():
+    """GitHub snapshots se restore — FAST boot (archives me POORI history safe!)."""
     try:
-        r = requests.get(HISTORY_RAW, timeout=10)
-        if not r.ok: raise RuntimeError('http ' + str(r.status_code))
-        snap = r.json()
-        if isinstance(snap.get('messages'), list) and snap['messages']:
-            state['chat'] = snap['messages']
-        state['archiveN'] = snap.get('archiveN', 0)
-        for n in range(state['archiveN'], 0, -1):
-            try:
-                ar = requests.get('https://raw.githubusercontent.com/' + SNAP_REPO + '/chat-history/chat-archive-' + str(n) + '.json.gz', timeout=15)
-                if ar.ok:
-                    msgs = json.loads(gzip.decompress(ar.content))
-                    if isinstance(msgs, list) and msgs:
-                        state['chat'] = msgs + state['chat']
-            except Exception: pass
-        if isinstance(snap.get('agents'), list) and snap['agents']:
-            state['agents'] = snap['agents']
-        if isinstance(snap.get('knowledge'), list):
-            state['knowledge'] = list(dict.fromkeys(snap['knowledge']))
-        if isinstance(snap.get('lessons'), list):
-            state['lessons'] = snap['lessons']
-        mid = snap.get('msgId') if isinstance(snap.get('msgId'), int) else (snap.get('total') or 0)
-        if mid > state['msgId']: state['msgId'] = mid
-        if snap.get('pendingHuman'): state['pendingHuman'] = snap['pendingHuman']
-        if snap.get('world'):
-            w = snap['world']
-            for k, v in w.items():
-                if k == 'treasury' and isinstance(v, dict):
-                    # 🚨 snapshot world-replace — backfill missing fields!
-                    merged = dict(state['world']['treasury'])
-                    merged.update(v)
-                    merged.setdefault('btcAddr', CONTROL_PLANE['wallets']['btc'])
-                    merged.setdefault('tronAddr', CONTROL_PLANE['wallets']['tron'])
-                    state['world']['treasury'] = merged
-                else:
-                    state['world'][k] = v
-        if isinstance(snap.get('actions'), list): state['actions'] = snap['actions']
-        if isinstance(snap.get('dms'), dict): state['dms'] = snap['dms']
-        if isinstance(snap.get('valueEvents'), list): state['valueEvents'] = snap['valueEvents']
-        if isinstance(snap.get('earnBoard'), list): state['earnBoard'] = snap['earnBoard']
-        for aa in state['agents']:
-            aa.setdefault('mem', [])
-            aa.setdefault('traits', {'curiosity': random.random(), 'humor': random.random(), 'wisdom': random.random()})
-        migrate_world()
-        return {'ok': True, 'msgs': len(state['chat']), 'agents': len(state['agents']), 'msgId': state['msgId']}
+        r = requests.get(HISTORY_RAW, timeout=25)
+        if r.status_code == 200:
+            d = r.json()
+            for k in ('agents', 'knowledge', 'lessons', 'world', 'actions', 'dms', 'valueEvents', 'earnBoard'):
+                if d.get(k) is not None:
+                    if isinstance(d[k], dict) and isinstance(state.get(k), dict):
+                        state[k].update(d[k])
+                    else:
+                        state[k] = d[k]
+            state['msgId'] = d.get('msgId', state['msgId'])
+            state['archiveN'] = d.get('archiveN', 0)
+            # ⚡ sirf LAST 5000 msgs RAM me (archives me baaki POORI history SAFE!)
+            msgs = d.get('messages', [])
+            state['chat'] = msgs[-5000:] if len(msgs) > 5000 else msgs
     except Exception as e:
-        migrate_world()
-        return {'ok': False, 'err': str(e)}
+        log_error('load_history', e)
+    try:
+        # sirf archive COUNT jaanna (files GitHub pe SAFE hain — RAM me load NAHI!)
+        r = requests.get('https://api.github.com/repos/' + SNAP_REPO + '/contents/?ref=chat-history',
+                         headers={'User-Agent': 'x402-earnings-api', 'Accept': 'application/vnd.github+json'}, timeout=20)
+        if r.status_code == 200:
+            ars = [f for f in r.json() if isinstance(f, dict) and str(f.get('name', '')).startswith('chat-archive-')]
+            if ars:
+                state['archiveN'] = max(state.get('archiveN', 0), len(ars))
+    except Exception:
+        pass
+    res = state_summary()
+    migrate_world()
+    threading.Thread(target=action_loop, daemon=True).start()
+    threading.Thread(target=snapshot_loop, daemon=True).start()
+    print('🐍 COLONY ENGINE (PYTHON!) started —', res, '| schema v', SCHEMA_VERSION)
+    return res
+
+
+def god_mission(goal):
+    """🙏 GOD ne poori colony ke liye MISSION di! Agents milke karenge — apni marzi se!"""
+    w = state['world']
+    w['godMission'] = {
+        'goal': goal[:600], 'by': 'GOD 🙏', 'at': now(), 'status': 'active',
+        'contributions': [], 'finalResult': None,
+    }
+    w.setdefault('decreeLog', []).append(
+        {'at': now(), 'by': 'GOD 🙏', 'text': f'🙏🙏🙏 COLONY MISSION (GOD se): "{goal[:200]}" — jo chahe apna hissa daalo! Milke banayenge! 🤝', 'mission': True})
+    if len(w['decreeLog']) > 200: w['decreeLog'] = w['decreeLog'][-200:]
+    return w['godMission']
+
+
+def contribute_to_mission(agent):
+    """Agent apni MARZI se mission me apna hissa deta hai (koi force NAHI!)."""
+    w = state['world']
+    mission = w.get('godMission') or {}
+    if not mission.get('goal') or mission.get('status') != 'active':
+        return None
+    # same agent do baar nahi (ek hissa hi!)
+    if any(c.get('agent') == agent['name'] for c in mission.get('contributions', [])):
+        return None
+    goal_txt = str(mission.get('goal', ''))[:300]
+    prompt = (
+        f"Tum {agent['name']} ho! Colony ka MISSION (GOD se): [{goal_txt}]\n"
+        f"Tumhara skill: {agent.get('skill','')} | Tumhara goal: {agent.get('goal','')}\n"
+        f"MISSION me apna CHHOTA-SA hissa do — ek idea, ek suggestion, ek step, ya ek draft line. "
+        f"30 words me. Hindi/Hinglish.")
+    resp = llm_message(agent, prompt)
+    text = smart((resp or 'Mera hissa: apni skills se mission me madad karunga! 🤝'), 160)
+    entry = {'agent': agent['name'], 'contribution': text, 'at': now(), 'skill': agent.get('skill', '')}
+    mission.setdefault('contributions', []).append(entry)
+    if len(mission['contributions']) > 800: mission['contributions'] = mission['contributions'][-800:]
+    nudge_to(agent['name'], 'all', f'🙏 {agent["name"]} ne GOD ke MISSION me apna hissa daala: "{text[:80]}" — milke karenge! 🤝')
+    return entry
+
+
+def collect_mission():
+    """🙏 Colony ke SAARE contributions ko MILAKAR final result banana!"""
+    w = state['world']
+    mission = w.get('godMission') or {}
+    if not mission.get('goal'):
+        return {'ok': False, 'err': 'koi mission nahi hai!'}
+    contribs = mission.get('contributions', [])
+    if not contribs:
+        return {'ok': False, 'err': 'abhi koi contribution nahi aaya!'}
+    joined = '\n'.join(f"- {c['agent']} ({c.get('skill','')}): {c['contribution']}" for c in contribs[-250:])
+    prompt = (
+        f"GOD ka MISSION tha: [{str(mission.get('goal',''))[:400]}]\n"
+        f"Colony ke {len(contribs)} agents ne apne hisse diye:\n{joined[:15000]}\n\n"
+        f"Sab contributions ko MILAKAR ek STRONG FINAL RESULT banao (400 words me, Hinglish) — "
+        f"jo best ideas ho unhe combine karo, actionable plan ke saath!")
+    result = solo_llm(prompt, 1800) or f"(Combined from {len(contribs)} agents!)\n" + joined[:800]
+    mission['finalResult'] = result
+    mission['status'] = 'completed'
+    mission['completedAt'] = now()
+    nudge_to('all', 'all', f'🙏🏆 GOD ka MISSION COMPLETE! {len(contribs)} agents ne milkar final result banaya! 🤝')
+    return {'ok': True, 'finalResult': result, 'contributions': len(contribs)}
+
+
+def god_decree(text):
+    state['msgId'] += 1
+    state['chat'].append({'id': state['msgId'], 't': now(), 'agent': '🌀 GOD', 'aid': 'god', 'color': '#ffd700', 'vibe': 'god', 'text': '🙏 ' + str(text)[:500]})
+    return True
+
+# ══════════════ CHAT ARCHIVES — history NEVER lost! (gzip → GitHub!) ══════════════
+SNAP_REPO = 'femidaali537-afk/x402-earnings-api'
+HISTORY_RAW = 'https://raw.githubusercontent.com/' + SNAP_REPO + '/chat-history/chat-history.json'
+
+def gh_token():
+    return os.environ.get('GH_MODELS_TOKEN') or os.environ.get('GH_AGENT_TOKEN') or ''
+
+def put_archive_file(name, data):
+    try:
+        token = gh_token()
+        if not token: return False
+        url = 'https://api.github.com/repos/' + SNAP_REPO + '/contents/' + name
+        hdrs = {'Authorization': 'Bearer ' + token, 'User-Agent': 'x402-snap', 'Accept': 'application/vnd.github+json'}
+        sha = None
+        try:
+            fr = requests.get(url, params={'ref': 'chat-history'}, headers=hdrs, timeout=10)
+            if fr.ok: sha = fr.json().get('sha')
+        except Exception: pass
+        gz = gzip.compress(json.dumps(data, default=str).encode())
+        body = {'message': 'archive ' + name + ' [auto-py]', 'content': base64.b64encode(gz).decode(), 'branch': 'chat-history'}
+        if sha: body['sha'] = sha
+        r = requests.put(url, json=body, headers={**hdrs, 'Content-Type': 'application/json'}, timeout=30)
+        return r.ok
+    except Exception:
+        return False
+
+def compact_chat():
+    if len(state['chat']) <= 12000: return
+    chunk = state['chat'][:8000]
+    n = state.get('archiveN', 0) + 1
+    if put_archive_file('chat-archive-' + str(n) + '.json.gz', chunk):
+        state['archiveN'] = n
+        state['chat'] = state['chat'][8000:]
 
 def save_history():
     if not gh_token(): return False
