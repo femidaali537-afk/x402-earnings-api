@@ -280,6 +280,12 @@ const LLM_PROVIDERS = [
   { name: 'kilo-lightning',    url: 'https://ai-gateway.kilo.ai/api/v1/chat/completions', model: 'nvidia/nemotron-3.5-lightning:free', gap: 18000 },
   { name: 'kilo-vl',           url: 'https://ai-gateway.kilo.ai/api/v1/chat/completions', model: 'nvidia/nemotron-3.5-super-vl:free', gap: 20000 },
   { name: 'pollinations-legacy', url: 'https://text.pollinations.ai/openai', model: 'openai', gap: 14000 },
+  { name: 'ai-horde-qwen4',   url: 'https://oai.aihorde.net/v1/chat/completions', model: 'Qwen/Qwen4-35B-A3B', gap: 24000, key: '0000000000' },   // VERIFIED!
+  { name: 'ai-horde-gemma4',  url: 'https://oai.aihorde.net/v1/chat/completions', model: 'koboldcpp/gemma-4-E4B-it', gap: 24000, key: '0000000000' },
+  { name: 'ai-horde-qwen-sm', url: 'https://oai.aihorde.net/v1/chat/completions', model: 'koboldcpp/Qwen2.5-1.5B-Instruct', gap: 24000, key: '0000000000' },
+  { name: 'ovh-olala-mini',   url: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions', model: 'Olala-v1.0-mini-7A1B', gap: 24000 },  // VERIFIED! (reasoning!)
+  { name: 'kilo-muse',        url: 'https://ai-gateway.kilo.ai/api/v1/chat/completions', model: 'meta/muse-ember-1.1:free', gap: 30000 },
+  { name: 'kilo-flint',       url: 'https://ai-gateway.kilo.ai/api/v1/chat/completions', model: 'recursive/flint-v1.1:free', gap: 30000 },
 
   // 🆓 FREE-TIERS — key aate hi AUTO-ACTIVATE (POST /api/llm-keys se, bina redeploy!)
   // Groq — 1000 req/day, no card! (groq.com se free key — 1 min)
