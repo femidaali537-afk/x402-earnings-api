@@ -1052,7 +1052,7 @@ def promo_post(agent):
               f"Ek PUNCHY promo post likho (Hinglish, 35 words) jisse koi developer yeh API kharidna chahe. "
               f"SIRF post text — koi heading nahi!")
     post = clean_llm(call_llm(prompt, 150))
-    if post and post != 'Main ispe kaam karunga! 🤔':
+    if post and 'kaam karunga' not in post and len(post) > 30 and not post.lstrip().startswith('-'):
         w.setdefault('promoPosts', []).append(
             {'agent': a['name'], 'post': str(post)[:300], 't': now(), 'goal': 'REAL MONEY'})
         w['promoPosts'] = w['promoPosts'][-60:]
@@ -1072,7 +1072,7 @@ def earn_strategy(agent):
               f"Ye strategies pehle ban chuki hain: {done}. "
               f"AB ek NAYA tareeka baho (15 words, {lang_hint()}) jisse ASLI USDC aaye. SIRF idea!")
     idea = clean_llm(call_llm(prompt, 120))
-    if idea and idea != 'Main ispe kaam karunga! 🤔':
+    if idea and 'kaam karunga' not in idea and len(idea) > 20 and not idea.lstrip().startswith('-'):
         w.setdefault('earnStrategies', []).append(
             {'agent': a['name'], 'idea': str(idea)[:250], 't': now(), 'status': 'new'})
         w['earnStrategies'] = w['earnStrategies'][-50:]
@@ -1097,18 +1097,29 @@ def earn_focus_cycle(agent):
         say(agent, f'💰 NAAYA PAISA tareeka: {str(out)[:90]}', 'earn')
     return out
 
+def _earn_clean(lst, key):
+    """Junk entries filter (fallback/meta leak bachne se pehle hi!)"""
+    out = []
+    for x in lst:
+        t = str(x.get(key, ''))
+        if t and 'kaam karunga' not in t and not t.lstrip().startswith('-') and len(t) > 20:
+            out.append(x)
+    return out
+
 def real_earn_status():
     """💵 REAL money status — sirf on-chain balances! (game-money alag!)"""
     T = treasury_status()
     w = state['world']
+    promos = _earn_clean(w.get('promoPosts', []), 'post')
+    strats = _earn_clean(w.get('earnStrategies', []), 'idea')
     return {
         'realUsdc': T.get('usdcBase', 0), 'realBtc': T.get('btc', 0),
         'realSol': T.get('sol', 0), 'realUsdt': T.get('usdtTron', 0),
         'x402Price': (w.get('x402') or {}).get('price', 0.25),
-        'promoPosts': len(w.get('promoPosts', [])),
-        'strategies': len(w.get('earnStrategies', [])),
-        'recentPromos': w.get('promoPosts', [])[-5:],
-        'recentStrategies': w.get('earnStrategies', [])[-5:],
+        'promoPosts': len(promos),
+        'strategies': len(strats),
+        'recentPromos': promos[-5:],
+        'recentStrategies': strats[-5:],
         'note': 'REAL = on-chain wallet balances ONLY! Colony ₹ = game-money!',
     }
 

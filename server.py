@@ -1122,8 +1122,8 @@ def earn_status():
         'topEarners': [{'name': a['name'], 'earned': round(a.get('energy', 50) / 10, 2)} for a in engine.state['agents'][:10]],
         'deals': engine.state['world'].get('earnDeals', [])[-15:],
         'treasuryStatus': T, 'internet': engine.state['world'].get('inetLog', [])[-10:],
-        'promoPosts': engine.state['world'].get('promoPosts', [])[-8:],
-        'strategies': engine.state['world'].get('earnStrategies', [])[-8:],
+        'promoPosts': engine._earn_clean(engine.state['world'].get('promoPosts', []), 'post')[-8:],
+        'strategies': engine._earn_clean(engine.state['world'].get('earnStrategies', []), 'idea')[-8:],
     })
 
 @app.route('/api/earn/real')
