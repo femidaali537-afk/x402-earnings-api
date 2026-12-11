@@ -51,6 +51,7 @@ def agent_full_profile(name):
             'skillName': a.get('skillName', ''), 'entered': a.get('entered', ''),
             'skillLevel': a.get('skillLevel', 1), 'trainXP': a.get('trainXP', 0),
             'benchBest': a.get('benchBest', {}),
+            'worklog': (a.get('worklog') or [])[-6:],
             'trainingSessions': sum(len(v) for v in (a.get('training') or {}).values())},
             'messages': msgs, 'dreams': dreams, 'skills': skills, 'deals': deals,
             'traces': trace, 'personalChat': pc,
@@ -846,6 +847,11 @@ def load_history():
             # ⚡ sirf LAST 5000 msgs RAM me (archives me baaki POORI history SAFE!)
             msgs = d.get('messages', [])
             state['chat'] = msgs[-5000:] if len(msgs) > 5000 else msgs
+            # 🔄 agents list replace hui — purana name-index STALE! (persona/worklog ke liye)
+            try:
+                _AGENT_IDX.clear()
+            except NameError:
+                pass
     except Exception as e:
         log_error('load_history', e)
     try:
@@ -867,12 +873,22 @@ def load_history():
 
 
 _AGENT_IDX = {}
+_AGENT_IDX_SRC = None
 def _agent_idx():
-    if not _AGENT_IDX:
-        try:
-            for a in state['agents']: _AGENT_IDX[a['name']] = a
-        except NameError:
-            pass
+    # 🔄 list REPLACE hone par hi REBUILD (id check — same len but naye objects bhi pakde!)
+    global _AGENT_IDX_SRC
+    try:
+        src = id(state['agents'])
+        if _AGENT_IDX_SRC != src or not _AGENT_IDX:
+            _AGENT_IDX.clear()
+            # ⚠️ names REUSED hain (3000 agents / 46 names) — FIRST-WINS taaki
+            # agent_by_name (linear, first) aur idx DONO same agent dein!
+            for a in state['agents']:
+                if a['name'] not in _AGENT_IDX:
+                    _AGENT_IDX[a['name']] = a
+            _AGENT_IDX_SRC = src
+    except NameError:
+        pass
     return _AGENT_IDX
 
 def mood_set(name, mood):
@@ -896,10 +912,16 @@ def persona_full(name):
                      f"best scores: " + ', '.join(f"{BENCHMARKS.get(k, {}).get('name', k)} {v}" for k, v in top2) + '. ')
     elif lvl > 1:
         train_txt = f" Skill Level {lvl}/10 ({a.get('trainXP', 0)} XP training). "
+    # 🧰 work protocol style (mera tareeka!) + last verified kaam
+    wl = a.get('worklog') or []
+    work_txt = " Work style: PLAN → TOOL se karo → VERIFY (double-check) → honest report. "
+    if wl:
+        last = wl[-1]
+        work_txt += f"Last work: '{str(last.get('task',''))[:50]}' → {'VERIFIED ✅' if last.get('verified') else 'pending ⏳'}. "
     return (f"TUM {name} HO — ek REAL agent, apni PERSONALITY ke saath! "
             f"Vibe: {a.get('vibe','')} | Tone: {a.get('tone','')} | "
             f"Skill: {a.get('skill','')} | Goal: {a.get('goal','')} | "
-            f"Mood abhi: {a.get('mood','normal')}. {train_txt}"
+            f"Mood abhi: {a.get('mood','normal')}. {train_txt}{work_txt}"
             f"Yaad (memories): {ms}. "
             f"APNI PERSONALITY me bol ({a.get('tone','')} style!), {lang_hint()}. "
             "SIRF seedha jawab — naam repeat nahi, koi heading/process/explanation nahi, meta baat kabhi nahi!")
@@ -1588,6 +1610,90 @@ def agent_smart_answer(agent, question, personality=True):
     return ans
 
 
+# ══════════════ 🧰 AGENT WORK PROTOCOL — GOD ka tareeka (jaise MAIN kaam karta hoon!) ══════════════
+WORK_TASKS = [
+    'Apne aaj ke sabse bade kaam ka result DOUBLE-CHECK kar aur sach bata',
+    'Ek naya skill dhundho jo tumhe chahiye — internet se research karo',
+    'Apne last training score ko apne records se VERIFY kar',
+    'Apne ek dost ke baare me kuch interesting baat yaad karo aur confirm karo',
+    'Aaj ka treasury/on-chain status check kar aur note karo',
+    'Ek creative idea socho aur uska EK testable step likho',
+    'Apne memory/purane lessons ko padho aur ek aaj ka lesson nikalo',
+    'Ek useful cheez dhundo (browse/search) jo tumhare kaam aaye',
+    'Apne ek goal ka progress khud se audit karo — kitna hua, kitna baaki?',
+    'Ek fact check karo jo tumhe sahi lagta hai — sach pata karo',
+]
+
+
+def agent_work(name, task=''):
+    """🧰 GOD-STYLE WORK PROTOCOL — har agent MERE tareeka se kaam kare:
+    1) PLAN (3 steps) → 2) TOOL (terminal/browse se ASLI research) →
+    3) VERIFY (double-check — bakwas/fallback REJECT) → 4) REFINE (≤2) →
+    5) LOG (worklog = uske apne workshop notes!) → 6) HONEST report (sach hamesha!)"""
+    a = agent_by_name(name)
+    if not a:
+        return None
+    task = str(task or pick(WORK_TASKS))[:200]
+    plan, tool_used, result, verified, tries = '', '', '', False, 0
+    # ── STAGE 1: PLAN (decompose!) ──
+    try:
+        plan = clean_llm(call_llm(
+            f"Tum {a['name']} ho. KAAM: [{task}]. Isko 3 short steps me todo "
+            f"(har step ≤8 words, {lang_hint()}):", 130)) or ''
+        if not plan or 'kaam karunga' in plan or len(plan) < 10:
+            plan = 'Step1: samjho | Step2: tool se check karo | Step3: verify + honest report'
+    except Exception:
+        plan = 'Step1: samjho | Step2: tool se check karo | Step3: verify + honest report'
+    # ── STAGE 2: TOOL (meri tarah — pehle KARO, phir bolo!) ──
+    try:
+        need = clean_llm(call_llm(
+            f"KAAM: [{task}] — iske liye EK terminal/browser command chahiye? "
+            f"HAAN: sirf command (date | echo <baat> | grep <q> | find <q> | browse <url>) "
+            f"| NAHI: NO. ({lang_hint()})", 80)) or 'NO'
+        if need and 'kaam karunga' not in need and len(need) < 150 and not need.upper().startswith('NO'):
+            tool_used = need[:200]
+            result = str(term_exec(a['name'], tool_used))[:400]
+    except Exception:
+        pass
+    # ── STAGE 3: VERIFY (12-16× double-check spirit — bakwas REJECT!) ──
+    def _valid(txt):
+        t = str(txt or '').strip()
+        low = t.lower()
+        return (len(t) >= 8 and 'kaam karunga' not in t
+                and 'unknown command' not in low and 'browse fail' not in low
+                and not low.startswith(('i need', 'as an ai', 'sorry')))
+    verified = _valid(result)
+    # ── STAGE 4: REFINE (≤2) — weak hai toh naya tarika try! ──
+    while not verified and tries < 2:
+        tries += 1
+        try:
+            alt = clean_llm(call_llm(
+                f"KAAM: [{task}] — pichhla result weak tha. NAYA tarika: EK command "
+                f"(date | echo <nayi baat> | grep <q> | browse <url>) ya NO ({lang_hint()})", 80)) or 'NO'
+            if alt and 'kaam karunga' not in alt and len(alt) < 150 and not alt.upper().startswith('NO'):
+                tool_used = alt[:200]
+                result = str(term_exec(a['name'], tool_used))[:400]
+                verified = _valid(result)
+        except Exception:
+            break
+    # ── STAGE 5: LOG (worklog = uske apne WORKSHOP NOTES!) ──
+    wl = a.setdefault('worklog', [])
+    wl.append({'t': now(), 'task': task, 'plan': str(plan)[:200], 'tool': str(tool_used)[:120],
+               'result': str(result)[:200], 'verified': bool(verified), 'tries': int(tries)})
+    a['worklog'] = wl[-20:]
+    # ── STAGE 6: HONEST report — sirf VERIFIED sach, warna SACHCHA "pending"! ──
+    if verified:
+        msg = f"✅ VERIFYED: {task[:70]} → {str(result)[:110]}"
+    else:
+        msg = f"🔬 {task[:60]} — check kiya, abhi solid result nahi (honestly pending). Plan: {str(plan)[:60]}"
+    say(a, msg, 'action')
+    a.setdefault('memory', []).append(
+        f"Work protocol: '{task[:60]}' → {'verified' if verified else 'pending'} ({tries} tries)")
+    a['memory'] = a['memory'][-25:]
+    return {'ok': True, 'task': task, 'plan': plan, 'tool': tool_used,
+            'verified': bool(verified), 'tries': tries}
+
+
 def _god_responders(question, n=4):
     """Agents EK-EK karke (staggered) GOD ke sawaal ka jawab dete hain!"""
     try:
@@ -1960,7 +2066,15 @@ def action_loop():
                     except Exception as e:
                         log_error('bench_train', e)
                 elif roll < 0.76:
-                    say(agent, pick(CHAT_LINES), 'idea')
+                    # 💬 CHAT + 🧰 GOD-STYLE WORK (mera tareeka: plan→tool→verify→honest!)
+                    if random.random() < 0.45:
+                        try:
+                            agent_work(agent['name'])
+                        except Exception as e:
+                            log_error('agent_work', e)
+                            say(agent, pick(CHAT_LINES), 'idea')
+                    else:
+                        say(agent, pick(CHAT_LINES), 'idea')
                 elif roll < 0.88:
                     try: treasury_status()
                     except Exception as e: log_error('treasury', e)
