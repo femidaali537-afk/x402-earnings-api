@@ -47,7 +47,7 @@ def agent_full_profile(name):
     deals = [d for d in w.get('earnDeals', []) if d.get('agent') == a['name']][-8:]
     trace = [t for t in w.get('opsTraces', []) if t.get('agent') == a['name']][-6:]
     pc = (w.get('personalChats') or {}).get(a['name'], [])[-10:]
-    return {'ok': True, 'profile': {'name': a['name'], 'skill': a.get('skill', ''), 'goal': a.get('goal', ''),
+    return {'ok': True, 'profile': {'id': a.get('id', ''), 'name': a['name'], 'skill': a.get('skill', ''), 'goal': a.get('goal', ''),
             'skillName': a.get('skillName', ''), 'entered': a.get('entered', ''),
             'skillLevel': a.get('skillLevel', 1), 'trainXP': a.get('trainXP', 0),
             'benchBest': a.get('benchBest', {}),
@@ -282,19 +282,26 @@ def key_for(prov):
         if k: return k
     return static_key or ''
 
-def call_llm(prompt, max_tokens=400, tries=None):
-    """Provider rotation — free backends!"""
+def call_llm(prompt, max_tokens=400, tries=None, lane='bg'):
+    """Provider rotation — free backends!
+    🛡️ CIRCUIT BREAKER: lagataar 3 fail = 60s cooldown (provider rest pe).
+    🚀 LANE: 'interactive' = fastest provider pehle (user chat); 'bg' = rotation."""
     n = len(PROVIDERS)
     order = list(range(n))
     _llm_rr[0] += 1
     order = order[_llm_rr[0] % n:] + order[:_llm_rr[0] % n]
     if tries: order = [i for i in order if PROVIDERS[i][0] in tries] + order
+    if lane == 'interactive':
+        _ls = state['world']['llmStats']
+        order = sorted(order, key=lambda i: _ls.get(PROVIDERS[i][0], {}).get('msAvg', 1500))
     t0 = time.time()
     for i in order[:8]:
         name, url, model, gap, sk, ek = PROVIDERS[i]
         if ek and not key_for(PROVIDERS[i]): continue
         if time.time() - _llm_last.get(name, 0) < gap: continue
         st = state['world']['llmStats'].setdefault(name, {'ok': 0, 'fail': 0})
+        if time.time() < float(st.get('coolUntil', 0) or 0): continue   # 🔌 circuit OPEN
+        t1 = time.time()
         try:
             r = requests.post(url, json={'model': model, 'messages': [{'role': 'user', 'content': str(prompt)[:3000]}], 'max_tokens': max_tokens},
                               headers={'Content-Type': 'application/json', **({'Authorization': 'Bearer ' + key_for(PROVIDERS[i])} if key_for(PROVIDERS[i]) else {})},
@@ -306,11 +313,19 @@ def call_llm(prompt, max_tokens=400, tries=None):
             c = ch.get('content') or ch.get('reasoning') or ''
             if c:
                 st['ok'] += 1
+                el = int((time.time() - t1) * 1000)
+                st['msAvg'] = int(float(st.get('msAvg', el)) * 0.8 + el * 0.2)
+                st['consec'] = 0
+                st['coolUntil'] = 0
                 return str(c)
             raise RuntimeError('empty')
         except Exception as e:
             st['fail'] += 1
             st['last'] = str(e)[:60]
+            st['consec'] = int(st.get('consec', 0) or 0) + 1
+            if st['consec'] >= 3:
+                st['coolUntil'] = time.time() + 60      # circuit OPEN - 60s rest
+                st['lastErr'] = str(e)[:60]
             continue
     return ''
 
@@ -743,23 +758,26 @@ def treasury_status():
     try:
         if _TREASURY_CACHE and time.time() - _TREASURY_CACHE['t'] < 60:
             T.update({k: v for k, v in _TREASURY_CACHE['v'].items() if k in ('btc', 'sol', 'usdtTron', 'eth', 'baseUsdc')})
+            T['source'] = 'cached(' + str(_TREASURY_CACHE.get('src', 'live')) + ')'
+            T['lastCheckAt'] = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(_TREASURY_CACHE['t']))
             return T
     except Exception:
         pass
+    errs = 0
     try:
         r = requests.get('https://blockstream.info/api/address/' + T['btcAddr'], timeout=15)
         d = r.json()
         T['btc'] = d['chain_stats']['funded_txo_sum'] - d['chain_stats']['spent_txo_sum']
-    except Exception: pass
+    except Exception: errs += 1
     for key, net in (('eth', 'ethereum'), ('baseEth', 'base')):
         try:
             r = requests.post('https://' + net + '.publicnode.com', json={'jsonrpc': '2.0', 'id': 1, 'method': 'eth_getBalance', 'params': [T['evm'], 'latest']}, timeout=15)
             T[key] = int(r.json()['result'], 16) / 1e18
-        except Exception: pass
+        except Exception: errs += 1
     try:
         r = requests.post('https://api.mainnet-beta.solana.com', json={'jsonrpc': '2.0', 'id': 1, 'method': 'getBalance', 'params': [T['solana']]}, timeout=15)
         T['sol'] = r.json()['result']['value'] / 1e9
-    except Exception: pass
+    except Exception: errs += 1
     try:
         r = requests.get('https://apilist.tronscanapi.com/api/accountv2', params={'address': T['tronAddr']}, timeout=15)
         toks = r.json().get('withPriceTokens') or []
@@ -768,10 +786,12 @@ def treasury_status():
             if 'USDT' in str(tk.get('tokenName', '')) or 'USDT' in str(tk.get('tokenSymbol', '')):
                 amt = int(tk.get('amount', 0)) / 1e6
         T['usdtTron'] = amt
-    except Exception: pass
+    except Exception: errs += 1
     T['lastCheck'] = now()
+    T['source'] = 'live' if errs == 0 else ('rpc_error' if errs >= 4 else 'partial')
+    T['lastCheckAt'] = T['lastCheck']
     try:
-        _TREASURY_CACHE = {'t': time.time(),
+        _TREASURY_CACHE = {'t': time.time(), 'src': T['source'],
                            'v': {k: T.get(k) for k in ('btc', 'sol', 'usdtTron', 'eth', 'baseUsdc')}}
     except Exception:
         pass
@@ -1231,6 +1251,9 @@ def real_earn_status():
         'strategies': len(strats),
         'recentPromos': promos[-5:],
         'recentStrategies': strats[-5:],
+        'treasurySource': T.get('source', 'unknown'),
+        'lastCheckAt': T.get('lastCheckAt', T.get('lastCheck', '')),
+        'x402Log': (w.get('x402Log') or [])[-5:],
         'note': 'REAL = on-chain wallet balances ONLY! Colony ₹ = game-money!',
     }
 
@@ -1357,10 +1380,14 @@ def verify_solve(problem, cat):
         f"(math/logic/step-by-step verify — jaise: assert result == 42). Script CHALNE layak honi!",
         500)) or ''
     code = _extract_code(sol_raw)
+    _tcode = time.time()
     ver = run_verify_code(code)
+    code_ms = int((time.time() - _tcode) * 1000)
+    crit_rounds = [0]
     sol = clean_llm(re.sub(r'```.*?```|CODE:.*', '', sol_raw, flags=re.S)) or clean_llm(sol_raw)
     # ── STAGE 3: ADVERSARIAL CRITIC — todne ki koshish (edge cases, hallucination, CWE)! ──
     def critic(sol_txt, code_ok=False):
+        crit_rounds[0] += 1
         crit = call_llm(
             f"Tum ADVERSARIAL CRITIC ho — jawab TODNE ki koshish karo: edge cases dhundho, "
             f"hallucinations pakdo, galat logic find karo. "
@@ -1385,6 +1412,7 @@ def verify_solve(problem, cat):
         return cs, sc, fallback
 
     crit_s, score, crit_fb = critic(sol, ver.get('ok', False))
+    attempt1_pass = (score >= 75) and (not crit_fb)
     # ── STAGE 4: ITERATIVE REFINEMENT — max 2 rounds jab tak tests pass na ho! ──
     revised = 0
     while score < 75 and revised < 2:
@@ -1406,11 +1434,59 @@ def verify_solve(problem, cat):
         else:
             crit_s, score, crit_fb = critic(sol, ver.get('ok', False))   # best wapas
             break
+    # ⚖️ ASSERTIONS PRIMARY: code CHALA aur FAIL hua → score ≤45 (critic kitna bhi de!)
+    if ver.get('ran') and not ver.get('ok'):
+        score = min(score, 45)
     return {'plan': str(plan)[:250], 'solution': str(sol)[:400],
             'critic': crit_s[:250], 'score': score, 'revised': revised,
             'criticFallback': crit_fb,
             'codeRan': ver.get('ran', False), 'codeOk': ver.get('ok', False),
-            'codeOut': str(ver.get('out', ''))[:200]}
+            'codeOut': str(ver.get('out', ''))[:200],
+            'attempt1': bool(attempt1_pass), 'criticRounds': int(crit_rounds[0]),
+            'codeMs': int(code_ms)}
+
+
+# ══════════════ 🔬 HELD-OUT EVAL (eval_sets/*.jsonl) — TRAINING SEEDHA ALAG! ══════════════
+def eval_run(bench_id):
+    """EVAL-ONLY: held-out items par score. Ye items kabhi training me use NAHI hote
+    (practice questions alag hain) — isliye score = honest held-out signal!"""
+    import os as _os
+    bench_id = re.sub(r'[^a-z0-9_\-]', '', str(bench_id).lower())[:30]
+    path = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'eval_sets', bench_id + '.jsonl')
+    if not _os.path.exists(path):
+        return {'ok': False, 'err': 'eval_sets/' + bench_id + '.jsonl nahi mila (pehle dalo!)'}
+    items = []
+    try:
+        with open(path, encoding='utf-8') as f:
+            for line in f:
+                line = line.strip()
+                if line and not line.startswith('#'):
+                    try:
+                        items.append(json.loads(line))
+                    except Exception:
+                        pass
+    except Exception as e:
+        return {'ok': False, 'err': 'read fail: ' + str(e)[:80]}
+    if not items:
+        return {'ok': False, 'err': 'eval set khali hai'}
+    items = items[:50]
+    passed = 0
+    detail = []
+    for it in items:
+        q = str(it.get('question', ''))[:600]
+        ans = str(it.get('answer', '')).strip().lower().rstrip('.! ')
+        out = clean_llm(call_llm(
+            'SAWAL: ' + q + '\nSIRF final jawab do (short, no explanation). (' + lang_hint() + ')', 200)) or ''
+        norm = out.strip().lower().rstrip('.! ')
+        ok = bool(ans) and (norm == ans or ans in norm or norm in ans and len(norm) >= 2)
+        passed += bool(ok)
+        detail.append({'id': str(it.get('id', ''))[:40], 'ok': bool(ok)})
+    score = round(100.0 * passed / len(items))
+    state.setdefault('evalResults', {})[bench_id] = {
+        't': now(), 'n': len(items), 'passed': passed, 'score': score,
+        'note': 'EVAL-ONLY held-out (training se ALAG) — PRACTICE score se DUA!'}
+    return {'ok': True, 'bench': bench_id, 'n': len(items), 'passed': passed,
+            'score': score, 'evalOnly': True, 'detail': detail}
 
 
 def weakest_bench(a):
@@ -1485,7 +1561,9 @@ def bench_train(agent_name, bench_id=''):
     r['score'] = min(100, r['score'] + mastery)
     r['mastery'] = mastery
     # store training record (agent ke andar!)
-    a['training'][bid].append({'score': r['score'], 'raw': r['rawScore'], 't': now()})
+    a['training'][bid].append({'score': r['score'], 'raw': r['rawScore'], 't': now(),
+                               'attempt1': r.get('attempt1', False), 'rounds': r.get('criticRounds', 1),
+                               'codeMs': r.get('codeMs', 0)})
     a['training'][bid] = a['training'][bid][-20:]
     a.setdefault('benchBest', {})[bid] = max(
         [a.get('benchBest', {}).get(bid, 0)] + [x['score'] for x in a['training'][bid]])
@@ -1901,7 +1979,7 @@ def agent_list(query='', page=1, per=20):
     for a in agents[start:start + per]:
         bb = a.get('benchBest') or {}
         top2 = sorted(bb.items(), key=lambda x: -x[1])[:2]
-        out.append({'name': a['name'], 'skill': a.get('skill', ''), 'goal': a.get('goal', ''),
+        out.append({'id': a.get('id', ''), 'name': a['name'], 'skill': a.get('skill', ''), 'goal': a.get('goal', ''),
                     'skillName': a.get('skillName', ''), 'entered': a.get('entered', ''),
                     'skillLevel': a.get('skillLevel', 1), 'trainXP': a.get('trainXP', 0),
                     'mood': a.get('mood', 'normal'),
@@ -2001,9 +2079,18 @@ def collect_mission():
 def save_history():
     if not gh_token(): return False
     try:
+        # 🛡️ INVARIANT GUARD — corrupt/empty state KABHI GitHub pe overwrite NAHI!
+        n_ag = len(state['agents'])
+        if n_ag < 1000:
+            log_error('save_history', Exception('GUARD skip: agents=%d < 1000 (corrupt state!)' % n_ag))
+            return False
+        last_ok = int(state['world'].get('lastSnapshotMsgId', 0) or 0)
+        if int(state['msgId']) < last_ok:
+            log_error('save_history', Exception('GUARD skip: msgId %s < saved %s (out-of-order)' % (state['msgId'], last_ok)))
+            return False
         compact_chat()
         snap = {
-            'v': 1, 'savedAt': now(), 'msgId': state['msgId'], 'archiveN': state.get('archiveN', 0),
+            'v': 1, 'schema': SCHEMA_VERSION, 'savedAt': now(), 'msgId': state['msgId'], 'archiveN': state.get('archiveN', 0),
             'agents': state['agents'], 'messages': state['chat'], 'knowledge': state['knowledge'],
             'lessons': state['lessons'], 'world': state['world'], 'actions': state['actions'],
             'dms': state['dms'], 'valueEvents': state['valueEvents'], 'earnBoard': state['earnBoard'],
@@ -2019,7 +2106,9 @@ def save_history():
         body = {'message': 'snapshot [auto-py] ' + now(), 'content': base64.b64encode(json.dumps(snap, default=str).encode()).decode(), 'branch': 'chat-history'}
         if sha: body['sha'] = sha
         r = requests.put(url, json=body, headers={**hdrs, 'Content-Type': 'application/json'}, timeout=30)
-        if r.ok: state['world']['lastSnapshotAt'] = now()
+        if r.ok:
+            state['world']['lastSnapshotAt'] = now()
+            state['world']['lastSnapshotMsgId'] = int(state['msgId'])
         return r.ok
     except Exception as e:
         log_error('save_history', e)

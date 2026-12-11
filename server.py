@@ -103,6 +103,17 @@ def facilitator_call(path, payload, requirements):
     except Exception as e:
         return {'isValid': False, 'invalidReason': str(e)[:80]}
 
+def _x402_audit(path, status, info=None, net=''):
+    """append-only x402 audit trail (tx/status/timestamp) — cap 200"""
+    try:
+        lg = engine.state['world'].setdefault('x402Log', [])
+        info = info or {}
+        lg.append({'t': engine.now(), 'path': str(path)[:70], 'status': status,
+                   'net': str(net)[:30], 'tx': str(info.get('transaction') or info.get('tx') or '')[:44]})
+        engine.state['world']['x402Log'] = lg[-200:]
+    except Exception:
+        pass
+
 def x402_gate(path, price_usd, handler):
     """402 payment gate — verify via facilitator, settle, then serve!"""
     payment = extract_payment(request)
@@ -121,10 +132,12 @@ def x402_gate(path, price_usd, handler):
         if valid:
             settle = facilitator_call('/settle', payment, reqs)
             ok = settle.get('success', settle.get('isValid', False))
+            _x402_audit(path, 'settled' if ok else 'settle_failed', settle, reqs.get('network', ''))
             resp = handler()
             if ok:
                 resp.headers['PAYMENT-RESPONSE'] = base64.b64encode(json.dumps({'success': True, 'transaction': settle.get('transaction'), 'network': reqs['network'], 'payer': settle.get('payer')}, default=str).encode()).decode()
             return resp
+        _x402_audit(path, 'verify_invalid', ver, net)
         # invalid payment → fresh challenge
     body = jsonify({'error': 'Payment Required', 'x402Version': 2, 'accepts': chal['accepts'], 'resource': chal['resource'],
                     'howTo': 'x402 client bhejo (@x402/fetch) — wo khud pay kar dega! facilitator: ' + FACILITATOR})
@@ -1118,6 +1131,16 @@ def health():
                     'engineBoot': bool(booted), 'agents': len(booted),
                     'schema': engine.state['world'].get('schemaVersion')})
 
+# 🔄 DASHBOARD DRIFT CHECK — DASHBOARD_HTML vs dashboard.html (single source of truth!)
+try:
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'dashboard.html'), encoding='utf-8') as _df:
+        DASHBOARD_SYNC = (_df.read() == DASHBOARD_HTML)
+except Exception:
+    DASHBOARD_SYNC = False
+if not DASHBOARD_SYNC:
+    print('⚠️ DASHBOARD DRIFT: DASHBOARD_HTML != dashboard.html — sync karo!')
+
+
 @app.route('/api/stats')
 def stats():
     st = engine.state
@@ -1135,6 +1158,8 @@ def stats():
         'brainInsights': sum(len(a.get('brain', {}).get('insights', [])) for a in st['agents'][:300]),
         'brainKnowledge': sum(len(a.get('brain', {}).get('knowledge', [])) for a in st['agents'][:300]),
         'train': engine.training_stats(),
+        'dashboardSync': DASHBOARD_SYNC,
+        'evalResults': st.get('evalResults', {}),
     })
 
 
@@ -1326,6 +1351,13 @@ def api_bench_train():
     """🏆 Agent train karo — 3-stage verify loop (plan→solve→critic)!"""
     b = (request.get_json(silent=True) or {})
     return jsonify(engine.bench_train(b.get('agent', ''), b.get('bench', '')))
+
+@app.route('/api/benchmarks/eval', methods=['POST'])
+def api_bench_eval():
+    """🔬 EVAL-ONLY held-out run — practice training se 100% ALAG!"""
+    b = request.get_json(silent=True) or {}
+    return jsonify(engine.eval_run(str(b.get('id') or b.get('bench') or '')))
+
 
 @app.route('/api/benchmarks/train-batch', methods=['POST'])
 def api_bench_train_batch():
