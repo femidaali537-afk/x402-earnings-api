@@ -372,6 +372,13 @@ app.post('/api/god', (req, res) => {
 app.get('/api/god-decree', (req, res) => {
   try { res.json({ ok: true, msg: agents.godDecree() }); } catch (e) { res.status(500).json({ error: String(e.message || e) }); }
 });
+app.get('/api/bank', async (req, res) => {
+  // 💰 PAISA → BANK raasta: wallets (live) + deals pipeline + human KYC rails
+  try {
+    const st = await agents.earnStatus();
+    res.json({ ok: true, wallets: st.wallets, deals: (st.deals || []).slice(-10), bank: st.bank, topEarners: st.topEarners });
+  } catch (e) { res.status(500).json({ error: String(e.message || e) }); }
+});
 app.get('/api/reasoning', (req, res) => {
   // 🧠 Reasoning engine: fail-ledger + GVR/ToT status
   try { res.json(agents.reasoningInfo()); } catch (e) { res.status(500).json({ error: String(e.message || e) }); }
