@@ -1026,6 +1026,10 @@ async function treasuryStatus() {
   const now = Date.now();
   if (state.treasuryCache.data && now - state.treasuryCache.t < 1800000) return state.treasuryCache.data;
   const T = state.world.treasury;
+  // 🧬 backfill — snapshot se purana object aaye to naye wallet fields bhar do!
+  if (!T.btcAddr) { T.btcAddr = 'bc1qzpyxetx9ar56g97tq60hl68hek4v3rh57kyc6q'; T.tronAddr = 'TXfSNe3gXiJPuEwbv4u3w89SvqoCgvXToh'; }
+  if (T.btc === undefined) T.btc = 0;
+  if (T.usdtTron === undefined) T.usdtTron = 0;
   const rpc = async (url, body) => {
     try {
       const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'User-Agent': WEB_UA }, body: JSON.stringify(body), signal: AbortSignal.timeout(10000) });
