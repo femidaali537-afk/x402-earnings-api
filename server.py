@@ -1160,6 +1160,8 @@ def stats():
         'train': engine.training_stats(),
         'dashboardSync': DASHBOARD_SYNC,
         'evalResults': st.get('evalResults', {}),
+        'agentActions': (w.get('agentActions') or [])[-8:],
+        'actionsTotal': len(w.get('agentActions') or []),
     })
 
 

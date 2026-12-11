@@ -247,7 +247,94 @@ def say(agent, text, vibe='action'):
                           'vibe': vibe, 'text': _safe(text, 600)})
     if len(state['chat']) > 13000:
         threading.Thread(target=compact_chat, daemon=True).start()
+    # 💪 SAY→DO: agent ne BAAT ki — ab apni baat pe ACTION bhi lo! (hook)
+    try:
+        maybe_act(agent, text, vibe)
+    except Exception:
+        pass
     return text
+
+
+# ══════════════ 💪 SAY → DO — baat ko AMAL me badlo! ══════════════
+_ACT_BUSY = set()       # abhi action chal raha hai (per-agent concurrency limit)
+_ACT_COOL = {}          # per-agent cooldown (sec)
+
+
+def _act_detect(text):
+    """Deterministic intent detect (LLM nahi — fast + free). Returns 'train'|'work'|None"""
+    t = str(text or '').lower()
+    if len(t) < 12 or len(t) > 600:
+        return None
+    has_train = re.search(r'\b(train|practice|drill)\b', t)
+    train_ctx = re.search(r'bench|weak|strong|level|score|\bkar|chalo|let me|tomorrow|today|abhi|roz', t)
+    commit = re.search(r'\bi (will|shall|should|plan to|want to)\b|\blet me\b|\bi.m going to\b|\bneed to\b', t)
+    if has_train and (train_ctx or commit):
+        return 'train'
+    verb = re.search(r'\b(research|verify|check|test|build|write|analy[sz]e|learn|study|improve|fix|explore|run|review|scan|try)\b', t)
+    hindi = re.search(r'(karunga|karungi|karta hoon|karti hoon|seekhunga|koshish)', t)
+    if verb and (commit or hindi):
+        return 'work'
+    return None
+
+
+def maybe_act(agent, text, vibe=''):
+    """Baat pe ACTION dispatch (background thread). Rate-limited + recursion-safe."""
+    try:
+        if vibe in ('sys', 'god', 'action-done'):
+            return False
+        name = agent.get('name') or ''
+        if not name or str(agent.get('aid', '')) == 'god':
+            return False
+        if name in _ACT_BUSY:
+            return False
+        if time.time() - float(_ACT_COOL.get(name, 0)) < 240:    # 4 min cooldown / agent
+            return False
+        w = state['world']
+        cut = time.time() - 600
+        recent = [x for x in (w.get('agentActions') or []) if str(x.get('t', '')) >= time.strftime('%Y-%m-%dT%H:%M', time.localtime(cut))]
+        if len(recent) >= 12:                                     # global cap 12 / 10 min
+            return False
+        act = _act_detect(text)
+        if not act:
+            return False
+        _ACT_COOL[name] = time.time()
+        _ACT_BUSY.add(name)
+        threading.Thread(target=_run_act, args=(agent, act, str(text)[:200], vibe), daemon=True).start()
+        return True
+    except Exception:
+        return False
+
+
+def _run_act(agent, act, words, vibe):
+    """Action execute + LEDGER + chat me VISIBLE follow-up (✅/❌) — say-do loop closed!"""
+    name = agent.get('name', '?')
+    ok = False
+    detail = ''
+    try:
+        if act == 'train':
+            r = bench_train(name, '') or {}
+            ok = bool(r.get('ok'))
+            detail = ('train ' + str(r.get('bench', '')) + ' → ' + str(r.get('score', '?')) + '/100') if ok else str(r.get('err', 'fail'))[:80]
+        elif act == 'work':
+            r = agent_work(name, 'APNE baato ko ACTION me badlo (khud kaha tha): ' + words) or {}
+            ok = bool(r.get('ok'))
+            detail = ('work done, score ' + str(r.get('score', '?'))) if ok else str(r.get('err', 'fail'))[:80]
+        else:
+            detail = 'unknown action'
+    except Exception as e:
+        detail = str(e)[:80]
+    finally:
+        _ACT_BUSY.discard(name)
+    try:
+        lg = state['world'].setdefault('agentActions', [])
+        lg.append({'t': now(), 'agent': name, 'action': act, 'ok': ok, 'detail': detail[:120]})
+        state['world']['agentActions'] = lg[-200:]
+    except Exception:
+        pass
+    if ok:
+        say(agent, '✅ ACTION DONE — ' + detail + ' | Meri baat: "' + words[:80] + '" — bol diya, kar diya! 💪', 'action-done')
+    else:
+        say(agent, '❌ ACTION FAIL — ' + detail + ' | (Baat kar di tha, aaj nahi hua — sach hamesha!) 🙏', 'action-done')
 
 # ══════════════ LLM — solo (dedicated) + router (39 providers!) ══════════════
 PROVIDERS = [
