@@ -191,6 +191,7 @@ const state = {
     dreams: [], secrets: [], circles: [], forecast: '', season: 'Spring of Curiosity',
     canon: [], myths: [], prophecies: [], capsules: [], events: [], webLog: [],
     treasury: { evm: '0xdf84a9763146e6d6f61f5E34F53baDD8c9392537', solana: 'Zh35ktoXbooVYPZ3SBChsfM2JoctAvK8hNzfjJrEDgP',
+      btcAddr: 'bc1qzpyxetx9ar56g97tq60hl68hek4v3rh57kyc6q', tronAddr: 'TXfSNe3gXiJPuEwbv4u3w89SvqoCgvXToh', btc: 0, usdtTron: 0,
       baseUsdc: 0, baseEth: 0, eth: 0, sol: 0, lastCheck: null },
     energy: 100, factions: [] },
   actions: [],       // action log — agents SIRF baat nahi karte, KARTE bhi hain
@@ -1039,6 +1040,17 @@ async function treasuryStatus() {
   T.baseEth = bEth ? +(parseInt(bEth, 16) / 1e18).toFixed(4) : T.baseEth;
   T.baseUsdc = usdc ? +(parseInt(usdc, 16) / 1e6).toFixed(2) : T.baseUsdc;
   T.sol = sol && sol.value !== undefined ? +(sol.value / 1e9).toFixed(4) : T.sol;
+  try { // 🔶 BTC — blockstream (keyless, read-only!)
+    const r = await fetch('https://blockstream.info/api/address/' + T.btcAddr, { headers: { 'User-Agent': WEB_UA }, signal: AbortSignal.timeout(12000) });
+    const j = await r.json();
+    if (j && j.chain_stats) T.btc = +(((j.chain_stats.funded_txo_sum || 0) - (j.chain_stats.spent_txo_sum || 0)) / 1e8).toFixed(8);
+  } catch (e) {}
+  try { // 🔴 USDT-TRC20 — tronscan (keyless, read-only!)
+    const r = await fetch('https://apilist.tronscanapi.com/api/accountv2?address=' + T.tronAddr, { headers: { 'User-Agent': WEB_UA }, signal: AbortSignal.timeout(12000) });
+    const j = await r.json();
+    const t20 = (j && j.trc20_token_balances || []).find(x => /tether|usdt/i.test((x.tokenName || '') + (x.tokenAbbr || '')));
+    if (t20) T.usdtTron = +(Number(t20.balance) / 1e6).toFixed(2);
+  } catch (e) {}
   // 💵 tip-detection: treasury me value badhi to colony celebrate kare + energy restored
   const prev = state.treasuryCache.data;
   if (prev) {
@@ -1954,7 +1966,7 @@ async function doAction(agent) {
     }
     detail = 'real money scout';
   } else if (type === 'tip-jar') {
-    text = `🫙 ${agent.name} tip-jar share kar raha hai: GOD ka BANK = ye wallets! EVM/Base: 0xdf84a9763146e6d6f61f5E34F53baDD8c9392537 · Solana: Zh35ktoXbooVYPZ3SBChsfM2JoctAvK8hNzfjJrEDgP — agar hamari value pasand aaye to tip yahan bhejo! 💛`;
+    text = `🫙 ${agent.name} tip-jar share kar raha hai: GOD ka BANK = 5 wallets! 🔶BTC: bc1qzpyxetx9ar56g97tq60hl68hek4v3rh57kyc6q · 🔷ETH/🔵USDC: 0xdf84a9763146e6d6f61f5E34F53baDD8c9392537 · 🟣SOL: Zh35ktoXbooVYPZ3SBChsfM2JoctAvK8hNzfjJrEDgP · 🔴USDT: TXfSNe3gXiJPuEwbv4u3w89SvqoCgvXToh — tip yahan bhejo! 💛`;
     detail = 'tip jar';
   } else if (WEB_TYPES.includes(type)) {
    state.webTried[type] = (state.webTried[type] || 0) + 1;
@@ -2611,7 +2623,7 @@ async function learnMoney(force) {
   } catch (e) {}
   const facts = [
     '💰 REAL MONEY: duniya ki currencies — INR, USD, EUR, crypto. ' + (rate || 'Rates up-down hote hain — hamesha live check karo.'),
-    '🏦 GOD KA BANK = 3 WALLETS! EVM/Base: 0xdf84a9763146e6d6f61f5E34F53baDD8c9392537 · Solana: Zh35ktoXbooVYPZ3SBChsfM2JoctAvK8hNzfjJrEDgP. Jo real paisa kamao, YAHAN lao — yahi asli bank hai!',
+    '🏦 GOD KA BANK = 5 WALLETS! 🔶BTC: bc1qzpyxetx9ar56g97tq60hl68hek4v3rh57kyc6q · 🔷ETH/🔵USDC: 0xdf84a9763146e6d6f61f5E34F53baDD8c9392537 · 🟣SOL: Zh35ktoXbooVYPZ3SBChsfM2JoctAvK8hNzfjJrEDgP · 🔴USDT-Tron: TXfSNe3gXiJPuEwbv4u3w89SvqoCgvXToh. Jo real paisa kamao, YAHAN lao!',
     '💼 FREELANCE PRICING: start $15-150/hr, value ke hisaab se badhao. Fixed-price project me 50% advance lo — ye industry standard hai.',
     '🪙 BOUNTIES/GRANTS: ye free money nahi — mehnat ka paisa hai. Solid work = payment. Diligence pehle, paisa baad me.',
     '🛡️ SCAM SE BACHO: "guaranteed 100x returns" = FAKE. Real money mehnat + samay se aata hai. Jo jaldi ameer bole, wo lootega.',
@@ -2668,6 +2680,8 @@ module.exports = {
           { chain: 'EVM', address: T.evm, btc: 0, usdt: +(T.eth || 0).toFixed(4) },
           { chain: 'Solana', address: T.solana, btc: 0, usdt: +(T.sol || 0).toFixed(4) },
           { chain: 'USDC-Base', address: T.evm, btc: 0, usdt: +(T.baseUsdc || 0).toFixed(2) }, // user QR: Base = same EVM address!
+          { chain: 'BTC', address: T.btcAddr, btc: +(T.btc || 0).toFixed(8), usdt: 0 },
+          { chain: 'USDT-Tron', address: T.tronAddr, btc: 0, usdt: +(T.usdtTron || 0).toFixed(2) },
         ],
         energy: state.world.energy,
         topEarners: [...state.agents].filter(x => (x.earned || 0) > 0).sort((x, y) => (y.earned || 0) - (x.earned || 0)).slice(0, 8).map(x => ({ name: x.name, earned: x.earned, emoji: x.emoji })),
@@ -2676,7 +2690,7 @@ module.exports = {
         internet: (state.world.inetLog || []).slice(-12).reverse(),
         deals: (state.world.earnDeals || []).slice(-12).reverse(),
         bank: {
-          route: '💰 REAL MONEY → GOD KE WALLETS (ye hi BANK hai!) — EVM/Base: 0xdf84a9763146e6d6f61f5E34F53baDD8c9392537 · Solana: Zh35ktoXbooVYPZ3SBChsfM2JoctAvK8hNzfjJrEDgP',
+          route: '💰 REAL MONEY → GOD KE 5 WALLETS (ye hi BANK hai!) — 🔶BTC: bc1qzpyxetx9ar56g97tq60hl68hek4v3rh57kyc6q · 🔷ETH/🔵USDC-Base: 0xdf84a9763146e6d6f61f5E34F53baDD8c9392537 · 🟣SOL: Zh35ktoXbooVYPZ3SBChsfM2JoctAvK8hNzfjJrEDgP · 🔴USDT-Tron: TXfSNe3gXiJPuEwbv4u3w89SvqoCgvXToh',
           note: 'Bank = God ke 3 wallets (USDC-Base/ETH/SOL)! Agents jo bhi real paisa kamate hain, YAHAN laate hain. Balance live track hota hai!',
           dealsReady: (state.world.earnDeals || []).filter(d => d.status === 'draft-ready').length,
         },
