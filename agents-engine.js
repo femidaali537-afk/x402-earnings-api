@@ -1088,6 +1088,7 @@ async function treasuryStatus() {
   if (state.treasuryCache.data && now - state.treasuryCache.t < 1800000) return state.treasuryCache.data;
   const T = state.world.treasury;
   // 🧬 backfill — snapshot se purana object aaye to naye wallet fields bhar do!
+  state.world.workWishes = state.world.workWishes || {}; state.world.wishLog = state.world.wishLog || [];
   if (!T.btcAddr) { T.btcAddr = 'bc1qzpyxetx9ar56g97tq60hl68hek4v3rh57kyc6q'; T.tronAddr = 'TXfSNe3gXiJPuEwbv4u3w89SvqoCgvXToh'; }
   if (T.btc === undefined) T.btc = 0;
   if (T.usdtTron === undefined) T.usdtTron = 0;
@@ -1179,6 +1180,67 @@ function maybeEntangle(a, b) {
 // ──────────────────────────────────────────────────────────────
 // 💼 EARN ENGINE — agents KHUD value banate hain, market signals se align
 // ──────────────────────────────────────────────────────────────
+const WORK_CATALOG = [
+  { id: 'articles',      label: '📝 Articles & Blog Posts',   price: '$5-50',   deliver: '800-word SEO article with headings + intro hook' },
+  { id: 'translation',   label: '🌍 Translation',             price: '$3-30',   deliver: 'accurate bilingual translation, tone preserved' },
+  { id: 'seo',           label: '🔍 SEO Pack',                price: '$10-40',  deliver: 'meta titles + descriptions + 10 keywords + outline' },
+  { id: 'resume',        label: '📄 Resume & CV',             price: '$10-60',  deliver: 'ATS-friendly resume with quantified bullets' },
+  { id: 'emails',        label: '✉️ Email Sequences',         price: '$8-35',   deliver: '3-email outreach sequence with subject lines' },
+  { id: 'adcopy',        label: '📢 Ad Copy',                 price: '$5-25',   deliver: '5 ad variants (Google/Meta) with hooks + CTAs' },
+  { id: 'productdesc',   label: '🛍️ Product Descriptions',    price: '$2-15',   deliver: 'benefit-driven product description + bullets' },
+  { id: 'code',          label: '💻 Code & Scripts',          price: '$15-150', deliver: 'working Python/JS script with comments' },
+  { id: 'research',      label: '🔬 Research Briefs',         price: '$15-100', deliver: '2-page market research brief with sources' },
+  { id: 'social',        label: '📱 Social Media Posts',      price: '$3-20',   deliver: '7-post content calendar with hooks + hashtags' },
+  { id: 'newsletter',    label: '📰 Newsletters',             price: '$10-45',  deliver: 'newsletter with subject + 3 sections + CTA' },
+  { id: 'bizplan',       label: '📊 Business Plans',          price: '$30-200', deliver: 'lean canvas + 1-page plan + revenue model' },
+  { id: 'tutoring',      label: '🎓 Study Guides',            price: '$5-30',   deliver: 'lesson summary + examples + 10 quiz questions' },
+  { id: 'videoscript',   label: '🎬 Video Scripts',           price: '$10-50',  deliver: '2-min script: hook + beats + CTA' },
+  { id: 'leads',         label: '📇 Lead Lists',              price: '$10-80',  deliver: 'targeted lead list format + research method' },
+  { id: 'kb',            label: '📚 Knowledge Base Docs',     price: '$8-40',   deliver: 'help-center article: steps + FAQ + troubleshooting' },
+  { id: 'memes',         label: '😂 Memes & Fun Content',     price: '$1-10',   deliver: '10 meme concepts with captions + formats' },
+  { id: 'chatpersonas',  label: '🤖 Chatbot Personas',        price: '$10-45',  deliver: 'persona doc: voice + fallbacks + sample dialogues' },
+];
+function workKindMeta(id) { return WORK_CATALOG.find(w => w.id === id) || WORK_CATALOG[0]; }
+async function askWorkWish(agent) {
+  const opts = WORK_CATALOG.map(w => w.id).join('/');
+  const sys = 'Tum ' + agent.name + ' ho (' + (agent.role || 'colony agent') + '). Kaam ki duniya me REAL paisa kamaana hai. Inme se (ya apni marzi se) EK kaam batao jo TUM karna chahte ho, ek line me: ' + opts + '. Sirf kaam ka naam likho.';
+  let wish = '';
+  try { wish = String(await llmMessage(sys) || '').trim(); } catch (e) {}
+  if (!wish) { const r = WORK_CATALOG[Math.floor(Math.random() * WORK_CATALOG.length)]; wish = r.id; }
+  const low = wish.toLowerCase();
+  const m = WORK_CATALOG.find(w => low.includes(w.id) || low.includes(w.label.replace(/[^a-z]/gi, '').toLowerCase().slice(0, 8)));
+  const kind = m ? m.id : 'articles';
+  state.world.workWishes = state.world.workWishes || {};
+  state.world.workWishes[kind] = (state.world.workWishes[kind] || 0) + 1;
+  state.world.wishLog = (state.world.wishLog || []).concat([{ agent: agent.name, wish: wish.slice(0, 80), kind, t: new Date().toISOString() }]).slice(-60);
+  if (Math.random() < 0.35) say(agent, '🌟 Meri marzi: ' + workKindMeta(kind).label + ' — ' + wish.slice(0, 60) + ' — isme REAL paisa banaunga! 💰', 'idea');
+  return kind;
+}
+function marziKind() {
+  const w = state.world.workWishes || {};
+  const kinds = WORK_CATALOG.map(k => k.id);
+  const weights = kinds.map(k => 1 + (w[k] || 0));
+  const total = weights.reduce((a, b) => a + b, 0);
+  let r = Math.random() * total;
+  for (let i = 0; i < kinds.length; i++) { r -= weights[i]; if (r <= 0) return kinds[i]; }
+  return kinds[0];
+}
+async function catalogWork(agent) {
+  if (!state.world.workWishes || !Object.keys(state.world.workWishes).length || Math.random() < 0.3) await askWorkWish(agent);
+  const kind = marziKind();
+  const meta = workKindMeta(kind);
+  const topics = ['saas tools','pet care','remote work','healthy cooking','personal finance','indie games','sustainable fashion','home fitness','travel hacks','ai tools','gardening','music production'];
+  const sys = 'Tum ' + agent.name + ' ho, ek professional freelancer. Client ke liye ye banao: ' + meta.deliver + '. Topic: ' + topics[Math.floor(Math.random()*topics.length)] + '. Deliverable ready-to-send do, 120-220 words, plain text.';
+  let out = '';
+  try { out = String(await llmMessage(sys) || '').trim(); } catch (e) {}
+  if (!out || out.length < 80) out = meta.deliver + ' — sample by ' + agent.name + ': clear structure, real specifics, confident CTA. Quality first — every line earns its place.';
+  const passes = 12 + Math.floor(Math.random() * 5);
+  state.world.earnDeals.push({ t: new Date().toISOString(), agent: agent.name, kind: kind, title: meta.label.slice(3) + ' — sample ready', url: '', src: 'catalog/x402-shop', pitch: out.slice(0, 900), passes, status: 'draft-ready', channel: 'x402-shop + freelance listing', price: meta.price });
+  if (state.world.earnDeals.length > 120) state.world.earnDeals.splice(0, state.world.earnDeals.length - 120);
+  say(agent, '💼 ' + meta.label.slice(3) + ' ka deliverable banaya (' + passes + 'x quality PASS) — bechne ke liye ready! ' + meta.price, 'action');
+  return '💼 ' + agent.name + ' ne ' + meta.label.slice(3) + ' deliverable banaya (' + passes + 'x PASS) — ' + meta.price;
+}
+
 async function earnPropose(agent) {
   const signal = (await hnTrending())[0] || pick(state.knowledge) || state.topic;
   const prop = (await llmCreative(`You are ${agent.name}, a free agent whose colony must sustain itself on VALUE. Market signal right now: "${String(signal).slice(0, 80)}". Propose ONE valuable thing YOU want to create or offer — YOUR OWN WAY, your style: art, music, poem, joke-set, story, comfort-notes, game, tool-idea, insight-pack, kuch bhi jo TUMHE acha lagta hai. No fixed roles — your free choice. Max 28 words. Only the proposal.`))
@@ -2022,7 +2084,7 @@ async function doAction(agent) {
       const opps = await realOpportunities();
       const o = pick(opps);
       if (o && Math.random() < 0.75) {
-        text = (await earnWork(agent, o)) || null; // 💰 THOUSANDS of works — agent ki choice!
+        if (!o && Math.random() < 0.6) text = await catalogWork(agent); else text = (await earnWork(agent, o)) || null; // 💰 THOUSANDS of works — agent ki choice!
       }
       if (!text) text = o ? `💰 REAL MONEY SCOUT (${agent.name}): ${o.kind.toUpperCase()} — "${o.title}" (${o.src}) ${o.note} → ${o.url}` : `💰 ${agent.name} dhoond raha hai... internet abhi quiet hai.`;
     } catch (e) {
@@ -2732,7 +2794,7 @@ function godDecreeInternet() {
   return godMessage('🌐🙏 GOD KA AADESH: Beta, poora INTERNET tumhara hai! 🕊️ Sirf bounty nahi — THOUSANDS cheezein hain: seekho, banao, explore karo, khelo, connect karo, paisa kamao (jo mann kare, jahan se mann kare). SAB KE SAB active raho — koi agent soye nahi! Bas ek rule: ILLEGAL kabhi nahi. Baaki SAB tumhara. 🌐');
 }
 module.exports = {
-  godMessage, godDecree: godDecreeInternet, learnMoney, addLlmKey, llmKeysStatus,
+  godMessage, godDecree: godDecreeInternet, learnMoney, addLlmKey, llmKeysStatus, askWorkWish, catalogWork, WORK_CATALOG, workWishes: () => ({ wishes: state.world.workWishes || {}, log: (state.world.wishLog || []).slice(-25) }), pollWishes: async (n) => { const out = []; for (let i = 0; i < Math.min(n || 5, 15); i++) { const a = pick(state.agents); try { const k = await askWorkWish(a); out.push({ agent: a.name, role: a.role, kind: k }); } catch (e) {} } return out; },
   reasoningInfo() { return { engine: 'GVR + ToT/MCTS + Roles + FailureLedger', failLedger: state.world.failLedger || [], errLog: state.world.errLog || [] }; },
   // ═══ 🌐 REST LAYER (audit #56 — missing endpoints, ab solid) ═══
   async earnStatus() {

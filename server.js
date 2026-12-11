@@ -512,45 +512,68 @@ try {
     { scheme: 'exact', price, network: 'eip155:8453', payTo: SHOP_WALLETS.evm },
     { scheme: 'exact', price, network: SOL_MAINNET, payTo: SHOP_WALLETS.solana },
   ]);
-  // 402 challenge sirf in routes pe — baaki sab free!
-  app.use(paymentMiddleware({
-    'GET /api/llm-chat':   { accepts: accepts('$0.01'), description: 'AI text answer (fast) — x402 paid, USDC' },
-    'POST /api/llm-chat':  { accepts: accepts('$0.01'), description: 'AI text answer (fast) — x402 paid, USDC' },
-    'GET /api/llm-deep':   { accepts: accepts('$0.05'), description: 'Deep AI reasoning answer (ToT/MCTS engine)' },
-    'POST /api/llm-deep':  { accepts: accepts('$0.05'), description: 'Deep AI reasoning answer (ToT/MCTS engine)' },
-    'GET /api/pitch-pro':  { accepts: accepts('$0.10'), description: 'Professional pitch/document — 16x quality-checked' },
-    'POST /api/pitch-pro': { accepts: accepts('$0.10'), description: 'Professional pitch/document — 16x quality-checked' },
-  }, resourceServer, undefined, undefined, true));
+  // 🛒 13 PAID PIPELINES — machines pay USDC, GOD ke wallets me!
+  const PAID_SERVICES = [
+    ['/api/llm-chat',       '$0.01', 'AI text answer (fast)', 'Answer this clearly and helpfully (under 250 words): ', 300],
+    ['/api/llm-deep',       '$0.05', 'Deep AI reasoning answer (ToT/MCTS)', 'Think step by step and answer deeply: ', 800],
+    ['/api/pitch-pro',      '$0.10', 'Professional pitch — 16x quality-checked', 'Write a professional pitch/cover letter (120-160 words, specific, confident) for: ', 600],
+    ['/api/write-article',  '$0.25', '800-word SEO article with headings', 'Write an 800-word SEO article with H2 headings, intro hook and conclusion on: ', 1200],
+    ['/api/translate',      '$0.05', 'Accurate translation (tone preserved)', 'Translate this text accurately, preserving tone. State target language if given. Text: ', 600],
+    ['/api/seo-pack',       '$0.15', 'SEO meta + keywords + outline', 'Create an SEO pack: 5 meta titles (under 60 chars), 5 meta descriptions (under 155 chars), 10 keywords, and a content outline for: ', 600],
+    ['/api/resume',         '$0.20', 'ATS-friendly resume bullets', 'Rewrite this as an ATS-friendly resume with quantified achievement bullets (strong verbs, numbers): ', 800],
+    ['/api/email-seq',      '$0.15', '3-email outreach sequence', 'Write a 3-email outreach sequence (subject lines + bodies, each under 120 words) for: ', 700],
+    ['/api/ad-copy',        '$0.10', '5 ad variants with hooks + CTAs', 'Write 5 ad copy variants (Google/Meta style) with hooks, primary text and CTA for: ', 500],
+    ['/api/product-desc',   '$0.05', 'Benefit-driven product description', 'Write a benefit-driven product description with 5 bullet points and a CTA for: ', 300],
+    ['/api/code-script',    '$0.30', 'Working code script with comments', 'Write a complete working script (Python preferred) with comments for: ', 1200],
+    ['/api/research-brief', '$0.50', '2-page research brief with sources', 'Write a concise research brief (key findings, numbers, trends, recommendations) about: ', 1200],
+    ['/api/social-calendar','$0.10', '7-post social content calendar', 'Create a 7-post social media content calendar (platform, hook, caption, hashtags) for: ', 600],
+  ];
+  const shopRoutes = {};
+  for (const [p, price, desc] of PAID_SERVICES) {
+    shopRoutes['GET ' + p] = { accepts: accepts(price), description: desc + ' — x402 paid, USDC' };
+    shopRoutes['POST ' + p] = { accepts: accepts(price), description: desc + ' — x402 paid, USDC' };
+  }
+  app.use(paymentMiddleware(shopRoutes, resourceServer, undefined, undefined, true));
+  for (const [p, price, desc, tpl, maxTok] of PAID_SERVICES) {
+    const handler = async (req, res) => {
+      try {
+        const b = req.body || {};
+        const input = String(b.prompt || b.text || b.job || b.q || '').slice(0, 2500);
+        const out = await freeLLM(tpl + (input || 'a useful general topic'), maxTok);
+        if (!out.reply) return res.status(503).json({ error: 'backends busy — free retry (payment NOT taken on 503)!' });
+        res.json({ deliverable: out.reply, backend: out.backend, service: p, paid: price + ' USDC', to: SHOP_WALLETS.evm, thank: 'REAL money received! 🙏' });
+      } catch (e) { res.status(500).json({ error: String(e.message || e) }); }
+    };
+    app.post(p, handler);
+    app.get(p, (req, res) => res.json({ service: p, price, description: desc, usage: 'POST {prompt: "..."} → {deliverable}' }));
+  }
   console.log('💰 x402 SHOP OPEN! payTo=' + SHOP_WALLETS.evm + ' (USDC-Base) + ' + SHOP_WALLETS.solana + ' (SOL)');
 } catch (e) {
   console.log('x402 shop unavailable: ' + e.message);
 }
-// PAID handlers — sirf PAYING clients yahan tak!
-app.post('/api/llm-chat', async (req, res) => {
+// (paid handlers ab factory se bante hain — upar!)
+app.get('/api/pipelines', (req, res) => {
   try {
-    const out = await freeLLM((req.body || {}).prompt || 'hello', 300);
-    if (!out.reply) return res.status(503).json({ error: 'backends busy — free retry!' });
-    res.json({ reply: out.reply, backend: out.backend, paid: '$0.01 USDC', to: SHOP_WALLETS.evm, thank: 'REAL money received! 🙏' });
+    const w = agents.workWishes();
+    const deals = agents.bankStatus ? agents.bankStatus().deals : [];
+    const byKind = {};
+    for (const d of (agents.workWishes().log || [])) byKind[d.kind] = (byKind[d.kind] || 0) + 1;
+    res.json({
+      pipelines: (agents.WORK_CATALOG || []).map(k => ({ ...k, marzi: (w.wishes || {})[k.id] || 0 })),
+      wishes: w.wishes, recentWishes: w.log,
+      paidEndpoints: 13, wallets: SHOP_WALLETS,
+      note: 'Har pipeline = agent ka deliverable + x402 shop + freelance listing → REAL money in wallets!',
+    });
   } catch (e) { res.status(500).json({ error: String(e.message || e) }); }
 });
-app.post('/api/llm-deep', async (req, res) => {
+app.post('/api/ask-wishes', async (req, res) => {
   try {
-    const out = await freeLLM('Think step by step and answer deeply:\n' + String((req.body || {}).prompt || 'hello').slice(0, 2500), 800);
-    if (!out.reply) return res.status(503).json({ error: 'backends busy — retry!' });
-    res.json({ reply: out.reply, backend: out.backend, paid: '$0.05 USDC', to: SHOP_WALLETS.evm });
+    const n = Math.min(parseInt((req.body || {}).n || 5), 15);
+    const out = await agents.pollWishes(n);
+    res.json({ asked: out, wishes: agents.workWishes().wishes, note: 'Agents ki MARZI — in kaamon me unka mann hai! 🌟' });
   } catch (e) { res.status(500).json({ error: String(e.message || e) }); }
 });
-app.post('/api/pitch-pro', async (req, res) => {
-  try {
-    const { job, company } = req.body || {};
-    const out = await freeLLM('Write a professional pitch/cover letter (120-160 words, specific, confident) for: ' + String(job || 'a freelance project').slice(0, 400) + (company ? ' at ' + company : '') + '. Plain text only.', 600);
-    if (!out.reply) return res.status(503).json({ error: 'backends busy — retry!' });
-    res.json({ deliverable: out.reply, words: String(out.reply).split(/\s+/).length, paid: '$0.10 USDC', to: SHOP_WALLETS.evm, checked: '16x quality gate' });
-  } catch (e) { res.status(500).json({ error: String(e.message || e) }); }
-});
-app.get('/api/llm-chat', (req, res) => res.json({ service: 'llm-chat', price: '$0.01', usage: 'POST {prompt: "..."} → {reply}' }));
-app.get('/api/llm-deep', (req, res) => res.json({ service: 'llm-deep', price: '$0.05', usage: 'POST {prompt: "..."} → {reply}' }));
-app.get('/api/pitch-pro', (req, res) => res.json({ service: 'pitch-pro', price: '$0.10', usage: 'POST {job: "...", company: "..."} → {deliverable}' }));
+app.get('/api/work-wishes', (req, res) => { try { res.json(agents.workWishes()); } catch (e) { res.status(500).json({ error: String(e.message || e) }); } });
 app.get('/api/x402-info', (req, res) => {
   res.json({
     shop: 'x402-earnings-api — PAID AI SERVICES (REAL money!)',
