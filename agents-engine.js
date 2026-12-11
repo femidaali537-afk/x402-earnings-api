@@ -1278,7 +1278,10 @@ async function studyCourse(agent) {
 async function thinkAndPlan(agent) {
   const sys = 'Tum ' + agent.name + ' ho, ek independent thinker with full freewill. Online paisa kamane ke liye TUMHARA APNA plan kya hai? Koi list nahi hai, koi menu nahi — jo bhi TUM sochte ho, apne dimag se batao. Ek do line me apna faisla/sapna/idea bolo (jo bhi mann me aaye — bilkul free!).';
   let out = '';
-  try { out = String(await soloLLM(sys, 150) || '').trim(); } catch (e) {}
+  for (let att = 0; att < 2 && !out; att++) {
+    try { out = String(await soloLLM(sys, 150) || '').trim(); } catch (e) {}
+    if (!out) await new Promise(r => setTimeout(r, 2500));
+  }
   if (!out) out = 'Soch raha hoon... apna raasta khud banaunga! 🌟';
   state.world.dreams = state.world.dreams || [];
   state.world.dreams.push({ agent: agent.name, dream: out.slice(0, 200), t: new Date().toISOString() });
@@ -1360,11 +1363,13 @@ async function takeCourse(agent) {
 // 🕊️ FULL FREEWILL CYCLE — agent KHUD decide karta hai! KOI force nahi!
 async function freewillCycle(agent) {
   const roll = Math.random();
-  if (roll < 0.25) return await studyCourse(agent);    // 🎓 padho (education!)
-  if (roll < 0.40) return await takeCourse(agent);     // 📚 external seekho!
-  if (roll < 0.60) return await thinkAndPlan(agent);   // 💭 apna socho!
-  if (roll < 0.85) return await ownWork(agent);        // 💼 apne plan pe kaam!
-  return await discoverWork(agent);                    // 🔍 explore karo!
+  if (roll < 0.22) return await studyCourse(agent);    // 🎓 padho (education!)
+  if (roll < 0.36) return await takeCourse(agent);     // 📚 external seekho!
+  if (roll < 0.56) return await thinkAndPlan(agent);   // 💭 apna socho!
+  if (roll < 0.80) return await ownWork(agent);        // 💼 apne plan pe kaam!
+  if (roll < 0.92) return await discoverWork(agent);   // 🔍 explore karo!
+  // 🎲 8% — agent dekhna chahe REAL duniya ke opportunities (sirf EK option!)
+  return null;
 }
 
 async function earnPropose(agent) {
@@ -2210,7 +2215,7 @@ async function doAction(agent) {
       const opps = await realOpportunities();
       const o = pick(opps);
       if (o && Math.random() < 0.75) {
-        if (!o) text = (await freewillCycle(agent)) || null; else text = (await earnWork(agent, o)) || null; // 💰 THOUSANDS of works — agent ki choice!
+        text = (await freewillCycle(agent)) || (o ? (await earnWork(agent, o)) : null); // 💰 THOUSANDS of works — agent ki choice!
       }
       if (!text) text = o ? `💰 REAL MONEY SCOUT (${agent.name}): ${o.kind.toUpperCase()} — "${o.title}" (${o.src}) ${o.note} → ${o.url}` : `💰 ${agent.name} dhoond raha hai... internet abhi quiet hai.`;
     } catch (e) {
