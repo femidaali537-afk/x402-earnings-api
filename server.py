@@ -9,7 +9,12 @@ import requests as http
 import engine
 
 app = Flask(__name__)
-engine.start()
+# 🚀 BACKGROUND BOOT — Flask turant khule (Render health check pass!), colony peeche load!
+import threading as _th
+def _boot():
+    try: engine.start()
+    except Exception as _e: print('boot error:', _e)
+_th.Thread(target=_boot, daemon=True).start()
 
 PORT = int(os.environ.get('PORT', 7860))
 START = time.time()
