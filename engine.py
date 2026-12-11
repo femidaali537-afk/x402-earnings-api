@@ -11,6 +11,7 @@ import requests
 state = {
     'chat': [], 'agents': [], 'msgId': 0, 'archiveN': 0,
     'knowledge': [], 'lessons': [], 'dms': {}, 'valueEvents': [], 'earnBoard': [],
+    'benchmarks': [], 'trainingStats': {},
     'world': {
         'treasury': {
             'evm': '0xdf84a9763146e6d6f61f5E34F53baDD8c9392537',
@@ -834,7 +835,7 @@ def load_history():
         r = requests.get(HISTORY_RAW, timeout=25)
         if r.status_code == 200:
             d = r.json()
-            for k in ('agents', 'knowledge', 'lessons', 'world', 'actions', 'dms', 'valueEvents', 'earnBoard'):
+            for k in ('agents', 'knowledge', 'lessons', 'world', 'actions', 'dms', 'valueEvents', 'earnBoard', 'benchmarks', 'trainingStats'):
                 if d.get(k) is not None:
                     if isinstance(d[k], dict) and isinstance(state.get(k), dict):
                         state[k].update(d[k])
@@ -1555,9 +1556,12 @@ def bench_leaderboard():
 
 def agent_smart_answer(agent, question, personality=True):
     """ARENA-STYLE: SOCHO → zarurat ho toh TERMINAL/BROWSER chalao → JAWAB!"""
+    # caller STRING name bhej sakta hai ya dict — dono handle!
+    if isinstance(agent, str):
+        agent = agent_by_name(agent) or {'name': agent, 'vibe': 'explorer', 'traits': [], 'persona': {}}
     # Stage 1: kya research chahiye? (quick decide — command ya NO!)
     need = call_llm(
-        f"Tum {agent['name']} ho. Sawaal: [{str(question)[:200]}]. "
+        f"Tum {agent.get('name', 'agent')} ho. Sawaal: [{str(question)[:200]}]. "
         f"Kya iska JAWAB DENE KE LIYE terminal/browser research chahiye? "
         f"Agar HAAN toh sirf EK command likho (jaise: date | echo <text> | grep <q> | "
         f"find <q> | browse https://... ). Agar NAHI toh sirf NO. ({lang_hint()})",
@@ -1566,7 +1570,7 @@ def agent_smart_answer(agent, question, personality=True):
     ctx = ''
     if need and 'kaam karunga' not in need and len(need) < 150 and not need.upper().startswith('NO'):
         try:
-            out = term_exec(agent['name'], need[:200])
+            out = term_exec(agent.get('name', 'agent'), need[:200])
             ctx = f"\nTUNE COMMAND CHALAYI: {need[:80]} → OUTPUT: {str(out)[:300]}"
         except Exception:
             pass
@@ -1887,45 +1891,6 @@ def collect_mission():
     nudge_to('all', 'all', f'🙏🏆 GOD ka MISSION COMPLETE! {len(contribs)} agents ne milkar final result banaya! 🤝')
     return {'ok': True, 'finalResult': result, 'contributions': len(contribs)}
 
-
-def god_decree(text):
-    state['msgId'] += 1
-    state['chat'].append({'id': state['msgId'], 't': now(), 'agent': '🌀 GOD', 'aid': 'god', 'color': '#ffd700', 'vibe': 'god', 'text': '🙏 ' + str(text)[:500]})
-    return True
-
-# ══════════════ CHAT ARCHIVES — history NEVER lost! (gzip → GitHub!) ══════════════
-SNAP_REPO = 'femidaali537-afk/x402-earnings-api'
-HISTORY_RAW = 'https://raw.githubusercontent.com/' + SNAP_REPO + '/chat-history/chat-history.json'
-
-def gh_token():
-    return os.environ.get('GH_MODELS_TOKEN') or os.environ.get('GH_AGENT_TOKEN') or ''
-
-def put_archive_file(name, data):
-    try:
-        token = gh_token()
-        if not token: return False
-        url = 'https://api.github.com/repos/' + SNAP_REPO + '/contents/' + name
-        hdrs = {'Authorization': 'Bearer ' + token, 'User-Agent': 'x402-snap', 'Accept': 'application/vnd.github+json'}
-        sha = None
-        try:
-            fr = requests.get(url, params={'ref': 'chat-history'}, headers=hdrs, timeout=10)
-            if fr.ok: sha = fr.json().get('sha')
-        except Exception: pass
-        gz = gzip.compress(json.dumps(data, default=str).encode())
-        body = {'message': 'archive ' + name + ' [auto-py]', 'content': base64.b64encode(gz).decode(), 'branch': 'chat-history'}
-        if sha: body['sha'] = sha
-        r = requests.put(url, json=body, headers={**hdrs, 'Content-Type': 'application/json'}, timeout=30)
-        return r.ok
-    except Exception:
-        return False
-
-def compact_chat():
-    if len(state['chat']) <= 12000: return
-    chunk = state['chat'][:8000]
-    n = state.get('archiveN', 0) + 1
-    if put_archive_file('chat-archive-' + str(n) + '.json.gz', chunk):
-        state['archiveN'] = n
-        state['chat'] = state['chat'][8000:]
 
 def save_history():
     if not gh_token(): return False
