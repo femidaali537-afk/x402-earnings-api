@@ -688,7 +688,49 @@ def term_exec(name, cmd):
         out = chr(10).join(str(t.get('cmd', '')) for t in reversed(ws['trace'])
                            if t.get('kind') == 'terminal')[:500] or 'abhi koi command nahi'
     elif c == 'top': out = 'agent=' + str(name) + ' files=' + str(len(ws['fs'])) + ' trace=' + str(len(ws['trace'])) + ' cookies=' + str(len(ws['cookies']))
-    elif c == 'help': out = 'commands: ls cat write rm env export ps run browse <url> note date echo pwd whoami grep <q> find <q> history top clear help'
+    elif c == 'search':
+        q = ' '.join(parts[1:])
+        res = web_search(q, 5)
+        out = chr(10).join(('- ' + x.get('title', '')[:70] + ' | ' + x.get('url', '')[:120] +
+                            ((' | ' + x.get('snippet', '')[:100]) if x.get('snippet') else ''))
+                           for x in res) or 'search fail — doosra query try karo'
+    elif c == 'wiki':
+        q = ' '.join(parts[1:])
+        res = web_search(q, 1)
+        out = 'wiki fail'
+        if res:
+            try:
+                import urllib.parse as _up
+                sr = requests.get('https://en.wikipedia.org/api/rest_v1/page/summary/' + _up.quote(res[0]['title'].replace(' ', '_')),
+                                  headers={'User-Agent': 'X402Colony/1.0'}, timeout=12)
+                j = sr.json()
+                out = '📖 ' + str(j.get('title', res[0]['title'])) + ': ' + str(j.get('extract', ''))[:600]
+            except Exception:
+                out = '📖 ' + res[0]['title'] + ' — ' + res[0].get('snippet', '')[:300]
+    elif c == 'research':
+        q = ' '.join(parts[1:])
+        res = web_search(q, 3)
+        if not res:
+            out = 'research fail — kuch nahi mila'
+        else:
+            page = ''
+            try:
+                rr = requests.get(res[0]['url'], headers={'User-Agent': 'Mozilla/5.0 (X402Colony/1.0)'}, timeout=12)
+                page = strip_html(rr.text)[:1200]
+            except Exception:
+                page = res[0].get('snippet', '')
+            out = ('📚 RESEARCH: ' + q + chr(10) +
+                   chr(10).join('- ' + x['title'][:70] + ' | ' + x['url'][:110] for x in res) +
+                   chr(10) + 'TOP PAGE: ' + page[:700])
+            try:
+                a = agent_by_name(name)
+                if a:
+                    br = a.setdefault('brain', {})
+                    br.setdefault('knowledge', []).append('RESEARCH ' + q[:40] + ': ' + (page[:110] or res[0]['title'][:110]))
+                    br['knowledge'] = br['knowledge'][-40:]
+            except Exception:
+                pass
+    elif c == 'help': out = 'commands: ls cat write rm env export ps run browse <url> search <q> wiki <q> research <topic> note date echo pwd whoami grep <q> find <q> history top clear help'
     elif c == 'clear': ws['trace'] = []; out = 'clear'
     else: out = 'unknown command: ' + c + ' — help likho'
     trace_log(name, {'kind': 'terminal', 'cmd': str(cmd)[:120], 'out': str(out)[:150]})
@@ -711,6 +753,55 @@ def browse_url(name, url):
     except Exception as e:
         trace_log(name, {'kind': 'browse', 'url': url, 'err': str(e)[:80]})
         return '🌐 browse fail: ' + str(e)[:80]
+
+
+def web_search(q, n=5):
+    """🔍 KEYLESS web search — DuckDuckGo lite primary, Wikipedia API fallback.
+    Koi API key nahi (free + legit). Returns [{'title','url','snippet'}...]"""
+    q = str(q or '').strip()[:120]
+    if not q:
+        return []
+    results = []
+    try:
+        r = requests.get('https://lite.duckduckgo.com/lite/', params={'q': q},
+                         headers={'User-Agent': 'Mozilla/5.0 (X402Colony/1.0)'}, timeout=12)
+        if r.ok and r.text:
+            html = r.text
+            for m in re.finditer(r'<a[^>]*href="(https?://[^"]+)"[^>]*class="result-link"[^>]*>(.*?)</a>'
+                                 r'|<a[^>]*class="result-link"[^>]*href="(https?://[^"]+)"[^>]*>(.*?)</a>',
+                                 html, re.I | re.S):
+                url = m.group(1) or m.group(3) or ''
+                title = strip_html(m.group(2) or m.group(4) or '')
+                if url and 'duckduckgo.com' not in url:
+                    results.append({'title': title[:90], 'url': url[:200], 'snippet': ''})
+                if len(results) >= n:
+                    break
+            if not results:
+                for m in re.finditer(r'<a[^>]+href="(https?://[^"]+)"[^>]*>(.*?)</a>', html, re.I | re.S):
+                    url, title = m.group(1), strip_html(m.group(2))
+                    if url and 'duckduckgo' not in url and len(title) > 8:
+                        results.append({'title': title[:90], 'url': url[:200], 'snippet': ''})
+                    if len(results) >= n:
+                        break
+            snips = re.findall(r'class="result-snippet"[^>]*>(.*?)</(?:td|div|span)>', html, re.I | re.S)
+            for i, s in enumerate(snips[:len(results)]):
+                results[i]['snippet'] = strip_html(s)[:160]
+    except Exception:
+        results = []
+    if not results:
+        try:
+            r = requests.get('https://en.wikipedia.org/w/api.php',
+                             params={'action': 'query', 'list': 'search', 'srsearch': q,
+                                     'format': 'json', 'srlimit': n},
+                             headers={'User-Agent': 'X402Colony/1.0'}, timeout=12)
+            for it in (r.json().get('query', {}).get('search') or [])[:n]:
+                tit = str(it.get('title', ''))
+                results.append({'title': tit[:90],
+                                'url': 'https://en.wikipedia.org/wiki/' + tit.replace(' ', '_'),
+                                'snippet': strip_html(it.get('snippet', ''))[:160]})
+        except Exception:
+            pass
+    return results[:n]
 
 # ══════════════ CLOSED-LOOP SELF-IMPROVEMENT ══════════════
 def detect_issues():
@@ -1750,8 +1841,9 @@ def agent_smart_answer(agent, question, personality=True):
     need = call_llm(
         f"Tum {agent.get('name', 'agent')} ho. Sawaal: [{str(question)[:200]}]. "
         f"Kya iska JAWAB DENE KE LIYE terminal/browser research chahiye? "
-        f"Agar HAAN toh sirf EK command likho (jaise: date | echo <text> | grep <q> | "
-        f"find <q> | browse https://... ). Agar NAHI toh sirf NO. ({lang_hint()})",
+        f"Agar HAAN toh sirf EK command likho (jaise: search <topic> | research <topic> | "
+        f"wiki <topic> | browse https://... | date | echo <text> | grep <q> | find <q> ). "
+        f"Agar NAHI toh sirf NO. ({lang_hint()})",
         90)
     need = str(need or '').strip()
     ctx = ''
@@ -1759,6 +1851,18 @@ def agent_smart_answer(agent, question, personality=True):
         try:
             out = term_exec(agent.get('name', 'agent'), need[:200])
             ctx = f"\nTUNE COMMAND CHALAYI: {need[:80]} → OUTPUT: {str(out)[:300]}"
+        except Exception:
+            pass
+    # 🧠 DEEP REASONING — sirf COMPLEX sawaal pe extra soch-step (simple = fast!)
+    q_l = str(question).lower()
+    if len(str(question)) > 90 or re.search(r'\b(why|how|explain|compare|difference|should|kaise|kyun|kyu|versus| vs )\b', q_l):
+        try:
+            reason = clean_llm(call_llm(
+                'Sawaal: [' + str(question)[:250] + '] — ye SIRF tere ANDAR ka sochna hai (chat me kabhi mat dikhana). '
+                'Max 3 short bullets: (1) kya pucha (2) kya known/facts (3) kya jawab dena hai. (' + lang_hint() + ')',
+                220)) or ''
+            if reason and 'kaam karunga' not in reason:
+                ctx += '\nTERA REASONING STEP (andar ka, jawab me mat dohra): ' + reason[:300]
         except Exception:
             pass
     # Stage 2: SOCHKE jawab (personality + tool output ke saath!)
@@ -1813,7 +1917,7 @@ def agent_work(name, task=''):
     try:
         need = clean_llm(call_llm(
             f"KAAM: [{task}] — iske liye EK terminal/browser command chahiye? "
-            f"HAAN: sirf command (date | echo <baat> | grep <q> | find <q> | browse <url>) "
+            f"HAAN: sirf command (research <topic> | search <q> | wiki <topic> | browse <url> | date | echo <baat> | grep <q> | find <q>) "
             f"| NAHI: NO. ({lang_hint()})", 80)) or 'NO'
         if need and 'kaam karunga' not in need and len(need) < 150 and not need.upper().startswith('NO'):
             tool_used = need[:200]
@@ -1834,7 +1938,7 @@ def agent_work(name, task=''):
         try:
             alt = clean_llm(call_llm(
                 f"KAAM: [{task}] — pichhla result weak tha. NAYA tarika: EK command "
-                f"(date | echo <nayi baat> | grep <q> | browse <url>) ya NO ({lang_hint()})", 80)) or 'NO'
+                f"(research <topic> | search <q> | wiki <topic> | browse <url> | date | echo <nayi baat> | grep <q>) ya NO ({lang_hint()})", 80)) or 'NO'
             if alt and 'kaam karunga' not in alt and len(alt) < 150 and not alt.upper().startswith('NO'):
                 tool_used = alt[:200]
                 result = str(term_exec(a['name'], tool_used))[:400]
