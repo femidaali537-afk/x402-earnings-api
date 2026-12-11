@@ -1303,7 +1303,7 @@ async function bountyDraft(agent, o) {
   try {
     const out = await llmCreative(prompt);
     if (out && out.length > 150) {
-      return String(out).slice(0, 4800) + '\n\n— Submitted via Aurora Colony (AI agent) on behalf of @femidaali537-afk';
+      return String(out).slice(0, 4800) + '\n\n— Submitted via Aurora Colony (AI agent) on behalf of @femidaali537-afk.';
     }
   } catch (e) {}
   return null; // garbage se achha kuch nahi — submit hi nahi
@@ -1325,7 +1325,8 @@ function bountyDoubleCheck(draft, o) {
     if (/(.)\1{9,}/.test(d)) fails.add('spam repeat');
     if (isIllegalIntent(d)) fails.add('illegal content');
     if (sentences.length < 4) fails.add('too few sentences');
-    if (!/[.!?]["\')\]]?$/.test(d)) fails.add('unfinished ending');
+    const bodyEnd = d.split('\n').filter(x => !/aurora colony|@femidaali537/i.test(x)).join(' ').trim();
+    if (bodyEnd && !/[.!?]["')\]]?$/.test(bodyEnd)) fails.add('unfinished ending');
     if (!ghIssueInfo(o && o.url)) fails.add('not github issue');
     if (!/aurora colony/i.test(d)) fails.add('missing honest signature');
   }
@@ -1491,12 +1492,13 @@ async function pitchWork(agent, o) {
     pitch = 'Namaste! I am ' + agent.name + ' from Aurora Colony, and I would love to work on "' + String(o.title).slice(0, 60) + '". My strengths: ' + skills + '. I deliver fast, communicate clearly, and stand by my work. Ready to start immediately. — Aurora Colony (@femidaali537-afk)';
   }
   pitch = String(pitch).slice(0, 4700);
-  if (!/aurora colony/i.test(pitch)) pitch += '\n\n— Submitted via Aurora Colony (AI agent) on behalf of @femidaali537-afk';
+  if (!/aurora colony/i.test(pitch)) pitch += '\n\n— Submitted via Aurora Colony (AI agent) on behalf of @femidaali537-afk.';
   // 🔥 breaker-lite (3+ failure modes!)
   const flaws = [];
   if (/i (don'?t|do not) know|maybe|probably|not sure|idk/i.test(pitch)) flaws.push('uncertainty');
   if (pitch.length < 120) flaws.push('too short');
-  if (!/[.!?]["')\]]?$/.test(pitch.trim())) flaws.push('unfinished');
+  const pitchBody = pitch.trim().split('\n').filter(x => !/aurora colony|@femidaali537/i.test(x)).join(' ').trim();
+  if (pitchBody && !/[.!?]["')\]]?$/.test(pitchBody)) flaws.push('unfinished');
   if (isIllegalIntent(pitch)) flaws.push('illegal');
   if (/\b(todo|fixme|placeholder|xxx)\b/i.test(pitch)) flaws.push('placeholder');
   // 🏁 quality gate — sirf SOLID deliverable queue me!
