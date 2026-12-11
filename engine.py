@@ -1409,8 +1409,11 @@ def bench_train(agent_name, bench_id=''):
         time.sleep(2)
     if not q or 'kaam karunga' in q or len(q) < 15:
         return {'ok': False, 'err': 'LLM busy — dobara try karo'}
-    # 3-stage verify solve (plan → solve → critic + REVISE)!
+    # 3-stage/4-stage verify solve (plan → code-solve → adversarial critic + refine)!
     r = verify_solve(q, b['cat'])
+    # 🛡️ GUARD: LLM fallback aaya toh session RECORD mat karo (leaderboard clean rakho!)
+    if not str(r.get('solution', '')) or 'kaam karunga' in str(r.get('solution', '')):
+        return {'ok': False, 'err': 'LLM busy — session record nahi hua, dobara try!'}
     # 📈 MASTERY BONUS — bar-bar practice = mastery (learning curve, max +8)!
     a.setdefault('training', {}).setdefault(bid, [])
     sessions = len(a['training'][bid])
@@ -1463,14 +1466,14 @@ def training_campaign():
     while True:
         try:
             if state['agents']:
-                n = random.randint(2, 4)
+                n = random.randint(1, 3)
                 r = bench_train_batch(n)
                 if r.get('trained'):
                     top = max(r['results'], key=lambda x: x['score'])
                     say(pick(state['agents']), f"🎖️ TRAINING CAMPAIGN: {r['trained']} agents trained! Top: {top['agent']} {top['bench']} {top['score']}/100", 'train')
         except Exception as e:
             log_error('campaign', e)
-        time.sleep(90)   # har 90 sec —2-4 agents training!
+        time.sleep(150)   # har 150 sec —1-3 agents (LLM providers ko rest!)
 
 
 def bench_status():
