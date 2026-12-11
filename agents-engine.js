@@ -2248,7 +2248,7 @@ async function turn() {
 }
 
 function schedule() {
-  const wait = state.hot > 0 ? Math.round(rnd(9000, 16000)) : Math.round(rnd(26000, 46000)); // MAX ACTIVE — fast turns
+  const wait = state.hot > 0 ? Math.round(rnd(1500, 3000)) : Math.round(rnd(3000, 6000)); // MAX ACTIVE — turns har 3-6 sec!
   if (state.hot > 0) state.hot--; // garam thread -> fast exchange
   state.timer = setTimeout(() => { turn().catch((e) => { console.error('TURN ERR:', e && e.stack || e); schedule(); }); }, wait);
 }
