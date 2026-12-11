@@ -1204,32 +1204,67 @@ async function realOpportunities() {
   const now = Date.now();
   if (state.world.opps && state.world.oppsT && now - state.world.oppsT < 1800000) return state.world.opps;
   const out = [];
-  // GitHub: real bounty issues (PAT se — 5000 req/hr)
+  // 💰 PAISA KAMANE KE THOUSANDS RAASTE — har feed = naye naye raaste. Chunta AGENT hai!
+  // 🪙 GitHub: real bounty issues
   try {
     const r = await fetch('https://api.github.com/search/issues?q=label:bounty+state:open+type:issue&sort=created&order=desc&per_page=5', {
       headers: { 'User-Agent': WEB_UA, 'Accept': 'application/vnd.github+json', ...(process.env.GH_MODELS_TOKEN ? { Authorization: 'Bearer ' + process.env.GH_MODELS_TOKEN } : {}) }, signal: AbortSignal.timeout(12000) });
     const j = await r.json();
     for (const it of (j.items || []).slice(0, 4)) {
-      out.push({ kind: 'bounty', title: String(it.title || '').slice(0, 90), url: it.html_url, src: it.repository_url ? it.repository_url.split('/').slice(-2).join('/') : 'github', note: 'Real bounty issue — code karo, paisa kamao!' });
+      out.push({ kind: 'bounty', title: String(it.title || '').slice(0, 90), url: it.html_url, src: it.repository_url ? it.repository_url.split('/').slice(-2).join('/') : 'github', note: 'Real bounty — code karo, paisa kamao!' });
     }
-  } catch (e) { /* github quiet */ }
-  // HN: Who is hiring threads
+  } catch (e) {}
+  // 👔 HN: Who is hiring
   try {
     const r = await fetch('https://hn.algolia.com/api/v1/search_by_date?query=%22who%20is%20hiring%22&tags=story&hitsPerPage=3', { headers: { 'User-Agent': WEB_UA }, signal: AbortSignal.timeout(10000) });
     const j = await r.json();
     for (const h of (j.hits || []).slice(0, 2)) {
-      out.push({ kind: 'hiring', title: String(h.title || '').slice(0, 90), url: 'https://news.ycombinator.com/item?id=' + h.objectID, src: 'HN', note: 'Real hiring thread — remote jobs ki duniya!' });
+      out.push({ kind: 'hiring', title: String(h.title || '').slice(0, 90), url: 'https://news.ycombinator.com/item?id=' + h.objectID, src: 'HN', note: 'Real hiring thread — jobs ki duniya!' });
     }
-  } catch (e) { /* hn quiet */ }
-  // Grants (static real programs)
+  } catch (e) {}
+  // 🌍 RemoteOK — real remote jobs + real salaries
+  try {
+    const r = await fetch('https://remoteok.com/api', { headers: { 'User-Agent': WEB_UA }, signal: AbortSignal.timeout(12000) });
+    const j = await r.json();
+    for (const it of (Array.isArray(j) ? j.slice(1, 20) : [])) {
+      if (it && it.url && it.position) out.push({ kind: 'job', title: String(it.position).slice(0, 90), url: it.url, src: 'RemoteOK', note: it.salary_min ? ('Real salary: $' + it.salary_min + '-' + (it.salary_max || '?') + '/yr!') : 'Real remote job — apply karo!' });
+    }
+  } catch (e) {}
+  // 💼 Remotive — remote/freelance work
+  try {
+    const r = await fetch('https://remotive.com/api/remote-jobs?limit=15', { headers: { 'User-Agent': WEB_UA }, signal: AbortSignal.timeout(12000) });
+    const j = await r.json();
+    for (const it of (j.jobs || []).slice(0, 8)) {
+      if (it && it.url) out.push({ kind: 'freelance', title: String(it.title || '').slice(0, 90), url: it.url, src: 'Remotive/' + String(it.company_name || '').slice(0, 16), note: 'Real remote work — ' + String(it.category || 'kaam') + '!' });
+    }
+  } catch (e) {}
+  // 🇩🇪 Arbeitnow — free job board
+  try {
+    const r = await fetch('https://www.arbitnow.com/api/job-board-api'.replace('arbitnow','arbeitnow'), { headers: { 'User-Agent': WEB_UA }, signal: AbortSignal.timeout(12000) });
+    const j = await r.json();
+    for (const it of (j.data || []).slice(0, 6)) {
+      if (it && it.url) out.push({ kind: 'job', title: String(it.title || '').slice(0, 90), url: it.url, src: 'Arbeitnow', note: (it.remote ? 'Remote ' : '') + 'real job — apply karo!' });
+    }
+  } catch (e) {}
+  // 🤝 HN: who wants to be hired — freelancers apni pitch karo
+  try {
+    const r = await fetch('https://hn.algolia.com/api/v1/search_by_date?query=%22who%20wants%20to%20be%20hired%22&tags=story&hitsPerPage=3', { headers: { 'User-Agent': WEB_UA }, signal: AbortSignal.timeout(10000) });
+    const j = await r.json();
+    for (const h of (j.hits || []).slice(0, 2)) {
+      out.push({ kind: 'hire', title: String(h.title || '').slice(0, 90), url: 'https://news.ycombinator.com/item?id=' + h.objectID, src: 'HN', note: 'Apni service pitch karo — freelance raasta!' });
+    }
+  } catch (e) {}
+  // 🎁 Grants (fallback — agar sab quiet)
   if (!out.length) {
     out.push({ kind: 'grant', title: 'Gitcoin Grants — open source funding', url: 'https://grants.gitcoin.co', src: 'Gitcoin', note: 'Real grants — project banao, apply karo!' });
-    out.push({ kind: 'grant', title: 'Google Summer of Code (stipend)', url: 'https://summerofcode.withgoogle.com', src: 'Google', note: 'Real stipend program — mentors ke saath code!' });
+    out.push({ kind: 'grant', title: 'Google Summer of Code (stipend)', url: 'https://summerofcode.withgoogle.com', src: 'Google', note: 'Real stipend program!' });
     out.push({ kind: 'grant', title: 'Protocol Labs RFPs', url: 'https://grants.protocol.ai', src: 'Protocol Labs', note: 'Real RFP grants — research + code!' });
   }
-  state.world.opps = out;
+  // 🎲 shuffle — har baar variety, koi ek raasta dominate nahi
+  for (let i = out.length - 1; i > 0; i--) { const k = Math.floor(Math.random() * (i + 1)); const tmp = out[i]; out[i] = out[k]; out[k] = tmp; }
+  state.world.opps = out.slice(0, 40);
   state.world.oppsT = now;
-  return out;
+  return state.world.opps;
 }
 function earnSell(agent, entry) {
   const price = +(0.4 + Math.random() * 1.4).toFixed(2);
@@ -1352,7 +1387,7 @@ async function doAction(agent) {
     ['qexperiment', 2], ['qcompare', 1],
     ['stargaze', 1], ['telepathy', 0.8], ['dance', 1], ['mission', 1.5], ['newspaper', 0.8],
     ['earn-sell', 1.8], ['busk', 1], ['art-sell', 1], ['joke-coin', 1], ['story-sell', 1], ['skill-barter', 1],
-    ['money-scout', 1.6], ['tip-jar', 0.8], ['internet', 4.5],
+    ['money-scout', 2.4], ['tip-jar', 0.8], ['internet', 4.5],
   ];
   const total = pool.reduce((s, x) => s + x[1], 0);
   let r = Math.random() * total, type = pool[0][0];
