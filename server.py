@@ -110,7 +110,7 @@ def x402_gate(path, price_usd, handler):
 def free_llm(prompt, max_tokens=300):
     return engine.solo_llm(prompt, max_tokens)
 
-DASHBOARD_HTML = """<!DOCTYPE html>
+DASHBOARD_HTML = r"""<!DOCTYPE html>
 <html lang="hi">
 <head>
 <meta charset="utf-8">
