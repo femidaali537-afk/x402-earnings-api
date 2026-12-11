@@ -1400,9 +1400,14 @@ def bench_train(agent_name, bench_id=''):
     # SMART: bina bench diye toh apna SABSE KAMZOR benchmark chuno!
     bid = bench_id or weakest_bench(a)
     b = BENCHMARKS[bid]
-    # practice problem banao (category-specific)
-    q = clean_llm(call_llm(TRAIN_PROMPTS.get(b['cat'], TRAIN_PROMPTS['reasoning']), 200))
-    if not q or 'kaam karunga' in q:
+    # practice problem banao (category-specific) — RETRY (transient LLM fails se bachne!)
+    q = ''
+    for _try in range(3):
+        q = clean_llm(call_llm(TRAIN_PROMPTS.get(b['cat'], TRAIN_PROMPTS['reasoning']), 200))
+        if q and 'kaam karunga' not in q and len(q) > 15:
+            break
+        time.sleep(2)
+    if not q or 'kaam karunga' in q or len(q) < 15:
         return {'ok': False, 'err': 'LLM busy — dobara try karo'}
     # 3-stage verify solve (plan → solve → critic + REVISE)!
     r = verify_solve(q, b['cat'])
