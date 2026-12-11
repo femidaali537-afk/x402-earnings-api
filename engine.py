@@ -796,5 +796,8 @@ def start():
     migrate_world()
     threading.Thread(target=action_loop, daemon=True).start()
     threading.Thread(target=snapshot_loop, daemon=True).start()
+    # ⚡ MEMORY FIX: buffer sirf last 5000 (archives me POORI history safe!)
+    if len(state['chat']) > 5000:
+        state['chat'] = state['chat'][-5000:]
     print('🐍 COLONY ENGINE (PYTHON!) started —', res, '| schema v', SCHEMA_VERSION)
     return res
