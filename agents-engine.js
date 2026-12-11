@@ -1927,7 +1927,7 @@ async function turn() {
     replyTo: ctx.human ? ctx.human.name : (ctx.replyTo ? ctx.replyTo.name : undefined),
   };
   state.chat.push(msg);
-  if (state.chat.length > 500) state.chat.shift();
+  // history NEVER lost — memory bound = gzip archives (compactChat)
   markovLearn(text);
   speaker.said++;
   // FREE WILL: vibe drifts
@@ -2195,7 +2195,7 @@ async function turn() {
         agent: back.name, color: back.color, vibe: back.vibe, mood: state.mood, topic: state.topic,
         text: text2, kind: 'chat', replyTo: speaker.name,
       });
-      if (state.chat.length > 500) state.chat.shift();
+      // history NEVER lost — memory bound = gzip archives (compactChat)
       markovLearn(text2);
       back.said++;
       if (back.said % 5 === 0 || Math.random() < 0.15) back.vibe = pick(VIBES);
@@ -2621,7 +2621,7 @@ module.exports = {
       agent: who, color: '#e6edf3', vibe: 'Human', text: String(text).slice(0, 400), kind: 'human',
     };
     state.chat.push(msg);
-    if (state.chat.length > 500) state.chat.shift();
+    // history NEVER lost — memory bound = gzip archives (compactChat)
     state.pendingHuman = { name: who, text: msg.text };
     return msg;
   },
