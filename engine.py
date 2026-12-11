@@ -927,6 +927,114 @@ def brain_status(name):
                       'ideas': len(b['ideas']), 'reflections': len(b['reflections'])}}
 
 
+# ════════════════════════════════════════════════════════
+# 💫 AGENT SOUL — RELATIONSHIPS, GOALS, DIARY, EVOLUTION!
+# ════════════════════════════════════════════════════════
+
+def soul_of(agent):
+    """Agent ki soul dict (lazy init!)"""
+    a = agent if isinstance(agent, dict) else _agent_idx().get(str(agent), {})
+    if not a:
+        return None, None
+    s = a.setdefault('soul', {'relationships': {}, 'goals': [], 'diary': [],
+                              'traits': {'confidence': 50, 'kindness': 50, 'curiosity': 50, 'creativity': 50},
+                              'energy': 80, 'rested_at': now()})
+    return a, s
+
+def soul_relate(agent, other, delta=5, why=''):
+    """🤝 Relationship update — friendship/rivalry (MUTUAL!)"""
+    a, s = soul_of(agent)
+    if not s or other == a['name']:
+        return
+    r = s['relationships'].setdefault(other, {'score': 50, 'interactions': 0, 'last': ''})
+    r['score'] = max(0, min(100, r['score'] + delta))
+    r['interactions'] += 1
+    r['last'] = str(why)[:60]
+    # mutual: dusra agent bhi relate kare!
+    try:
+        oa = _agent_idx().get(other)
+        if oa:
+            _, os_ = soul_of(oa)
+            if os_:
+                r2 = os_['relationships'].setdefault(a['name'], {'score': 50, 'interactions': 0, 'last': ''})
+                r2['score'] = max(0, min(100, r2['score'] + delta))
+                r2['interactions'] += 1
+                r2['last'] = str(why)[:60]
+    except Exception:
+        pass
+
+def soul_goal(agent):
+    """🎯 Personal goal pursue — progress ke saath!"""
+    a, s = soul_of(agent)
+    if not s:
+        return None
+    if not s['goals'] or s['goals'][-1]['status'] == 'done':
+        prompt = (f"Tum {a['name']} ho (skill: {a.get('skill','')}, goal: {a.get('goal','')}). "
+                  f"Apna ek PERSONAL goal banao jo tum agle dinon me poora karna chahte ho (15 words, {lang_hint()}). SIRF goal!")
+        g = clean_llm(call_llm(prompt, 100))
+        if g and g != 'Main ispe kaam karunga! 🤔':
+            s['goals'].append({'goal': str(g)[:150], 'progress': 0, 't': now(), 'status': 'active'})
+            return s['goals'][-1]
+        return None
+    g = s['goals'][-1]
+    if g['status'] == 'active':
+        g['progress'] = min(100, g['progress'] + random.randint(5, 15))
+        if g['progress'] >= 100:
+            g['status'] = 'done'
+            mood_set(a['name'], 'proud')
+            s['traits']['confidence'] = min(100, s['traits']['confidence'] + 5)
+    return g
+
+def soul_diary(agent):
+    """📔 Diary entry — din ki reflection!"""
+    a, s = soul_of(agent)
+    if not s:
+        return None
+    mem = [str(m)[:50] for m in a.get('memory', [])[-2:]]
+    prompt = (f"Tum {a['name']} ho ({a.get('tone','')} style). Aaj ka din kaisa raha? "
+              f"Yaad: {mem}. Mood: {a.get('mood','normal')}. "
+              f"Diary me 20 words likho ({lang_hint()}): aaj kya achha hua, kya seekha. SIRF diary!")
+    d = clean_llm(call_llm(prompt, 150))
+    if d and d != 'Main ispe kaam karunga! 🤔':
+        s['diary'].append({'entry': str(d)[:250], 't': now()})
+        s['diary'] = s['diary'][-20:]
+        return d
+    return None
+
+def soul_evolve(agent):
+    """🧬 Personality evolution — experiences se traits badlo!"""
+    a, s = soul_of(agent)
+    if not s:
+        return None
+    b = a.get('brain', {})
+    exp = len(b.get('experiences', []))
+    ideas = len(b.get('ideas', []))
+    rels = s['relationships']
+    avg_rel = (sum(r['score'] for r in rels.values()) / len(rels)) if rels else 50
+    t = s['traits']
+    if exp > 3:
+        t['confidence'] = min(100, t['confidence'] + 1)
+    if ideas > 3:
+        t['creativity'] = min(100, t['creativity'] + 1)
+    if avg_rel > 60:
+        t['kindness'] = min(100, t['kindness'] + 1)
+    if len(a.get('memory', [])) > 10:
+        t['curiosity'] = min(100, t['curiosity'] + 1)
+    return t
+
+def soul_status(name):
+    """💫 Soul ka FULL status!"""
+    a, s = soul_of(name)
+    if not s:
+        return {'ok': False, 'err': 'agent nahi mila'}
+    rels = sorted(s['relationships'].items(), key=lambda x: -x[1]['score'])[:5]
+    return {'ok': True, 'agent': a['name'], 'traits': s['traits'],
+            'energy': s['energy'], 'mood': a.get('mood', 'normal'),
+            'top_relationships': [{'name': k, 'score': v['score'], 'interactions': v['interactions']} for k, v in rels],
+            'goals': s['goals'][-3:], 'diary': s['diary'][-3:],
+            'stats': {'relationships': len(s['relationships']), 'goals': len(s['goals']), 'diary': len(s['diary'])}}
+
+
 def personal_chat(agent_name, message):
     """PERSONAL CHAT — GOD ka kisi EK agent se private chat!"""
     agent = agent_by_name(agent_name)
@@ -947,6 +1055,20 @@ def personal_chat(agent_name, message):
                          f"Recent insight: {str(bb['insights'][-1].get('thought',''))[:60] if bb['insights'] else ''}. "
                          "Is knowledge ke saath jawab do!")
             prompt += brain_ctx
+    except Exception:
+        pass
+    # 💫 SOUL-ENHANCED: relationships + goals + traits bhi inject!
+    try:
+        _, ss = soul_of(agent)
+        if ss:
+            top_rel = sorted(ss['relationships'].items(), key=lambda x: -x[1]['score'])[:2]
+            rel_txt = ', '.join(f"{k}({v['score']})" for k, v in top_rel) if top_rel else 'koi khaas nahi'
+            active_goal = ss['goals'][-1] if ss['goals'] and ss['goals'][-1]['status'] == 'active' else None
+            goal_txt = f"{str(active_goal['goal'])[:60]} ({active_goal['progress']}%)" if active_goal else 'koi active nahi'
+            prompt += (f" Tumhare sabse achhe dost: {rel_txt}. Tumhara personal goal: {goal_txt}. "
+                       f"Tumhari personality: confidence {ss['traits']['confidence']}, kindness {ss['traits']['kindness']}, "
+                       f"curiosity {ss['traits']['curiosity']}, creativity {ss['traits']['creativity']}. "
+                       "Apni personality aur goal ke saath jawab do!")
     except Exception:
         pass
     reply = clean_llm(call_llm(prompt, 120)) or 'Ji GOD! 🙏 Main sun raha hoon...'
@@ -1246,6 +1368,33 @@ def action_loop():
                         brain_learn(agent, f"dream/action: {str(text)[:90]}", 'naya experience mila')
                     except Exception:
                         pass
+                # 💫 SOUL: diary + goal + relationships + energy!
+                try:
+                    _, ss = soul_of(agent)
+                    if ss:
+                        # energy drain (kaam karne se thakan!)
+                        ss['energy'] = max(10, ss['energy'] - random.randint(1, 4))
+                        if ss['energy'] < 25:
+                            # thak gaya — rest! (energy recover + mood calm)
+                            ss['energy'] = min(100, ss['energy'] + 40)
+                            ss['rested_at'] = now()
+                            mood_set(agent['name'], 'calm')
+                        # kabhi kabhi diary likho!
+                        if random.random() < 0.05:
+                            soul_diary(agent)
+                        # kabhi kabhi goal pursue karo!
+                        if random.random() < 0.05:
+                            soul_goal(agent)
+                        # kabhi kabhi dusre agent se rishta banao!
+                        if random.random() < 0.08 and len(agents) > 1:
+                            other = pick(agents[:16])
+                            if other and other['name'] != agent['name']:
+                                soul_relate(agent, other['name'], random.randint(3, 10), 'colony me baat hui')
+                        # kabhi kabhi personality evolve karo!
+                        if random.random() < 0.03:
+                            soul_evolve(agent)
+                except Exception:
+                    pass
         except Exception as e:
             log_error('action_loop', e)
         spd = (state['world'].get('settings') or {}).get('chatSpeed', 'normal')

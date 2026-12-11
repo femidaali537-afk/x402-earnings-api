@@ -1212,6 +1212,20 @@ def api_brain_ideate(name):
     ideas = engine.brain_ideate(name, b.get('topic', ''))
     return jsonify({'ok': bool(ideas), 'ideas': ideas})
 
+@app.route('/api/soul/<name>')
+def api_soul(name):
+    return jsonify(engine.soul_status(name))
+
+@app.route('/api/soul/<name>/diary', methods=['POST'])
+def api_soul_diary(name):
+    out = engine.soul_diary(name)
+    return jsonify({'ok': bool(out), 'entry': out})
+
+@app.route('/api/soul/<name>/goal', methods=['POST'])
+def api_soul_goal(name):
+    g = engine.soul_goal(name)
+    return jsonify({'ok': bool(g), 'goal': g})
+
 @app.route('/api/self-improve/history')
 def self_improve_history():
     """🔄 Self-improve HISTORY!"""
