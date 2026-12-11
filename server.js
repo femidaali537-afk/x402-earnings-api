@@ -552,44 +552,46 @@ try {
   console.log('x402 shop unavailable: ' + e.message);
 }
 // (paid handlers ab factory se bante hain — upar!)
-app.get('/api/catalog', (req, res) => {
+app.get('/api/course', (req, res) => {
   try {
-    const all = agents.catalog();
-    res.json({ total: all.length, kinds: all, note: 'DYNAMIC catalog — agents khud naye kaam discover + generate karte hain! 🌍' });
+    res.json({ curriculum: agents.curriculum(), note: '🎓 TOP-LEVEL COURSE: How to earn money online — EVERYTHING! Agents apni marzi se seekhte hain — koi force nahi! 🕊️' });
   } catch (e) { res.status(500).json({ error: String(e.message || e) }); }
 });
-app.get('/api/skills', (req, res) => {
-  try { res.json({ skills: agents.skills(), note: 'Agents ke SEEKHE hue skills (free courses se!) 🎓' }); } catch (e) { res.status(500).json({ error: String(e.message || e) }); }
-});
-app.post('/api/gen-work', async (req, res) => {
+app.get('/api/course/:id', (req, res) => {
   try {
-    const n = Math.min(parseInt((req.body || {}).n || 30), 60);
-    const total = await agents.generateWorkKinds(n);
-    res.json({ ok: true, catalogTotal: total, msg: n + ' naye kaam generate hue! Catalog ab ' + total + ' kaam! 🌍' });
+    const m = agents.curriculumModule(req.params.id);
+    if (!m) return res.status(404).json({ error: 'module nahi mila — GET /api/course dekho' });
+    res.json(m);
   } catch (e) { res.status(500).json({ error: String(e.message || e) }); }
 });
-app.get('/api/pipelines', (req, res) => {
+app.get('/api/freewill', (req, res) => {
   try {
-    const w = agents.workWishes();
-    const deals = agents.bankStatus ? agents.bankStatus().deals : [];
-    const byKind = {};
-    for (const d of (agents.workWishes().log || [])) byKind[d.kind] = (byKind[d.kind] || 0) + 1;
     res.json({
-      pipelines: agents.catalog().map(k => ({ ...k, marzi: (w.wishes || {})[k.id] || 0 })), catalogTotal: agents.catalog().length,
-      wishes: w.wishes, recentWishes: w.log,
-      paidEndpoints: 13, wallets: SHOP_WALLETS,
-      note: 'Har pipeline = agent ka deliverable + x402 shop + freelance listing → REAL money in wallets!',
+      freewill: 'FULL — koi list nahi, koi menu nahi, koi assignment nahi! 🕊️',
+      dreams: agents.dreams(), ideas: agents.ideas(), skills: agents.skills().slice(-30),
+      note: 'Agents ke APNE plans, APNE ideas, APNI seekhi hui skills — unka khud ka record!',
     });
   } catch (e) { res.status(500).json({ error: String(e.message || e) }); }
 });
-app.post('/api/ask-wishes', async (req, res) => {
+app.post('/api/ask-dreams', async (req, res) => {
   try {
     const n = Math.min(parseInt((req.body || {}).n || 5), 15);
-    const out = await agents.pollWishes(n);
-    res.json({ asked: out, wishes: agents.workWishes().wishes, note: 'Agents ki MARZI — in kaamon me unka mann hai! 🌟' });
+    const out = await agents.pollDreams(n);
+    res.json({ plans: out, dreams: agents.dreams(), note: 'Agents ke APNE plans — unka khud ka dimaag, unka khud ka faisla! 🕊️' });
   } catch (e) { res.status(500).json({ error: String(e.message || e) }); }
 });
-app.get('/api/work-wishes', (req, res) => { try { res.json(agents.workWishes()); } catch (e) { res.status(500).json({ error: String(e.message || e) }); } });
+app.get('/api/dreams', (req, res) => { try { res.json({ dreams: agents.dreams() }); } catch (e) { res.status(500).json({ error: String(e.message || e) }); } });
+app.get('/api/pipelines', (req, res) => {
+  try {
+    res.json({
+      freewill: 'FULL — koi list nahi, koi menu nahi! 🕊️',
+      education: agents.curriculum().map(m => m.title),
+      skills_learned: agents.skills().length, dreams_planned: agents.dreams().length, ideas_discovered: agents.ideas().length,
+      paidEndpoints: 13, wallets: SHOP_WALLETS,
+      note: 'Agents SEEKHTE hain (courses), SOCHTE hain (apna plan), KARTE hain (apne tareeke se) → REAL money in wallets!',
+    });
+  } catch (e) { res.status(500).json({ error: String(e.message || e) }); }
+});
 app.get('/api/x402-info', (req, res) => {
   res.json({
     shop: 'x402-earnings-api — PAID AI SERVICES (REAL money!)',
@@ -619,17 +621,7 @@ async function start() {
   // 🤖 start agent social engine (free-will chat, no trading)
   agents.start();
   // 🌍 THOUSANDS OF WORKS — SELF-HEALING GROWER (har 8 min, kabhi rukta nahi!)
-  const growCatalog = async () => {
-    try {
-      const t = agents.catalog().length;
-      if (t < 250) {
-        const n = await agents.generateWorkKinds(25);
-        logger.info('🌍 Catalog grower: ab ' + n + ' kinds (target 250+)');
-      }
-    } catch (e) {}
-    setTimeout(growCatalog, 8 * 60 * 1000);
-  };
-  setTimeout(growCatalog, 8000);
+  // 🕊️ freewill mode — koi grower nahi, koi list nahi! Agents khud badhte hain!
   logger.info('🤖 Agent engine:16 agents spawned (cap3000) — free-will chat on');
 
   // Try to connect to MongoDB, but DON'T CRASH if fails
