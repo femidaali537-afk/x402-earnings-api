@@ -1858,7 +1858,7 @@ async function turn() {
     state.world.rr = state.world.rr || 0;
     for (let i = 0; i < BATCH && state.agents.length; i++) {
       const a = state.agents[(state.world.rr + i) % state.agents.length];
-      if (a && a.id !== speaker.id) { Promise.resolve(doAction(a)).catch(() => {}); }
+      if (a && a.id !== speaker.id) { Promise.resolve(doAction(a)).then(t => pushActionChat(a, t)).catch(() => {}); }
     }
     state.world.rr = (state.world.rr + BATCH) % Math.max(1, state.agents.length);
   } catch (e) {}
@@ -2363,6 +2363,16 @@ async function learnMoney(force) {
 }
 
 // ──────────────────────────────────────────────
+// 📢 ACTION VISIBILITY — har agent ka kaam CHAT me dikhe (SAB ACTIVE = SAB DIKHE)
+// ──────────────────────────────────────────────
+function pushActionChat(agent, text) {
+  if (!text || !agent) return;
+  try {
+    state.chat.push({ id: ++state.msgId, t: new Date().toISOString(), agent: agent.name, color: agent.color || '#7c9cff', vibe: 'action', text: String(text).slice(0, 220), kind: 'action' });
+  } catch (e) {}
+}
+
+// ──────────────────────────────────────────────
 // 🙏 GOD (USER) — colony ka malik. Aadesh = SAB MANTE HAIN.
 // ──────────────────────────────────────────────
 function godMessage(text) {
@@ -2422,7 +2432,7 @@ module.exports = {
     for (const id of (Array.isArray(ids) ? ids : []).slice(0, 12)) {
       const a = state.agents.find(x => x.id === id || x.name === id);
       if (!a) continue;
-      try { doAction(a); out.push({ id: a.id, name: a.name, last: a.last }); } catch (e) {}
+      try { Promise.resolve(doAction(a)).then(t => pushActionChat(a, t)).catch(() => {}); out.push({ id: a.id, name: a.name, last: a.last }); } catch (e) {}
     }
     return out;
   },
