@@ -2046,7 +2046,7 @@ def _god_responders(question, n=4):
             log_error('god_respond', e)
 
 
-def swarm_sandbox(task, n=3):
+def swarm_sandbox(task, n=3, attachments=None):
     """🏝️ COLONY MODE: POORA3000-agent colony SCAN → top voices →3 parallel PANELS →
     mature honest merged result. (u40: 'sare3000 combine hokar result de')"""
     t0 = time.time()
@@ -2060,6 +2060,14 @@ def swarm_sandbox(task, n=3):
                          'banao"), team turant jut jayegi 🏝️',
                 'ms': 0, 'truncated': False, 'scan': {'total': 0, 'voices': 0, 'kb': 0}}
     from concurrent.futures import ThreadPoolExecutor
+
+    # 📎 attachments: TEXT files = panels ko context me; images/videos = honest note
+    atts = [a for a in (attachments or []) if isinstance(a, dict)][:3]
+    att_txt = ''
+    for a in atts:
+        if a.get('text'):
+            att_txt += f'\n--- TEXT FILE: {a.get("name", "file")} (padh lo) ---\n' + str(a['text'])[:2000]
+    att_txt = att_txt[:6000]
 
     # 🌐 STEP-1: POORA COLONY SCAN (local, ~ms —3000 ke3000 guzarte hain)
     _stop = {'batao', 'banao', 'karo', 'karna', 'karun', 'kaise', 'chhota', 'chhoti',
@@ -2105,6 +2113,17 @@ def swarm_sandbox(task, n=3):
             if len(sel) >= 24:
                 break
 
+    _META_ALL = ('the subtask is', 'i should give', 'thinking process',
+                 'analyze user input', 'role: system', 'as an ai', 'synthesizing',
+                 'perspectives to produce', 'concise hindi', 'here are the',
+                 'in this response', 'panel perspectives', 'generating three',
+                 'style constraints', 'hinglish under', 'colony panel style',
+                 'i will now', 'let me ', 'following the instructions')
+
+    def _meta_bad(txt):
+        low = str(txt)[:400].lower()
+        return any(mk in low for mk in _META_ALL)
+
     def _gib(txt):
         # collapse-gibberish = unexpected script blocks (Hebrew/Greek/Cyrillic/Arabic
         # jo Hinglish me kabhi nahi aate) — overlap-gate ko ye nahi pakadta tha
@@ -2148,7 +2167,7 @@ def swarm_sandbox(task, n=3):
                    'Hindi/Hinglish professional. Sirf numbered points ya short advice — '
                    'koi preamble nahi.'},
                   {'role': 'user', 'content':
-                   f'TASK: {task}\n\nCOLONY VOICES (panel members):\n{bios}{kb_txt}\n\n'
+                   f'TASK: {task}{att_txt}\n\nCOLONY VOICES (panel members):\n{bios}{kb_txt}\n\n'
                    'Panel ka combined mature answer (numbered points):'}]
         panels.append((f'\U0001f310 Panel {_letters[gi]}', [a.get('name', '?') for a in g], prompt))
 
@@ -2167,12 +2186,8 @@ def swarm_sandbox(task, n=3):
                 _ex.shutdown(wait=False)
         except Exception:
             ans = ''
-        # maturity/meta kill (same guards)
-        if any(mk in ans[:350].lower() for mk in
-               ('the subtask is', 'i should give', 'thinking process',
-                'analyze user input', 'role: system', 'as an ai',
-                'synthesizing', 'perspectives to produce', 'concise hindi',
-                'here are the', 'in this response', 'panel perspectives')) or _gib(ans):
+        # maturity/meta kill (shared guards — process-describing answers = junk)
+        if _meta_bad(ans) or _gib(ans):
             ans = ''
         parts.append({'agent': label,
                       'task': 'Voices: ' + ', '.join(vnames[:8]) +
@@ -2205,11 +2220,7 @@ def swarm_sandbox(task, n=3):
                 _mx.shutdown(wait=False)
         except Exception:
             final = ''
-        def _cot_bad(txt):
-            low = str(txt)[:400].lower()
-            return any(mk in low for mk in ('thinking process', 'analyze user input',
-                                            'role: system', 'message: "', "here's a thinking"))
-        if final and (_cot_bad(final) or _gib(final)):
+        if final and (_meta_bad(final) or _gib(final)):
             final = ''
         if final:
             _tw2 = set()
@@ -2223,6 +2234,12 @@ def swarm_sandbox(task, n=3):
         final = '\n\n'.join(f"\u25aa\ufe0f {pp['agent']}: {pp['answer']}"
                              for pp in (answered or parts)) or \
                 'Colony abhi jawab nahi payi — sach: pakka nahi pata abhi 🙏'
+    # 📎 honest attachment notes — vision nahi hai toh bol do, chup nahi
+    non_text = [str(a.get('name') or 'file') for a in atts if not a.get('text')]
+    if final and non_text:
+        final += ('\n\n📎 Note: ' + ', '.join(non_text) +
+                  ' — colony me abhi vision/video processing NAHI (sach: dekh nahi sakte). '
+                  'TEXT files hi padhe ja sakte hain 🙏')
     return {'ok': True, 'task': task, 'plan': plan_lines, 'parts': parts,
             'final': final, 'scan': scan,
             'ms': int((time.time() - t0) * 1000),

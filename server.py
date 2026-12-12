@@ -4,7 +4,7 @@ x402-earnings-api — SERVER (PYTHON! 🐍)
 """
 import json, os, time, base64, re
 from datetime import datetime, timezone
-from flask import Flask, request, jsonify
+from flask import Flask, request, jsonify, send_from_directory
 import requests as http
 import engine
 
@@ -535,13 +535,16 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
         <div class="composer-area" style="padding:10px 0 0;">
           <div class="composer-shell">
             <textarea class="composer-input" id="ov-sw-task" rows="2" placeholder="Ask anything or run a check..." onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();runSwarm('home');}"></textarea>
+            <div class="pills-row" id="ov-atts" style="display:none; margin-bottom:8px;"></div>
             <div class="composer-foot">
               <div class="pills-row">
-                <span class="mode-pill on">🧩 Team×3</span>
-                <span class="mode-pill on">🛡️ Honesty Guard</span>
+                <button class="mode-pill" style="cursor:pointer" title="File / photo / video upload" onclick="document.getElementById('ov-file').click()">📎</button>
+                <span class="mode-pill on">🧩 Colony</span>
+                <span class="mode-pill on">🛡️ Honesty</span>
               </div>
-              <button class="run-btn" onclick="runSwarm('home')">Run ⚡</button>
+              <button class="run-btn" onclick="runSwarm('home')">Send ➤</button>
             </div>
+            <input type="file" id="ov-file" multiple accept="image/*,video/*,.txt,.md,.json,.csv,.log,.py,.js,.html,.css,.yml,.yaml,.xml,.sql,.ts,.jsx,.tsx" style="display:none" onchange="swAttach(event)">
           </div>
         </div>
       </div>
@@ -645,14 +648,16 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
         <div class="composer-area">
           <div class="composer-shell">
             <textarea class="composer-input" id="sw-task" rows="2" placeholder="Ask the colony anything or run a check..." onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();runSwarm('page');}"></textarea>
+            <div class="pills-row" id="sw-atts" style="display:none; margin-bottom:8px;"></div>
             <div class="composer-foot">
               <div class="pills-row">
-                <span class="mode-pill on" title="Plan → team parts → honest merge">🧩 Team×3</span>
-                <span class="mode-pill on" title="Kabhi jhooth nahi, overhype nahi">🛡️ Honesty Guard</span>
-                <span class="mode-pill on" title="CoT + word-overlap quality gates">🔬 Quality Gates</span>
+                <button class="mode-pill" style="cursor:pointer" title="File / photo / video upload" onclick="document.getElementById('sw-file').click()">📎</button>
+                <span class="mode-pill on" title="Poora colony — ek hi best result">🧩 Colony</span>
+                <span class="mode-pill on" title="Kabhi jhooth nahi, overhype nahi">🛡️ Honesty</span>
               </div>
-              <button class="run-btn" onclick="runSwarm('page')">Run ⚡</button>
+              <button class="run-btn" onclick="runSwarm('page')">Send ➤</button>
             </div>
+            <input type="file" id="sw-file" multiple accept="image/*,video/*,.txt,.md,.json,.csv,.log,.py,.js,.html,.css,.yml,.yaml,.xml,.sql,.ts,.jsx,.tsx" style="display:none" onchange="swAttach(event)">
           </div>
         </div>
       </div>
@@ -1129,6 +1134,30 @@ function swScroll(){ const th = $('sw-thread'); if(th) th.scrollTop = th.scrollH
 function swIds(which){ return which==='home' ? {th:'ov-sw-thread', inp:'ov-sw-task'} : {th:'sw-thread', inp:'sw-task'}; }
 function swScroll(thId){ const th = $(thId); if(th) th.scrollTop = th.scrollHeight; }
 function swFill(which, text){ const i = $(swIds(which).inp); if(i){ i.value = text; i.focus(); } }
+let swAtts = [];
+async function swAttach(ev){
+  const files = ev.target.files; if(!files || !files.length) return;
+  for(const f of Array.from(files)){
+    if(swAtts.length >= 3){ toast('max3 attachments 🙏', false); break; }
+    if(f.size > 5*1024*1024){ toast(f.name + ' — 5MB se bada hai', false); continue; }
+    const fd = new FormData(); fd.append('file', f);
+    let r; try{ const res = await fetch('/api/upload', {method:'POST', body:fd}); r = await res.json(); }catch(e){ r = {ok:false}; }
+    if(r.ok){ swAtts.push(r); } else toast('upload fail: ' + (r.error || 'server error'), false);
+  }
+  ev.target.value = '';
+  swAttsRender();
+}
+function swAttsRender(){
+  ['sw-atts','ov-atts'].forEach(function(id){
+    const el = $(id); if(!el) return;
+    if(!swAtts.length){ el.style.display = 'none'; el.innerHTML = ''; return; }
+    el.style.display = 'flex';
+    el.innerHTML = swAtts.map(function(a, i){
+      const ic = a.isImage ? '🖼️' : (a.isVideo ? '🎬' : '📄');
+      return '<span class="mode-pill on" style="cursor:pointer" title="hatao" onclick="swAtts.splice(' + i + ',1);swAttsRender()">' + ic + ' ' + escL(a.name) + ' ×</span>';
+    }).join('');
+  });
+}
 function buildFeatMenu(){
   const m = $('feat-menu'); if(!m) return;
   let h = '';
@@ -1151,35 +1180,38 @@ async function runSwarm(which){
   if(!t){ toast('pehle task likho! 🏝️', false); return; }
   const th = $(ids.th); if(!th) return;
   window._swBusy = true;
-  th.insertAdjacentHTML('beforeend', '<div class="sw-msg sw-me">' + escL(t) + '</div>');
+  const attsSent = swAtts.slice();
+  // user bubble — text + attachment chips (image preview ke saath)
+  let ub = '<div class="sw-msg sw-me">' + escL(t || '(file bheji gayi)');
+  attsSent.forEach(function(a){
+    const ic = a.isImage ? '🖼️' : (a.isVideo ? '🎬' : '📄');
+    ub += '<div style="margin-top:6px;font-size:.8rem;opacity:.85;">' + ic + ' ' + escL(a.name) + '</div>';
+    if(a.isImage && a.url){ ub += '<img src="' + escL(a.url) + '" style="max-width:200px;max-height:140px;border-radius:8px;margin-top:6px;display:block;" alt="">'; }
+  });
+  ub += '</div>';
+  th.insertAdjacentHTML('beforeend', ub);
   inp.value = '';
   const tid = 'sw-typing-' + which + '-' + Date.now();
-  th.insertAdjacentHTML('beforeend', '<div class="sw-typing" id="' + tid + '">🏝️ team kaam kar rahi hai… plan → hisse → merged result (30–90s — free providers vary)</div>');
+  th.insertAdjacentHTML('beforeend', '<div class="sw-typing" id="' + tid + '">🏝️ team process kar rahi hai… (30–90s — free providers vary)</div>');
   swScroll(ids.th);
-  const r = await j2('/api/swarm', {task: t});
+  const r = await j2('/api/swarm', {
+    task: t || 'File/attachments ke basis par best practical answer do',
+    attachments: attsSent.map(function(a){
+      return {name:a.name, size:a.size, type:a.type, text:a.text||'', isImage:!!a.isImage, isVideo:!!a.isVideo};
+    })
+  });
   window._swBusy = false;
   const tip = $(tid); if(tip) tip.remove();
   if(!r.ok){
     th.insertAdjacentHTML('beforeend', '<div class="sw-msg sw-team"><span class="sw-av">⚠️</span><div style="flex:1;min-width:0;">' + escL(r.error || 'fail') + '</div></div>');
     swScroll(ids.th); return;
   }
-  let h = '<div class="sw-msg sw-team"><span class="sw-av">🏝️</span><div style="flex:1;min-width:0;">';
-  if(r.scan && r.scan.total){ h += '<div class="muted" style="margin-bottom:6px">🌐 ' + r.scan.total + ' agents scanned · ' + r.scan.voices + ' voices · ' + r.scan.kb + ' knowledge hits</div>'; }
-  h += '<div class="muted" style="margin-bottom:6px">🗺️ PLAN:</div>';
-  (r.plan||[]).forEach(function(s,i){ h += '<div class="chip" style="margin-bottom:6px"><b>' + (i+1) + '</b> ' + escL(s) + '</div>'; });
-  h += '<div class="muted" style="margin:10px 0 6px">🎙️ COLONY PANELS (' + (r.parts||[]).length + ' — sab milkar):</div>';
-  (r.parts||[]).forEach(function(p){
-    h += '<div class="card" style="margin-bottom:8px; padding:12px;"><b>🤖 ' + escL(p.agent) + '</b> <span class="muted">· ' + p.ms + 'ms</span>'
-      + '<div class="muted" style="font-size:.78rem; margin:4px 0;">📌 ' + escL(p.task) + '</div>'
-      + '<div style="white-space:pre-wrap;">' + escL(p.answer || '(jawab nahi aaya)') + '</div></div>';
-  });
-  h += '<div class="card" style="border-color:rgba(34,211,238,.4);"><h2><span class="ic">🧬</span>COMBINED RESULT <span style="font-weight:400;font-size:.75rem;color:#94a3b8;">· ' + r.ms + 'ms</span></h2>'
-    + '<div style="white-space:pre-wrap;">' + escL(r.final) + '</div></div>';
-  if(r.truncated) h += '<div class="muted" style="font-size:.75rem;margin-top:6px;">⏳ time budget — kuch hisse reh gaye, dobara bhejo</div>';
-  h += '</div></div>';
+  swAtts = []; swAttsRender();   // success — attachments clear
+  // ✅ EK HI BEST RESULT — pura process (scan/panels/merge) ANDAR, thread me sirf final
+  const h = '<div class="sw-msg sw-team"><span class="sw-av">🏝️</span><div style="flex:1;min-width:0;white-space:pre-wrap;">' + escL(r.final || '...') + '</div></div>';
   th.insertAdjacentHTML('beforeend', h);
   swScroll(ids.th);
-  toast('Team ne combined result diya! 🏝️', true);
+  toast('Team ne best result diya! 🏝️', true);
 }
 setInterval(refreshAll, 15000);
 
@@ -1404,6 +1436,53 @@ def chat_post():
     return jsonify(engine.god_colony_message(b.get('text', '')))
 
 
+UPLOAD_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'uploads')
+os.makedirs(UPLOAD_DIR, exist_ok=True)
+_TEXT_EXT = {'.txt', '.md', '.json', '.csv', '.log', '.py', '.js', '.html', '.css',
+             '.yml', '.yaml', '.ini', '.sh', '.xml', '.sql', '.java', '.c', '.cpp',
+             '.rs', '.go', '.ts', '.tsx', '.jsx'}
+
+
+def _safe_name(fn):
+    fn = os.path.basename(str(fn or 'file'))
+    fn = re.sub(r'[^A-Za-z0-9._-]', '_', fn).strip('._') or 'file'
+    return fn[:80]
+
+
+@app.route('/api/upload', methods=['POST'])
+def api_upload():
+    """📎 AI-model jaisa upload: photo/video/file — text padho, baaki HONEST."""
+    f = request.files.get('file')
+    if not f or not f.filename:
+        return jsonify({'ok': False, 'error': 'file chahiye'}), 400
+    name = _safe_name(f.filename)
+    ext = os.path.splitext(name)[1].lower()
+    data = f.stream.read(5 * 1024 * 1024 + 1)
+    if len(data) > 5 * 1024 * 1024:
+        return jsonify({'ok': False, 'error': '5MB se bada hai'}), 400
+    base, e2 = os.path.splitext(name)
+    i, path = 1, os.path.join(UPLOAD_DIR, name)
+    while os.path.exists(path):
+        path = os.path.join(UPLOAD_DIR, f'{base}_{i}{e2}')
+        i += 1
+    with open(path, 'wb') as fh:
+        fh.write(data)
+    name = os.path.basename(path)
+    mime = f.mimetype or 'application/octet-stream'
+    text = ''
+    if ext in _TEXT_EXT:
+        text = data.decode('utf-8', errors='ignore')[:4000]
+    return jsonify({'ok': True, 'name': name, 'size': len(data), 'type': mime,
+                    'url': '/uploads/' + name, 'text': text,
+                    'isImage': mime.startswith('image/'),
+                    'isVideo': mime.startswith('video/')})
+
+
+@app.route('/uploads/<path:fn>')
+def uploads_serve(fn):
+    return send_from_directory(UPLOAD_DIR, _safe_name(fn), conditional=True)
+
+
 @app.route('/api/swarm', methods=['POST'])
 def swarm_post():
     """🏝️ Team sandbox: task do → plan → sare agents apna hissa → combined result."""
@@ -1414,7 +1493,15 @@ def swarm_post():
     r = getattr(engine, 'swarm_sandbox', None)
     if not r:
         return jsonify({'ok': False, 'error': 'swarm missing'}), 500
-    return jsonify(r(task))
+    atts = []
+    for a in (b.get('attachments') or [])[:3]:
+        if not isinstance(a, dict):
+            continue
+        atts.append({'name': _safe_name(a.get('name')), 'size': int(a.get('size') or 0),
+                     'type': str(a.get('type') or '')[:60],
+                     'text': str(a.get('text') or '')[:4000],
+                     'isImage': bool(a.get('isImage')), 'isVideo': bool(a.get('isVideo'))})
+    return jsonify(r(task, attachments=atts))
 
 
 @app.route('/api/chat')
