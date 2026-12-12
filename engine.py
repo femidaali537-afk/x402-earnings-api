@@ -2046,6 +2046,124 @@ def _god_responders(question, n=4):
             log_error('god_respond', e)
 
 
+def swarm_sandbox(task, n=3):
+    """🏝️ TEAM SANDBOX: plan → sab apna-hissa (SOCH→TOOL→JAWAB) → milke powerful result."""
+    t0 = time.time()
+    task = str(task or '')[:600].strip()
+    if not task:
+        return {'ok': False, 'error': 'empty task'}
+    from concurrent.futures import ThreadPoolExecutor
+    # 1) PLAN — leader task ko chhote numbered hisso me baant'ta hai (hard 20s)
+    plan_txt = ''
+    try:
+        _px = ThreadPoolExecutor(max_workers=1)
+        try:
+            plan_txt = str(_px.submit(call_llm, [
+                {'role': 'system', 'content': 'Team leader ho. Diye gaye task ko 2-4 chhote numbered '
+                    'subtasks me baant do — har line EK subtask, koi explain nahi. '
+                    'Reply sirf numbered list.'},
+                {'role': 'user', 'content': task}], max_tokens=200,
+                tries=['pollinations-fast', 'ai-horde-qwen4', 'kilo-auto', 'ai-horde-llama', 'ovh-llama-70b'],
+                lane='interactive').result(timeout=20) or '')
+        finally:
+            _px.shutdown(wait=False)
+    except Exception:
+        plan_txt = ''
+    subs = [re.sub(r'^[\d\.\)\-]+\s*', '', l).strip() for l in str(plan_txt).splitlines()]
+    subs = [s for s in subs if 4 < len(s) < 200][:max(1, n)]
+    if not subs:
+        subs = [task]   # plan fail → sab ko poora task, alag-alag angle se
+    # 2) TEAM — distinct random agents (dil se alag)
+    pool = list(state.get('agents') or [])
+    random.shuffle(pool)
+    team, _seen_nm = [], set()          # dup NAMES nahi (pool me Nova×2 jaisa ho sakta hai)
+    for a in pool:
+        nm = a.get('name')
+        if nm in _seen_nm:
+            continue
+        _seen_nm.add(nm)
+        team.append(a)
+        if len(team) >= min(len(subs), n):
+            break
+    if not team:
+        return {'ok': False, 'error': 'no agents'}
+    # 3) PARTS — har agent apna hissa SOCH→TOOL→JAWAB se solve karta hai
+    parts = []
+    for a, sub in zip(team, subs):
+        if time.time() - t0 > 46:      # budget — merge ke liye time bachao
+            break
+        pt = time.time()
+        ans = ''
+        try:                           # har part = hard 18s timeout (slow provider team na khaye)
+            _ex = ThreadPoolExecutor(max_workers=1)
+            try:
+                ans = str(_ex.submit(agent_smart_answer, a,
+                    f'[TEAM SUBTASK — sirf iska seedha jawab do: {sub}] '
+                    'Apni kahani, pehle ki baatein ya meta baat DOHRAO MAT — '
+                    'practical, short, honest jawab.').result(timeout=18) or '')[:900]
+            finally:
+                _ex.shutdown(wait=False)
+        except Exception:
+            ans = ''
+        parts.append({'agent': a.get('name', '?'), 'task': str(sub)[:200],
+                      'answer': ans, 'ms': int((time.time() - pt) * 1000)})
+    # 4) MERGE — saare hisse EK strong, honest combined answer me (no fluff, no uchhal)
+    final = ''
+    answered = [p for p in parts if str(p.get('answer') or '').strip()]
+    if parts and not answered:
+        final = ('Team ke providers abhi jawab nahi de paaye — sach: pakka nahi pata abhi, '
+                 'bina jhoot ke! Thodi der baad phir se chalo 🙏')
+    elif len(answered) == 1:
+        final = answered[0]['answer']   # combine ke liye ek hi hissa — seedha wahi final
+    elif answered and time.time() - t0 < 64:
+        joined = '\n\n'.join(f"[{p['agent']}] {p['task']}\n{p['answer']}"
+                              for p in answered)
+        try:
+            _mx = ThreadPoolExecutor(max_workers=1)
+            try:
+                final = str(_mx.submit(call_llm, [
+                    {'role': 'system', 'content': 'Team merger. Team ke saare hisse MILKE ek strong, '
+                        'complete final answer banao — sirf team ke diye gaye points use karo; '
+                        'BAHAR se koi naya fact/tool/method/number ghusana bilkul mat '
+                        '(hallucination = sabse bada paap); koi fact verify nahi '
+                        'hua toh uchhalna mat (seedha "pakka nahi pata" likho); filler nahi. '
+                        'Sirf final answer.'},
+                    {'role': 'user', 'content': f'TASK: {task}\n\nTEAM KE HISSE:\n{joined}'}],
+                    max_tokens=500, lane='interactive').result(timeout=20) or '')[:1500]
+            finally:
+                _mx.shutdown(wait=False)
+        except Exception:
+            final = ''
+        # 🛡️ CoT-garbage guard: provider ne "thinking process" likha toh answer NAHI —
+        # ek strict retry; phir bhi garbage → final='' → honest ▪️ join fallback
+        def _cot_bad(txt):
+            low = str(txt)[:400].lower()
+            return any(m in low for m in ('thinking process', 'analyze user input',
+                                          'role: system', 'message: "', "here's a thinking"))
+        if final and _cot_bad(final):
+            try:
+                _m2 = ThreadPoolExecutor(max_workers=1)
+                try:
+                    t2 = str(_m2.submit(call_llm, [
+                        {'role': 'system', 'content': 'FINAL ANSWER ONLY — sochna/analysis/notes '
+                            'bilkul mat likho. Seedha jawab ki pehli line se shuru karo. '
+                            'Koi preamble nahi. Sirf team ke diye gaye points — bahar se koi '
+                            'naya fact/tool/number ghusana mat (hallucination = sabse bada paap).'},
+                        {'role': 'user', 'content': f'TASK: {task}\n\nTEAM KE HISSE:\n{joined}'}],
+                        max_tokens=500, lane='interactive').result(timeout=16) or '')[:1500]
+                finally:
+                    _m2.shutdown(wait=False)
+                final = '' if _cot_bad(t2) else t2
+            except Exception:
+                final = ''
+    if not final:
+        final = '\n\n'.join(f"▪️ {p['agent']}: {p['answer']}" for p in (answered or parts)) or \
+                'Team abhi jawab nahi de payi — sach: pakka nahi pata abhi 🙏'
+    return {'ok': True, 'task': task, 'plan': subs, 'parts': parts, 'final': final,
+            'ms': int((time.time() - t0) * 1000),
+            'truncated': len(parts) < len(subs)}
+
+
 def god_colony_message(text):
     """🎤 GOD ne colony chat me message kiya — SARE agents dhyan se jawab denge (ek ek se)!"""
     msg = _safe(text, 600).strip()

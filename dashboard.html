@@ -269,6 +269,7 @@
     <div class="nav-item" data-page="profiles"><span class="ic">🧬</span> Profiles</div>
     <div class="nav-item" data-page="chat"><span class="ic">💬</span> Colony Chat</div>
     <div class="nav-item" data-page="personal"><span class="ic">💌</span> Personal Chat</div>
+    <div class="nav-item" data-page="sandbox"><span class="ic">🏝️</span> Sandbox</div>
     <div class="nav-item" data-page="freewill"><span class="ic">🕊️</span> Freewill <span class="cnt" id="c-dreams">···</span></div>
     <div class="menu-label">// Revenue</div>
     <div class="nav-item" data-page="bank"><span class="ic">🏦</span> Real Bank</div>
@@ -384,6 +385,18 @@
           <button class="btn" onclick="sendGodChat()">🎤 BHEJO</button>
         </div>
         <div class="term" id="chat-feed" style="max-height:600px;"></div>
+      </div>
+    </section>
+
+    <!-- ═══ TEAM SANDBOX ═══ -->
+    <section class="page" id="p-sandbox">
+      <div class="card">
+        <h2><span class="ic">🏝️</span>Team Sandbox — task do, sare agents milkar strongest result!</h2>
+        <div style="display:flex; gap:9px; flex-wrap:wrap; margin-bottom:10px;">
+          <input class="in" id="sw-task" placeholder="🏝️ Koi bhi kaam ya sawaal likho — plan banega, team hissa legi, phir combined result..." style="flex:1; min-width:240px;">
+          <button class="btn" onclick="runSwarm()">⚡ TEAM BULAO</button>
+        </div>
+        <div id="sw-out"><div class="muted">Sandbox ready — task do aur team ko kaam pe lagao! 🏝️</div></div>
       </div>
     </section>
 
@@ -638,7 +651,7 @@ function toast(msg, ok){
   setTimeout(() => { t.style.opacity = '0'; t.style.transition = '.4s'; setTimeout(() => t.remove(), 420); }, 3600);
 }
 
-const TITLES = { overview:'📊 OVERVIEW', agents:'🤖 AGENTS', profiles:'🧬 PROFILES', chat:'💬 COLONY CHAT', personal:'💌 PERSONAL CHAT', freewill:'🕊️ FREEWILL', bank:'🏦 REAL BANK', shop:'🛒 x402 SHOP', earn:'💼 EARN BOARD', myapis:'➕ MY APIs', course:'🎓 ACADEMY', mission:'🙏 GOD MISSION', tasks:'📋 TASKS CHAT', llm:'🧠 AI ENGINES', ops:'🔧 SELF-IMPROVE', control:'🛡️ CONTROL PLANE', settings:'⚙️ SETTINGS', api:'🔗 API CENTER' };
+const TITLES = { overview:'📊 OVERVIEW', agents:'🤖 AGENTS', profiles:'🧬 PROFILES', chat:'💬 COLONY CHAT', personal:'💌 PERSONAL CHAT', sandbox:'🏝️ TEAM SANDBOX', freewill:'🕊️ FREEWILL', bank:'🏦 REAL BANK', shop:'🛒 x402 SHOP', earn:'💼 EARN BOARD', myapis:'➕ MY APIs', course:'🎓 ACADEMY', mission:'🙏 GOD MISSION', tasks:'📋 TASKS CHAT', llm:'🧠 AI ENGINES', ops:'🔧 SELF-IMPROVE', control:'🛡️ CONTROL PLANE', settings:'⚙️ SETTINGS', api:'🔗 API CENTER' };
 function showPage(pg){
   document.querySelectorAll('.nav-item').forEach(x => x.classList.remove('active'));
   document.querySelectorAll('.page').forEach(x => x.classList.remove('active'));
@@ -841,6 +854,27 @@ async function sendGodChat(){
   } else {
     toast(r.err || r.error || 'error', false);
   }
+}
+function escL(t){ return String(t==null?'':t).replace(/</g,'&lt;').slice(0,4000); }
+async function runSwarm(){
+  const t = ((($('sw-task')||{}).value)||'').trim();
+  if(!t){ toast('pehle task likho! 🏝️', false); return; }
+  setHTML('sw-out', '<div class="muted">🏝️ team bulayi ja rahi hai… plan → hisse → merged result (30–90s — free providers vary)</div>');
+  const r = await j2('/api/swarm', {task: t});
+  if(!r.ok){ setHTML('sw-out', '<div style="color:#f87171">❌ ' + escL(r.error || 'fail') + '</div>'); return; }
+  let h = '<div class="muted" style="margin-bottom:6px">🗺️ PLAN:</div>';
+  (r.plan||[]).forEach(function(s,i){ h += '<div class="chip" style="margin-bottom:6px"><b>' + (i+1) + '</b> ' + escL(s) + '</div>'; });
+  h += '<div class="muted" style="margin:10px 0 6px">🤖 TEAM (' + (r.parts||[]).length + ' agents — sab milkar):</div>';
+  (r.parts||[]).forEach(function(p){
+    h += '<div class="card" style="margin-bottom:8px; padding:12px;"><b>🤖 ' + escL(p.agent) + '</b> <span class="muted">· ' + p.ms + 'ms</span>'
+      + '<div class="muted" style="font-size:.78rem; margin:4px 0;">📌 ' + escL(p.task) + '</div>'
+      + '<div style="white-space:pre-wrap;">' + escL(p.answer || '(jawab nahi aaya)') + '</div></div>';
+  });
+  h += '<div class="card" style="border-color:rgba(34,211,238,.4);"><h2><span class="ic">🧬</span>COMBINED RESULT <span style="font-weight:400;font-size:.75rem;color:#94a3b8;">· ' + r.ms + 'ms</span></h2>'
+    + '<div style="white-space:pre-wrap;">' + escL(r.final) + '</div></div>';
+  if(r.truncated) h += '<div class="muted" style="font-size:.75rem;margin-top:6px;">⏳ time budget — kuch hisse reh gaye, dobara chalao</div>';
+  setHTML('sw-out', h);
+  toast('Team ne combined result diya! 🏝️', true);
 }
 setInterval(refreshAll, 15000);
 
