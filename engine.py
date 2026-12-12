@@ -83,8 +83,8 @@ def snapshot_status():
             'archiveN': state.get('archiveN', 0), 'lastSave': w.get('lastSnapshotAt', 'pending!'),
             'snapRepo': 'femidaali537-afk/x402-earnings-api (chat-history branch!)',
             'historySafe': True, 'agents': len(state['agents']),
-            'saveDebug': w.get('saveDebug', {}),
-            'saveErrs': [e for e in w.get('errLog', []) if e.get('where') == 'save_history'][-3:],
+            'saveDebug': (w.get('saveDebug') or {}),
+            'saveErrs': [e for e in (w.get('errLog') or []) if isinstance(e, dict) and e.get('where') == 'save_history'][-3:],
             'snapshotBytes': w.get('lastSnapshotBytes', 0)}
 
 
