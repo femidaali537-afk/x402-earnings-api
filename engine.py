@@ -82,7 +82,10 @@ def snapshot_status():
     return {'ok': True, 'msgId': state['msgId'], 'liveBuffer': len(state['chat']),
             'archiveN': state.get('archiveN', 0), 'lastSave': w.get('lastSnapshotAt', 'pending!'),
             'snapRepo': 'femidaali537-afk/x402-earnings-api (chat-history branch!)',
-            'historySafe': True, 'agents': len(state['agents'])}
+            'historySafe': True, 'agents': len(state['agents']),
+            'saveDebug': w.get('saveDebug', {}),
+            'saveErrs': [e for e in w.get('errLog', []) if e.get('where') == 'save_history'][-3:],
+            'snapshotBytes': w.get('lastSnapshotBytes', 0)}
 
 
 def decree_history(limit=30):
@@ -2287,10 +2290,20 @@ _SAVE_LOCK = threading.Lock()   # 🛡️ single-writer: overlapping saves = ski
 _TOK_WARNED = False
 
 
+def _sd(stage, extra=''):
+    try:
+        state['world']['saveDebug'] = {'stage': str(stage)[:40], 'extra': str(extra)[:80], 't': now()}
+    except Exception:
+        pass
+
+
 def save_history():
+    _sd('entered')
     if not _SAVE_LOCK.acquire(blocking=False):
+        _sd('skip_lock_held')
         return False             # pehla save chal raha — ye cycle skip (timer aakega)
     try:
+        _sd('locked')
         if not gh_token():
             global _TOK_WARNED
             if not _TOK_WARNED: # 🚨 silent-fail BAND — ek baar warn, phir skip
@@ -2301,11 +2314,14 @@ def save_history():
         n_ag = len(state['agents'])
         if n_ag < 1000:
             log_error('save_history', Exception('GUARD skip: agents=%d < 1000 (corrupt state!)' % n_ag))
+            _sd('no_token')
             return False
         last_ok = int(state['world'].get('lastSnapshotMsgId', 0) or 0)
         if int(state['msgId']) < last_ok:
             log_error('save_history', Exception('GUARD skip: msgId %s < saved %s (out-of-order)' % (state['msgId'], last_ok)))
+            _sd('guard_msgid', last_ok)
             return False
+        _sd('building_snap')
         compact_chat()
         snap = {
             'v': 1, 'schema': SCHEMA_VERSION, 'savedAt': now(), 'msgId': state['msgId'], 'archiveN': state.get('archiveN', 0),
@@ -2326,7 +2342,9 @@ def save_history():
         gz = gzip.compress(json.dumps(snap, default=str).encode())
         body = {'message': 'snapshot [auto-py] ' + now(), 'content': base64.b64encode(gz).decode(), 'branch': 'chat-history'}
         if sha: body['sha'] = sha
+        _sd('putting', len(body.get('content', '')))
         r = requests.put(url, json=body, headers={**hdrs, 'Content-Type': 'application/json'}, timeout=60)
+        _sd('put_done', getattr(r, 'status_code', '?'))
         if r.ok:
             state['world']['lastSnapshotAt'] = now()
             state['world']['lastSnapshotMsgId'] = int(state['msgId'])
