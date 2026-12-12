@@ -2097,10 +2097,15 @@ def swarm_sandbox(task, n=3):
         try:                           # har part = hard 18s timeout (slow provider team na khaye)
             _ex = ThreadPoolExecutor(max_workers=1)
             try:
-                ans = str(_ex.submit(agent_smart_answer, a,
-                    f'[TEAM SUBTASK — sirf iska seedha jawab do: {sub}] '
-                    'Apni kahani, pehle ki baatein ya meta baat DOHRAO MAT — '
-                    'practical, short, honest jawab.').result(timeout=18) or '')[:900]
+                # direct call (agent_smart_answer RECENT-chat se leak karta tha — R14)
+                ans = str(_ex.submit(call_llm, [
+                    {'role': 'system', 'content': f'Tum colony team ke member '
+                        f'{a.get("name", "agent")} ho. Team subtask ka seedha, short, '
+                        'practical jawab do — koi kahani, pehle ki baatein ya meta baat nahi. '
+                        'Fact verify nahi toh "pakka nahi pata" likho, number uchhalna mat. '
+                        'Hindi/Hinglish chalega.'},
+                    {'role': 'user', 'content': 'TEAM SUBTASK: ' + str(sub)}],
+                    max_tokens=260, lane='interactive').result(timeout=18) or '')[:900]
             finally:
                 _ex.shutdown(wait=False)
         except Exception:
