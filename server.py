@@ -1162,6 +1162,7 @@ def stats():
         'evalResults': st.get('evalResults', {}),
         'agentActions': (w.get('agentActions') or [])[-8:],
         'actionsTotal': len(w.get('agentActions') or []),
+        'lastSnapshotBytes': w.get('lastSnapshotBytes', 0),
     })
 
 

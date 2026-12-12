@@ -280,8 +280,8 @@ def _act_detect(text):
 def maybe_act(agent, text, vibe=''):
     """Baat pe ACTION dispatch (background thread). Rate-limited + recursion-safe."""
     try:
-        if vibe in ('sys', 'god', 'action-done'):
-            return False
+        if vibe in ('sys', 'god', 'action-done', 'train', 'learning', 'earn'):
+            return False          # 🚫 completion vibes (level-up/course/promo) = naya action NAHI
         name = agent.get('name') or ''
         if not name or str(agent.get('aid', '')) == 'god':
             return False
@@ -369,6 +369,9 @@ def key_for(prov):
         if k: return k
     return static_key or ''
 
+_LLM_BG_SEM = threading.BoundedSemaphore(4)   # 🚦 bg LLM calls ≤4 concurrent — interactive FREE!
+
+
 def call_llm(prompt, max_tokens=400, tries=None, lane='bg'):
     """Provider rotation — free backends!
     🛡️ CIRCUIT BREAKER: lagataar 3 fail = 60s cooldown (provider rest pe).
@@ -382,39 +385,48 @@ def call_llm(prompt, max_tokens=400, tries=None, lane='bg'):
         _ls = state['world']['llmStats']
         order = sorted(order, key=lambda i: _ls.get(PROVIDERS[i][0], {}).get('msAvg', 1500))
     t0 = time.time()
-    for i in order[:8]:
-        name, url, model, gap, sk, ek = PROVIDERS[i]
-        if ek and not key_for(PROVIDERS[i]): continue
-        if time.time() - _llm_last.get(name, 0) < gap: continue
-        st = state['world']['llmStats'].setdefault(name, {'ok': 0, 'fail': 0})
-        if time.time() < float(st.get('coolUntil', 0) or 0): continue   # 🔌 circuit OPEN
-        t1 = time.time()
-        try:
-            r = requests.post(url, json={'model': model, 'messages': [{'role': 'user', 'content': str(prompt)[:3000]}], 'max_tokens': max_tokens},
-                              headers={'Content-Type': 'application/json', **({'Authorization': 'Bearer ' + key_for(PROVIDERS[i])} if key_for(PROVIDERS[i]) else {})},
-                              timeout=30)
-            _llm_last[name] = time.time()
-            j = r.json()
-            if j.get('error'): raise RuntimeError(str(j['error'])[:60])
-            ch = (j.get('choices') or [{}])[0].get('message') or {}
-            c = ch.get('content') or ch.get('reasoning') or ''
-            if c:
-                st['ok'] += 1
-                el = int((time.time() - t1) * 1000)
-                st['msAvg'] = int(float(st.get('msAvg', el)) * 0.8 + el * 0.2)
-                st['consec'] = 0
-                st['coolUntil'] = 0
-                return str(c)
-            raise RuntimeError('empty')
-        except Exception as e:
-            st['fail'] += 1
-            st['last'] = str(e)[:60]
-            st['consec'] = int(st.get('consec', 0) or 0) + 1
-            if st['consec'] >= 3:
-                st['coolUntil'] = time.time() + 60      # circuit OPEN - 60s rest
-                st['lastErr'] = str(e)[:60]
-            continue
-    return ''
+    _bg_gate = (lane != 'interactive')
+    if _bg_gate:
+        try: _LLM_BG_SEM.acquire(timeout=15)
+        except Exception: pass
+    try:
+        for i in order[:8]:
+            name, url, model, gap, sk, ek = PROVIDERS[i]
+            if ek and not key_for(PROVIDERS[i]): continue
+            if time.time() - _llm_last.get(name, 0) < gap: continue
+            st = state['world']['llmStats'].setdefault(name, {'ok': 0, 'fail': 0})
+            if time.time() < float(st.get('coolUntil', 0) or 0): continue   # 🔌 circuit OPEN
+            t1 = time.time()
+            try:
+                r = requests.post(url, json={'model': model, 'messages': [{'role': 'user', 'content': str(prompt)[:3000]}], 'max_tokens': max_tokens},
+                                  headers={'Content-Type': 'application/json', **({'Authorization': 'Bearer ' + key_for(PROVIDERS[i])} if key_for(PROVIDERS[i]) else {})},
+                                  timeout=30)
+                _llm_last[name] = time.time()
+                j = r.json()
+                if j.get('error'): raise RuntimeError(str(j['error'])[:60])
+                ch = (j.get('choices') or [{}])[0].get('message') or {}
+                c = ch.get('content') or ch.get('reasoning') or ''
+                if c:
+                    st['ok'] += 1
+                    el = int((time.time() - t1) * 1000)
+                    st['msAvg'] = int(float(st.get('msAvg', el)) * 0.8 + el * 0.2)
+                    st['consec'] = 0
+                    st['coolUntil'] = 0
+                    return str(c)
+                raise RuntimeError('empty')
+            except Exception as e:
+                st['fail'] += 1
+                st['last'] = str(e)[:60]
+                st['consec'] = int(st.get('consec', 0) or 0) + 1
+                if st['consec'] >= 3:
+                    st['coolUntil'] = time.time() + 60      # circuit OPEN - 60s rest
+                    st['lastErr'] = str(e)[:60]
+                continue
+        return ''
+    finally:
+        if _bg_gate:
+            try: _LLM_BG_SEM.release()
+            except Exception: pass
 
 def solo_llm(prompt, max_tokens=400):
     return call_llm(prompt, max_tokens, tries=['pollinations-fast', 'ai-horde-qwen4', 'kilo-auto', 'ai-horde-llama', 'ovh-llama-70b'])
@@ -1033,7 +1045,10 @@ def load_history():
     try:
         r = requests.get(HISTORY_RAW, timeout=25)
         if r.status_code == 200:
-            d = r.json()
+            try:
+                d = r.json()                       # purana plain-JSON format
+            except Exception:
+                d = json.loads(gzip.decompress(r.content).decode('utf-8'))   # 🗜️ naya gz format
             for k in ('agents', 'knowledge', 'lessons', 'world', 'actions', 'dms', 'valueEvents', 'earnBoard', 'benchmarks', 'trainingStats'):
                 if d.get(k) is not None:
                     if isinstance(d[k], dict) and isinstance(state.get(k), dict):
@@ -1738,6 +1753,7 @@ def bench_train(agent_name, bench_id=''):
     r['rawScore'] = r['score']
     r['score'] = min(100, r['score'] + mastery)
     r['mastery'] = mastery
+    # 🔒 EVAL ISOLATION: eval_sets/*.jsonl yahan KABHI nahi padha jaata — practice prompts LLM-generated; held-out sirf eval_run me
     # store training record (agent ke andar!)
     a['training'][bid].append({'score': r['score'], 'raw': r['rawScore'], 't': now(),
                                'attempt1': r.get('attempt1', False), 'rounds': r.get('criticRounds', 1),
@@ -1844,7 +1860,7 @@ def agent_smart_answer(agent, question, personality=True):
         f"Agar HAAN toh sirf EK command likho (jaise: search <topic> | research <topic> | "
         f"wiki <topic> | browse https://... | date | echo <text> | grep <q> | find <q> ). "
         f"Agar NAHI toh sirf NO. ({lang_hint()})",
-        90)
+        90, lane='interactive')
     need = str(need or '').strip()
     ctx = ''
     if need and 'kaam karunga' not in need and len(need) < 150 and not need.upper().startswith('NO'):
@@ -1860,7 +1876,7 @@ def agent_smart_answer(agent, question, personality=True):
             reason = clean_llm(call_llm(
                 'Sawaal: [' + str(question)[:250] + '] — ye SIRF tere ANDAR ka sochna hai (chat me kabhi mat dikhana). '
                 'Max 3 short bullets: (1) kya pucha (2) kya known/facts (3) kya jawab dena hai. (' + lang_hint() + ')',
-                220)) or ''
+                220, lane='interactive')) or ''
             if reason and 'kaam karunga' not in reason:
                 ctx += '\nTERA REASONING STEP (andar ka, jawab me mat dohra): ' + reason[:300]
         except Exception:
@@ -1871,7 +1887,7 @@ def agent_smart_answer(agent, question, personality=True):
         pre + f"GOD ne colony me SAWAAL poocha: [{str(question)[:300]}].{ctx} "
         f"SOCHKE, apni personality me 40 words ka jawab de ({lang_hint()}). "
         "SIRF jawab — meta baat nahi!",
-        320))
+        320, lane='interactive'))
     if (not ans or 'kaam karunga' in ans or len(ans) < 8 or
             any(x in ans.lower() for x in ('must embody', 'embody the persona', 'speak in character',
                                            'apni personality me bol', 'the persona', '- style:'))):
@@ -2043,7 +2059,7 @@ def personal_chat(agent_name, message):
     if any(k in msg.lower() for k in ('?', 'kitna', 'kya time', 'date', 'kaise', 'current', 'aaj', 'news', 'price', 'search', 'dhundh')):
         try:
             need = call_llm(f"Sawaal: [{msg[:150]}] — iska jawab dene ke liye EK command chahiye? "
-                            f"HAAN: command likho (date|echo|grep|find|browse <url>) | NAHI: NO. ({lang_hint()})", 80)
+                            f"HAAN: command likho (research <topic>|search <q>|wiki <topic>|browse <url>|date|echo|grep|find) | NAHI: NO. ({lang_hint()})", 80, lane='interactive')
             need = str(need or '').strip()
             if need and 'kaam karunga' not in need and len(need) < 150 and not need.upper().startswith('NO'):
                 out = term_exec(agent['name'], need[:200])
@@ -2051,7 +2067,7 @@ def personal_chat(agent_name, message):
                            f"is output ko jawab me USE karo!")
         except Exception:
             pass
-    reply = clean_llm(call_llm(prompt, 120)) or ''
+    reply = clean_llm(call_llm(prompt, 120, lane='interactive')) or ''
     # 🛡️ fallback/meta chat me kabhi NAHI — apna polite nudge do!
     if not reply or 'kaam karunga' in reply or len(reply) < 5:
         reply = f"Ji GOD! 🙏 {agent['name']} yahan hai — boliye, kya baat karni hai?"
@@ -2267,9 +2283,20 @@ def collect_mission():
     return {'ok': True, 'finalResult': result, 'contributions': len(contribs)}
 
 
+_SAVE_LOCK = threading.Lock()   # 🛡️ single-writer: overlapping saves = skip, no GitHub conflict
+_TOK_WARNED = False
+
+
 def save_history():
-    if not gh_token(): return False
+    if not _SAVE_LOCK.acquire(blocking=False):
+        return False             # pehla save chal raha — ye cycle skip (timer aakega)
     try:
+        if not gh_token():
+            global _TOK_WARNED
+            if not _TOK_WARNED: # 🚨 silent-fail BAND — ek baar warn, phir skip
+                _TOK_WARNED = True
+                log_error('save_history', Exception('GH token EMPTY (GH_MODELS_TOKEN/GH_AGENT_TOKEN) — snapshot SKIPPED'))
+            return False
         # 🛡️ INVARIANT GUARD — corrupt/empty state KABHI GitHub pe overwrite NAHI!
         n_ag = len(state['agents'])
         if n_ag < 1000:
@@ -2293,17 +2320,28 @@ def save_history():
         try:
             fr = requests.get(url, params={'ref': 'chat-history'}, headers=hdrs, timeout=10)
             if fr.ok: sha = fr.json().get('sha')
-        except Exception: pass
-        body = {'message': 'snapshot [auto-py] ' + now(), 'content': base64.b64encode(json.dumps(snap, default=str).encode()).decode(), 'branch': 'chat-history'}
+        except Exception as e:
+            log_error('save_history', Exception('sha GET fail: ' + str(e)[:60]))
+        # 🗜️ GZIP: 37.5MB JSON → ~6MB (GitHub PUT fast + timeout se bachav). Loader backward-compatible!
+        gz = gzip.compress(json.dumps(snap, default=str).encode())
+        body = {'message': 'snapshot [auto-py] ' + now(), 'content': base64.b64encode(gz).decode(), 'branch': 'chat-history'}
         if sha: body['sha'] = sha
-        r = requests.put(url, json=body, headers={**hdrs, 'Content-Type': 'application/json'}, timeout=30)
+        r = requests.put(url, json=body, headers={**hdrs, 'Content-Type': 'application/json'}, timeout=60)
         if r.ok:
             state['world']['lastSnapshotAt'] = now()
             state['world']['lastSnapshotMsgId'] = int(state['msgId'])
+            state['world']['lastSnapshotBytes'] = len(body.get('content', ''))   # 📏 size growth track
+        else:
+            log_error('save_history', Exception('snapshot PUT http ' + str(getattr(r, 'status_code', '?'))))
         return r.ok
     except Exception as e:
         log_error('save_history', e)
         return False
+    finally:
+        try:
+            _SAVE_LOCK.release()
+        except Exception:
+            pass
 
 # ══════════════ ACTION LOOP — colony jeevit! ══════════════
 CHAT_LINES = [
