@@ -898,7 +898,18 @@ function setHTML(id, v){ const el = $(id); if(el) el.innerHTML = v; }
 function setTXT(id, v){ const el = $(id); if(el) el.textContent = v; }
 function esc(t){ return String(t==null?'':t).replace(/</g,'&lt;').slice(0,150); }
 async function j(u){ try{ return await (await fetch(u, {signal: (typeof AbortSignal!=='undefined' && AbortSignal.timeout) ? AbortSignal.timeout(20000) : undefined})).json(); }catch(e){ return {}; } }
-async function j2(u, data){ try{ const r = await fetch(u, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(data)}); return await r.json(); }catch(e){ return {error: String(e)}; } }
+async function j2(u, data){
+  try{
+    const r = await fetch(u, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(data)});
+    const ct = (r.headers.get('content-type') || '');
+    if(!ct.includes('json')){  // deploy/restart window = HTML milega (404/502) — JSON.parse mat karo!
+      return {ok:false, error: (r.status === 404 ? 'Route nahi mila — deploy shayad abhi chal raha hai' : 'Server abhi restart/deploy me hai') + ' —2 min baad try karo 🙏 (HTTP ' + r.status + ')'};
+    }
+    return await r.json();
+  }catch(e){
+    return {ok:false, error: 'Network/parsing issue: ' + String(e).slice(0,140) + ' — ya server update me hai, thodi der baad try karo 🙏'};
+  }
+}
 
 function toast(msg, ok){
   const box = $('toast-box'); if(!box) return;

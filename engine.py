@@ -2052,6 +2052,13 @@ def swarm_sandbox(task, n=3):
     task = str(task or '')[:600].strip()
     if not task:
         return {'ok': False, 'error': 'empty task'}
+    if len(task) < 6:
+        # "Hii"-jaisa chhota input = bekar swarm ki jagah seedha friendly nudge (honest)
+        return {'ok': True, 'task': task, 'plan': [], 'parts': [],
+                'final': 'Hii! 👋 Sirf "Hii" se team kaam nahi kar payegi — kya kaam ya '
+                         'sawaal hai? Detail me likho (jaise "3 saving tips" ya "earning plan '
+                         'banao"), team turant jut jayegi 🏝️',
+                'ms': 0, 'truncated': False}
     from concurrent.futures import ThreadPoolExecutor
     # 1) PLAN — leader task ko chhote numbered hisso me baant'ta hai (hard 20s)
     plan_txt = ''
