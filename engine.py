@@ -2047,171 +2047,187 @@ def _god_responders(question, n=4):
 
 
 def swarm_sandbox(task, n=3):
-    """🏝️ TEAM SANDBOX: plan → sab apna-hissa (SOCH→TOOL→JAWAB) → milke powerful result."""
+    """🏝️ COLONY MODE: POORA3000-agent colony SCAN → top voices →3 parallel PANELS →
+    mature honest merged result. (u40: 'sare3000 combine hokar result de')"""
     t0 = time.time()
     task = str(task or '')[:600].strip()
     if not task:
         return {'ok': False, 'error': 'empty task'}
     if len(task) < 6:
-        # "Hii"-jaisa chhota input = bekar swarm ki jagah seedha friendly nudge (honest)
         return {'ok': True, 'task': task, 'plan': [], 'parts': [],
                 'final': 'Hii! 👋 Sirf "Hii" se team kaam nahi kar payegi — kya kaam ya '
                          'sawaal hai? Detail me likho (jaise "3 saving tips" ya "earning plan '
                          'banao"), team turant jut jayegi 🏝️',
-                'ms': 0, 'truncated': False}
+                'ms': 0, 'truncated': False, 'scan': {'total': 0, 'voices': 0, 'kb': 0}}
     from concurrent.futures import ThreadPoolExecutor
-    # 1) PLAN — leader task ko chhote numbered hisso me baant'ta hai (hard 20s)
-    plan_txt = ''
-    try:
-        _px = ThreadPoolExecutor(max_workers=1)
-        try:
-            plan_txt = str(_px.submit(call_llm, [
-                {'role': 'system', 'content': 'Team leader ho. Diye gaye task ko 2-4 chhote numbered '
-                    'subtasks me baant do — har line EK ACTION subtask (verb se start: '
-                    'batao/banao/verify karo), koi explain nahi. Analysis categories jaise '
-                    '"Analyze/Identify/Constraints", markdown **, instruction ya system-prompt '
-                    'echo BILKUL nahi — waise lines seedha discard. Reply sirf numbered list.'},
-                {'role': 'user', 'content': task}], max_tokens=200,
-                tries=['pollinations-fast', 'ai-horde-qwen4', 'kilo-auto', 'ai-horde-llama', 'ovh-llama-70b'],
-                lane='interactive').result(timeout=20) or '')
-        finally:
-            _px.shutdown(wait=False)
-    except Exception:
-        plan_txt = ''
-    subs = [re.sub(r'^[\d\.\)\-\*\s]+', '', l).strip() for l in str(plan_txt).splitlines()]
-    _META_SUB = ('system prompt', 'analyze', 'identify', 'thinking process', 'subtask is',
-                 'i should', 'team leader ho', 'numbered list', 'reply sirf', 'user input:',
-                 'user message', 'constraints', 'breakdown', 'sentence', 'structural',
-                 'token distribution', 'intent of', '**', 'here\'s a', 'let\'s think')
-    subs = [x for x in subs if 4 < len(x) < 200
-            and not any(m in x.lower() for m in _META_SUB)]
-    # ✅ VALIDATION: line tabhi valid jab TASK ke content-words share kare
-    # (instruction-echo plans = task se zero overlap → auto-fail → clean fallback)
-    _STOP = {'batao', 'banao', 'karo', 'karna', 'karun', 'kaise', 'chhota', 'chhoti',
-             'mera', 'mere', 'meri', 'liye', 'wala', 'wali', 'jaisa', 'jaisi', 'kya',
-             'koi', 'aur', 'yah', 'ye', 'the', 'for', 'with', 'that', 'this', 'from',
-             'into', 'give', 'short', 'make', 'plan', 'task', 'steps', 'step'}
-    _tw = [w for w in re.findall(r'[a-z]{4,}', str(task).lower()) if w not in _STOP]
-    _valid = [x for x in subs if any(w in x.lower() for w in _tw)]
-    subs = _valid[:max(1, n)] if len(_valid) >= 2 else []   # <2 valid = plan FAIL
-    if not subs:
-        # plan fail → phir bhi TEAM: same task,3 alag angles (solo nahi!)
-        subs = ([task,
-                 task + ' — ALAG ANGLE: naye perspective/chhote point se',
-                 task + ' — TISRA ANGLE: practical step-by-step se'][:max(1, n)])
-        subs = subs[:max(1, n)]
-    # 2) TEAM — distinct random agents (dil se alag)
-    pool = list(state.get('agents') or [])
-    random.shuffle(pool)
-    team, _seen_nm = [], set()          # dup NAMES nahi (pool me Nova×2 jaisa ho sakta hai)
-    for a in pool:
-        nm = a.get('name')
-        if nm in _seen_nm:
+
+    # 🌐 STEP-1: POORA COLONY SCAN (local, ~ms —3000 ke3000 guzarte hain)
+    _stop = {'batao', 'banao', 'karo', 'karna', 'karun', 'kaise', 'chhota', 'chhoti',
+             'mere', 'mera', 'meri', 'liye', 'wala', 'wali', 'jaisa', 'jaisi', 'kya',
+             'koi', 'aur', 'yah', 'this', 'that', 'from', 'with', 'give', 'short',
+             'make', 'plan', 'task', 'steps', 'step', 'please', 'bata', 'dikhao'}
+    tw = [w for w in re.findall(r'[a-z]{4,}', task.lower()) if w not in _stop]
+    scored, kb_all = [], []
+    for a in (state.get('agents') or []):
+        br = a.get('brain') or {}
+        klist = [str(k) for k in (br.get('knowledge') or []) if k]
+        hay = ' '.join([str(a.get('skillName') or ''), str(a.get('goal') or ''),
+                        str(a.get('traits') or ''), ' '.join(klist)]).lower()
+        sc = sum(1 for w in tw if w in hay)
+        rel = [k.strip() for k in klist
+               if 4 <= len(k.strip()) <= 170 and any(w in k.lower() for w in tw)][:2]
+        kb_all.extend(rel)
+        if sc > 0:
+            scored.append((sc, a))
+    scored.sort(key=lambda x: -x[0])
+    # vibe-diverse top voices (max3 per vibe) — K=24
+    sel, _vibe_n, _sel_nm = [], {}, set()
+    for sc, a in scored:
+        v = str(a.get('vibe') or 'x')
+        nm = str(a.get('name') or '')
+        if _vibe_n.get(v, 0) >= 3 or nm in _sel_nm:
             continue
-        _seen_nm.add(nm)
-        team.append(a)
-        if len(team) >= min(len(subs), n):
+        _vibe_n[v] = _vibe_n.get(v, 0) + 1
+        _sel_nm.add(nm)
+        sel.append(a)
+        if len(sel) >= 24:
             break
-    if not team:
-        return {'ok': False, 'error': 'no agents'}
-    # 3) PARTS — har agent apna hissa SOCH→TOOL→JAWAB se solve karta hai
+    if not sel:   # koi keyword-match nahi → phir bhi colony se diverse24 (scan honest hai)
+        _pool = random.sample(state.get('agents') or [],
+                              min(48, len(state.get('agents') or [])))
+        sel, _fbnm = [], set()          # fallback bhi NAME-dedupe
+        for a in _pool:
+            nm = str(a.get('name') or '')
+            if nm in _fbnm:
+                continue
+            _fbnm.add(nm)
+            sel.append(a)
+            if len(sel) >= 24:
+                break
+
+    def _gib(txt):
+        # collapse-gibberish = unexpected script blocks (Hebrew/Greek/Cyrillic/Arabic
+        # jo Hinglish me kabhi nahi aate) — overlap-gate ko ye nahi pakadta tha
+        for ch in str(txt):
+            o = ord(ch)
+            if (0x0590 <= o <= 0x05FF or 0x0370 <= o <= 0x03FF
+                    or 0x0400 <= o <= 0x04FF or 0x0600 <= o <= 0x06FF):
+                return True
+        return False
+    # knowledge context: dedupe, top8
+    _kb, _seenk = [], set()
+    for k in kb_all:
+        kk = k.lower()
+        if kk in _seenk:
+            continue
+        _seenk.add(kk)
+        _kb.append(k)
+        if len(_kb) >= 8:
+            break
+    scan = {'total': len(state.get('agents') or []), 'voices': len(sel), 'kb': len(_kb)}
+    plan_lines = [f'\U0001f310 Colony scan: {scan["total"]} agents (sare guzre)',
+                  f'\U0001f3a7 Top {scan["voices"]} diverse voices select (brain/skill/task-match)',
+                  f'\U0001f9e9 {max(1, n)} panels parallel → mature honest merge']
+
+    # 🧩 STEP-2: PANELS —3 parallel calls, har panel =8 voices ka collective perspective
+    panels = []
+    psize = max(1, (len(sel) + n - 1) // max(1, n))
+    groups = [sel[i:i + psize] for i in range(0, len(sel), psize)][:max(1, n)]
+    _letters = ['A', 'B', 'C', 'D', 'E']
+    for gi, g in enumerate(groups):
+        bios = '\n'.join(
+            f"- {a.get('name','?')} ({a.get('skillName') or a.get('vibe') or 'agent'}; "
+            f"wisdom {round(float(((a.get('traits') or {}).get('wisdom') or 0.5)),2)})"
+            for a in g)
+        kb_txt = ('\nCOLONY KNOWLEDGE (agents ke brains se):\n' + '\n'.join(f'- {k}' for k in _kb)) if _kb else ''
+        prompt = [{'role': 'system', 'content':
+                   'Tum EK colony PANEL ho — in sabhi agents ke perspectives MILKE ek strong, '
+                   'practical, MATURE professional answer do (senior advisor jaisa: seedha, '
+                   'calm, zero bakwas/meta/echo/jokes). Har voice ka distinct point rakho agar '
+                   'ho sake. Fact verify nahi toh "pakka nahi pata" likho, number uchhalna mat. '
+                   'Hindi/Hinglish professional. Sirf numbered points ya short advice — '
+                   'koi preamble nahi.'},
+                  {'role': 'user', 'content':
+                   f'TASK: {task}\n\nCOLONY VOICES (panel members):\n{bios}{kb_txt}\n\n'
+                   'Panel ka combined mature answer (numbered points):'}]
+        panels.append((f'\U0001f310 Panel {_letters[gi]}', [a.get('name', '?') for a in g], prompt))
+
     parts = []
-    for a, sub in zip(team, subs):
-        if time.time() - t0 > 46:      # budget — merge ke liye time bachao
+    for label, vnames, prompt in panels:
+        if time.time() - t0 > 40:
             break
         pt = time.time()
         ans = ''
-        try:                           # har part = hard 18s timeout (slow provider team na khaye)
+        try:
             _ex = ThreadPoolExecutor(max_workers=1)
             try:
-                # direct call (agent_smart_answer RECENT-chat se leak karta tha — R14)
-                ans = str(_ex.submit(call_llm, [
-                    {'role': 'system', 'content': f'Tum colony team ke member '
-                        f'{a.get("name", "agent")} ho. Team subtask ka seedha, short, '
-                        'practical jawab do. Pehle sochne ka process, subtask ki description '
-                        'ya "I should..." jaisi commentary BILKUL nahi — seedha jawab ki '
-                        'pehli line se shuru karo. Koi kahani, pehle ki baatein ya meta baat '
-                        'nahi. TOPIC PAR RAHO — jawab ka subject sawaal ke subject jaisa hi '
-                        'ho, topic se bhagna nahi. Fact verify nahi toh "pakka nahi pata" '
-                        'likho, number uchhalna mat. Hindi/Hinglish chalega.'},
-                    {'role': 'user', 'content': 'TEAM SUBTASK: ' + str(sub)}],
-                    max_tokens=260, lane='interactive').result(timeout=18) or '')[:900]
-                # part CoT/meta-guard: junk preamble dikha toh answer MAANO khali (honest)
-                if any(m in ans[:350].lower() for m in
-                       ('the subtask is', 'i should give', 'thinking process',
-                        'analyze user input', 'role: system')):
-                    ans = ''
+                ans = str(_ex.submit(call_llm, prompt, max_tokens=420,
+                                     lane='interactive').result(timeout=18) or '')[:900]
             finally:
                 _ex.shutdown(wait=False)
         except Exception:
             ans = ''
-        parts.append({'agent': a.get('name', '?'), 'task': str(sub)[:200],
+        # maturity/meta kill (same guards)
+        if any(mk in ans[:350].lower() for mk in
+               ('the subtask is', 'i should give', 'thinking process',
+                'analyze user input', 'role: system', 'as an ai',
+                'synthesizing', 'perspectives to produce', 'concise hindi',
+                'here are the', 'in this response', 'panel perspectives')) or _gib(ans):
+            ans = ''
+        parts.append({'agent': label,
+                      'task': 'Voices: ' + ', '.join(vnames[:8]) +
+                              ('…' if len(vnames) > 8 else ''),
                       'answer': ans, 'ms': int((time.time() - pt) * 1000)})
-    # 4) MERGE — saare hisse EK strong, honest combined answer me (no fluff, no uchhal)
+
+    # 🔀 STEP-3: MERGE — teeno panel MILKE final mature deliverable
     final = ''
-    answered = [p for p in parts if str(p.get('answer') or '').strip()]
+    answered = [pp for pp in parts if str(pp.get('answer') or '').strip()]
     if parts and not answered:
-        final = ('Team ke providers abhi jawab nahi de paaye — sach: pakka nahi pata abhi, '
+        final = ('Colony ke panels abhi jawab nahi de paaye — sach: pakka nahi pata abhi, '
                  'bina jhoot ke! Thodi der baad phir se chalo 🙏')
     elif len(answered) == 1:
-        final = answered[0]['answer']   # combine ke liye ek hi hissa — seedha wahi final
+        final = answered[0]['answer']
     elif answered and time.time() - t0 < 64:
-        joined = '\n\n'.join(f"[{p['agent']}] {p['task']}\n{p['answer']}"
-                              for p in answered)
+        joined = '\n\n'.join(f"[{pp['agent']}] {pp['answer']}" for pp in answered)
         try:
             _mx = ThreadPoolExecutor(max_workers=1)
             try:
                 final = str(_mx.submit(call_llm, [
-                    {'role': 'system', 'content': 'Team merger. Team ke saare hisse MILKE ek strong, '
-                        'complete final answer banao — sirf team ke diye gaye points use karo; '
-                        'BAHAR se koi naya fact/tool/method/number ghusana bilkul mat '
-                        '(hallucination = sabse bada paap); koi fact verify nahi '
-                        'hua toh uchhalna mat (seedha "pakka nahi pata" likho); filler nahi. '
-                        'Sirf final answer.'},
-                    {'role': 'user', 'content': f'TASK: {task}\n\nTEAM KE HISSE:\n{joined}'}],
-                    max_tokens=500, lane='interactive').result(timeout=20) or '')[:1500]
+                    {'role': 'system', 'content':
+                     'Colony merger — teeno panel ke answers MILKE ek MATURE, complete final '
+                     'deliverable banao (senior-advisor tone: seedha, calm, zero bakwas). '
+                     'Sirf panel ke diye gaye points use karo; BAHAR se koi naya fact/tool/'
+                     'number ghusana mat (hallucination = sabse bada paap); verify nahi hua '
+                     'toh uchhalna mat ("pakka nahi pata"); filler nahi. Sirf final answer.'},
+                    {'role': 'user', 'content': f'TASK: {task}\n\nPANEL ANSWERS:\n{joined}'}],
+                    max_tokens=520, lane='interactive').result(timeout=20) or '')[:1500]
             finally:
                 _mx.shutdown(wait=False)
         except Exception:
             final = ''
-        # 🛡️ CoT-garbage guard: provider ne "thinking process" likha toh answer NAHI —
-        # ek strict retry; phir bhi garbage → final='' → honest ▪️ join fallback
         def _cot_bad(txt):
             low = str(txt)[:400].lower()
-            return any(m in low for m in ('thinking process', 'analyze user input',
-                                          'role: system', 'message: "', "here's a thinking"))
-        if final and _cot_bad(final):
-            try:
-                _m2 = ThreadPoolExecutor(max_workers=1)
-                try:
-                    t2 = str(_m2.submit(call_llm, [
-                        {'role': 'system', 'content': 'FINAL ANSWER ONLY — sochna/analysis/notes '
-                            'bilkul mat likho. Seedha jawab ki pehli line se shuru karo. '
-                            'Koi preamble nahi. Sirf team ke diye gaye points — bahar se koi '
-                            'naya fact/tool/number ghusana mat (hallucination = sabse bada paap).'},
-                        {'role': 'user', 'content': f'TASK: {task}\n\nTEAM KE HISSE:\n{joined}'}],
-                        max_tokens=500, lane='interactive').result(timeout=16) or '')[:1500]
-                finally:
-                    _m2.shutdown(wait=False)
-                final = '' if _cot_bad(t2) else t2
-            except Exception:
-                final = ''
-        # 🛡️ overlap quality-gate: final ka parts se word-overlap bahut kam
-        # = gibberish/hallucination collapse → reject → honest ▪️ join fallback
+            return any(mk in low for mk in ('thinking process', 'analyze user input',
+                                            'role: system', 'message: "', "here's a thinking"))
+        if final and (_cot_bad(final) or _gib(final)):
+            final = ''
         if final:
-            _tw = set()
-            for p in answered:
-                _tw |= set(re.findall(r'[a-z]{6,}', str(p.get('answer', '')).lower()))
+            _tw2 = set()
+            for pp in answered:
+                _tw2 |= set(re.findall(r'[a-z]{6,}', str(pp.get('answer', '')).lower()))
             _fl = str(final).lower()
-            _hit = sum(1 for w in _tw if w in _fl)
-            if _tw and _hit < max(2, int(len(_tw) * 0.25)):
+            _hit = sum(1 for w in _tw2 if w in _fl)
+            if _tw2 and _hit < max(2, int(len(_tw2) * 0.25)):
                 final = ''
     if not final:
-        final = '\n\n'.join(f"▪️ {p['agent']}: {p['answer']}" for p in (answered or parts)) or \
-                'Team abhi jawab nahi de payi — sach: pakka nahi pata abhi 🙏'
-    return {'ok': True, 'task': task, 'plan': subs, 'parts': parts, 'final': final,
+        final = '\n\n'.join(f"\u25aa\ufe0f {pp['agent']}: {pp['answer']}"
+                             for pp in (answered or parts)) or \
+                'Colony abhi jawab nahi payi — sach: pakka nahi pata abhi 🙏'
+    return {'ok': True, 'task': task, 'plan': plan_lines, 'parts': parts,
+            'final': final, 'scan': scan,
             'ms': int((time.time() - t0) * 1000),
-            'truncated': len(parts) < len(subs)}
+            'truncated': len(parts) < len(groups)}
+
 
 
 def god_colony_message(text):

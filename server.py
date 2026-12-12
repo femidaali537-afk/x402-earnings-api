@@ -1164,9 +1164,10 @@ async function runSwarm(which){
     swScroll(ids.th); return;
   }
   let h = '<div class="sw-msg sw-team"><span class="sw-av">🏝️</span><div style="flex:1;min-width:0;">';
+  if(r.scan && r.scan.total){ h += '<div class="muted" style="margin-bottom:6px">🌐 ' + r.scan.total + ' agents scanned · ' + r.scan.voices + ' voices · ' + r.scan.kb + ' knowledge hits</div>'; }
   h += '<div class="muted" style="margin-bottom:6px">🗺️ PLAN:</div>';
   (r.plan||[]).forEach(function(s,i){ h += '<div class="chip" style="margin-bottom:6px"><b>' + (i+1) + '</b> ' + escL(s) + '</div>'; });
-  h += '<div class="muted" style="margin:10px 0 6px">🤖 TEAM (' + (r.parts||[]).length + ' agents — sab milkar):</div>';
+  h += '<div class="muted" style="margin:10px 0 6px">🎙️ COLONY PANELS (' + (r.parts||[]).length + ' — sab milkar):</div>';
   (r.parts||[]).forEach(function(p){
     h += '<div class="card" style="margin-bottom:8px; padding:12px;"><b>🤖 ' + escL(p.agent) + '</b> <span class="muted">· ' + p.ms + 'ms</span>'
       + '<div class="muted" style="font-size:.78rem; margin:4px 0;">📌 ' + escL(p.task) + '</div>'
