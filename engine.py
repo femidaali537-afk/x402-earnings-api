@@ -2055,9 +2055,9 @@ def swarm_sandbox(task, n=3, attachments=None):
         return {'ok': False, 'error': 'empty task'}
     if len(task) < 6:
         return {'ok': True, 'task': task, 'plan': [], 'parts': [],
-                'final': 'Hii! 👋 Sirf "Hii" se team kaam nahi kar payegi — kya kaam ya '
-                         'sawaal hai? Detail me likho (jaise "3 saving tips" ya "earning plan '
-                         'banao"), team turant jut jayegi 🏝️',
+                'final': 'Hii! 👋 Main aapki madad kar sakta hun — batao, kya chahiye? '
+                         'Thoda detail me likho (jaise "3 saving tips" ya "earning plan '
+                         'banao") — batate hi 3000 agents ka colony turant jut jayega 🏝️',
                 'ms': 0, 'truncated': False, 'scan': {'total': 0, 'voices': 0, 'kb': 0}}
     from concurrent.futures import ThreadPoolExecutor
 

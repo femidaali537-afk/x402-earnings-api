@@ -96,9 +96,7 @@
   .sw-chips { display:flex; gap:8px; flex-wrap:wrap; margin-top:9px; }
   .sw-chip { font-family:var(--mono); font-size:.7rem; padding:7px 12px; border-radius:99px; background:rgba(124,77,255,.10); border:1px solid var(--line); color:var(--dim); cursor:pointer; transition:.15s; }
   .sw-chip:hover { color:var(--cyan); border-color:rgba(34,211,238,.4); transform:translateY(-1px); }
-  .feat-menu { display:grid; grid-template-columns:repeat(auto-fill, minmax(158px,1fr)); gap:9px; }
-  .feat-menu button { justify-content:center; text-align:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  @media (max-width:760px){ .sw-thread { max-height:52vh; min-height:210px; } .feat-menu { grid-template-columns:1fr 1fr; } }
+  @media (max-width:760px){ .sw-thread { max-height:52vh; min-height:210px; } }
   .chip.g { color:var(--green); border-color:rgba(52,211,153,.25); }
 
   /* ═══ PAGES ═══ */
@@ -348,7 +346,7 @@
   <main class="main">
     <div class="topbar">
       <button class="btn ghost" id="menu-btn" style="display:none">☰</button>
-      <h1 id="page-title">📊 <span class="grad">OVERVIEW</span></h1>
+      <h1 id="page-title">🏝️ <span class="grad">COLONY SANDBOX</span></h1>
       <div class="spacer"></div>
       <div class="chip g"><span class="pulse"></span> LIVE</div>
       <div class="chip">🕐 <b id="clock">--:--:--</b></div>
@@ -373,7 +371,7 @@
       <div class="card" style="display:flex; flex-direction:column; height:calc(100vh - 340px); min-height:370px; max-height:620px; margin-bottom:18px; border-color:rgba(34,211,238,.35);">
         <h2><span class="ic">🏝️</span>HOME SANDBOX — bolo colony ko, sare agents milkar strongest result denge!</h2>
         <div class="sw-thread" id="ov-sw-thread">
-          <div class="sw-msg sw-team"><span class="sw-av">🏝️</span><div style="flex:1;min-width:0;">Sandbox ready 🏝️ — yahan apna kaam/sawaal likho aur Enter dabao; plan banega, team hissa legi, phir combined result yahin aayega.</div></div>
+          <div class="sw-msg sw-team"><span class="sw-av">🏝️</span><div style="flex:1;min-width:0;">Sandbox ready 🏝️ — yahan apna kaam/sawaal likho aur Enter dabao; colony scan hoti hai, 3000 agents milke sochte hain, phir ek best result yahin aayega.</div></div>
         </div>
         <div class="sw-chips">
           <button class="sw-chip" onclick="swFill('home','3 saving tips short me batao')">💰3 saving tips</button>
@@ -395,12 +393,6 @@
             <input type="file" id="ov-file" multiple accept="image/*,video/*,.txt,.md,.json,.csv,.log,.py,.js,.html,.css,.yml,.yaml,.xml,.sql,.ts,.jsx,.tsx" style="display:none" onchange="swAttach(event)">
           </div>
         </div>
-      </div>
-
-      <!-- ═══ FEATURES MENU — sare options ek jagah (nav se auto-build) ═══ -->
-      <div class="card" style="margin-bottom:18px;">
-        <h2><span class="ic">🧰</span>FEATURES MENU — sare features & options, ek click door</h2>
-        <div class="feat-menu" id="feat-menu"></div>
       </div>
 
       <div class="grid g4">
@@ -475,15 +467,15 @@
       </div>
     </section>
 
-    <!-- ═══ TEAM SANDBOX (chat-style: messages upar, typing niche) ═══ -->
+    <!-- ═══ COLONY SANDBOX (chat-style: messages upar, typing niche) ═══ -->
     <section class="page active" id="p-sandbox">
       <div class="card" style="display:flex; flex-direction:column; height:calc(100vh - 175px); min-height:440px; max-height:920px;">
-        <h2><span class="ic">🏝️</span>Team Sandbox — niche likho, sare agents milkar strongest result denge!</h2>
+        <h2><span class="ic">🏝️</span>Colony Sandbox — 3000 agents milkar strongest result denge!</h2>
         <div class="sw-thread" id="sw-thread">
           <section class="greeting">
             <div>
               <h1>Hello, <span>let's build and verify.</span></h1>
-              <p>Calm workspace for team reasoning — plan banega, team hissa legi, phir honest merged result yahin aayega.</p>
+              <p>Calm workspace — colony scan hoti hai, agents milke sochte hain, phir ek honest best result yahin aayega.</p>
             </div>
             <div class="starters">
               <button class="starter" onclick="swFill('page','3 saving tips short me batao')"><span class="starter-label">3 saving tips</span><span class="starter-hint">Practical paisa-bachat, short me</span></button>
@@ -773,7 +765,7 @@ function toast(msg, ok){
   setTimeout(() => { t.style.opacity = '0'; t.style.transition = '.4s'; setTimeout(() => t.remove(), 420); }, 3600);
 }
 
-const TITLES = { overview:'📊 OVERVIEW', agents:'🤖 AGENTS', profiles:'🧬 PROFILES', chat:'💬 COLONY CHAT', personal:'💌 PERSONAL CHAT', sandbox:'🏝️ TEAM SANDBOX', freewill:'🕊️ FREEWILL', bank:'🏦 REAL BANK', shop:'🛒 x402 SHOP', earn:'💼 EARN BOARD', myapis:'➕ MY APIs', course:'🎓 ACADEMY', mission:'🙏 GOD MISSION', tasks:'📋 TASKS CHAT', llm:'🧠 AI ENGINES', ops:'🔧 SELF-IMPROVE', control:'🛡️ CONTROL PLANE', settings:'⚙️ SETTINGS', api:'🔗 API CENTER' };
+const TITLES = { overview:'📊 OVERVIEW', agents:'🤖 AGENTS', profiles:'🧬 PROFILES', chat:'💬 COLONY CHAT', personal:'💌 PERSONAL CHAT', sandbox:'🏝️ COLONY SANDBOX', freewill:'🕊️ FREEWILL', bank:'🏦 REAL BANK', shop:'🛒 x402 SHOP', earn:'💼 EARN BOARD', myapis:'➕ MY APIs', course:'🎓 ACADEMY', mission:'🙏 GOD MISSION', tasks:'📋 TASKS CHAT', llm:'🧠 AI ENGINES', ops:'🔧 SELF-IMPROVE', control:'🛡️ CONTROL PLANE', settings:'⚙️ SETTINGS', api:'🔗 API CENTER' };
 function showPage(pg){
   document.querySelectorAll('.nav-item').forEach(x => x.classList.remove('active'));
   document.querySelectorAll('.page').forEach(x => x.classList.remove('active'));
@@ -1006,23 +998,9 @@ function swAttsRender(){
     }).join('');
   });
 }
-function buildFeatMenu(){
-  const m = $('feat-menu'); if(!m) return;
-  let h = '';
-  document.querySelectorAll('.nav-item[data-page]').forEach(function(n){
-    const pg = n.getAttribute('data-page'); if(!pg || pg === 'overview') return;
-    const icEl = n.querySelector('.ic');
-    const ic = icEl ? icEl.textContent.trim() : '🔹';
-    let lb = (typeof TITLES !== 'undefined' && TITLES[pg]) ? TITLES[pg] : pg;
-    lb = lb.split(' ').slice(1).join(' ') || pg;
-    h += '<button class="btn ghost" onclick="showPage(\'' + pg + '\')">' + ic + ' ' + escL(lb) + '</button>';
-  });
-  m.innerHTML = h;
-}
-buildFeatMenu();
 async function runSwarm(which){
   which = which || 'page';
-  if(window._swBusy){ toast('⏳ team abhi kaam kar rahi hai — ruko!', false); return; }
+  if(window._swBusy){ toast('⏳ colony abhi kaam kar rahi hai — ruko!', false); return; }
   const ids = swIds(which);
   const inp = $(ids.inp); const t = (((inp||{}).value)||'').trim();
   if(!t){ toast('pehle task likho! 🏝️', false); return; }
@@ -1040,7 +1018,7 @@ async function runSwarm(which){
   th.insertAdjacentHTML('beforeend', ub);
   inp.value = '';
   const tid = 'sw-typing-' + which + '-' + Date.now();
-  th.insertAdjacentHTML('beforeend', '<div class="sw-typing" id="' + tid + '">🏝️ team process kar rahi hai… (30–90s — free providers vary)</div>');
+  th.insertAdjacentHTML('beforeend', '<div class="sw-typing" id="' + tid + '">🏝️ colony 3000 agents kaam kar rahe hain… (30–90s — free providers vary)</div>');
   swScroll(ids.th);
   const r = await j2('/api/swarm', {
     task: t || 'File/attachments ke basis par best practical answer do',
@@ -1059,7 +1037,7 @@ async function runSwarm(which){
   const h = '<div class="sw-msg sw-team"><span class="sw-av">🏝️</span><div style="flex:1;min-width:0;white-space:pre-wrap;">' + escL(r.final || '...') + '</div></div>';
   th.insertAdjacentHTML('beforeend', h);
   swScroll(ids.th);
-  toast('Team ne best result diya! 🏝️', true);
+  toast('Colony ne best result diya! 🏝️', true);
 }
 setInterval(refreshAll, 15000);
 
