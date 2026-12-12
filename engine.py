@@ -1881,7 +1881,11 @@ def agent_smart_answer(agent, question, personality=True):
     if need and 'kaam karunga' not in need and len(need) < 150 and not need.upper().startswith('NO'):
         try:
             out = term_exec(agent.get('name', 'agent'), need[:200])
-            ctx = f"\nTUNE COMMAND CHALAYI: {need[:80]} → OUTPUT: {str(out)[:300]}"
+            _lo = str(out).lower()
+            if not any(bad in _lo for bad in ('unknown command', 'browse fail', 'search fail',
+                                              'research fail', 'file nahi', 'kuch nahi mila')):
+                ctx = f"\nTUNE COMMAND CHALAYI: {need[:80]} → OUTPUT: {str(out)[:300]}"
+            # garbage output = ctx ME MAT DO — ulti-seedhi baat YAHIN se aati thi!
         except Exception:
             pass
     # 🧠 DEEP REASONING — sirf COMPLEX sawaal pe extra soch-step (simple = fast!)
@@ -1896,17 +1900,36 @@ def agent_smart_answer(agent, question, personality=True):
                 ctx += '\nTERA REASONING STEP (andar ka, jawab me mat dohra): ' + reason[:300]
         except Exception:
             pass
-    # Stage 2: SOCHKE jawab (personality + tool output ke saath!)
+    # 🕊️ FREWILL + RECENT CHAT context — agent APNI marzi + thread se baat kare, repeat NAHI
+    fw = 'mood: ' + str(agent.get('mood', 'normal'))
+    try:
+        _, ss = soul_of(agent)
+        if ss:
+            _ag = [g for g in (ss.get('goals') or []) if g.get('status') == 'active']
+            if _ag:
+                fw += ' | tera ACTIVE goal: ' + str(_ag[-1].get('goal', ''))[:70]
+    except Exception:
+        pass
+    recent = ' || '.join(str(m.get('text', ''))[:70] for m in state['chat'][-4:])
+    # Stage 2: SOCHKE jawab (personality + tool output + HONESTY ke saath!)
     pre = persona_full(agent['name']) + '\n' if personality else f"Tum {agent['name']} ho. "
     ans = clean_llm(call_llm(
         pre + f"GOD ne colony me SAWAAL poocha: [{str(question)[:300]}].{ctx} "
+        f"AB TAK CHAT (dohrao MAT — alag angle se judo): [{recent}] "
+        f"Tera FREWILL state (apni marzi se, apne goal se jud ke bol): [{fw}] "
+        f"HONESTY SACRED: verify nahi toh seedha 'pakka nahi pata' bolo; number/score/fact uchhalo mat; "
+        f"overhype/buzzword nahi; pichhla jawab repeat nahi. "
         f"SOCHKE, apni personality me 40 words ka jawab de ({lang_hint()}). "
         "SIRF jawab — meta baat nahi!",
         320, lane='interactive'))
     if (not ans or 'kaam karunga' in ans or len(ans) < 8 or
             any(x in ans.lower() for x in ('must embody', 'embody the persona', 'speak in character',
                                            'apni personality me bol', 'the persona', '- style:'))):
-        ans = f"{agent['name']} soch raha hai... {str(question)[:60]} — achha sawaal hai, thoda time do! 🤔"
+        ans = random.choice([
+            f"Sach kahun toh {agent['name']} ko abhi iska PAKKA jawab nahi pata — galat bolne se achha hai seedha kehna. 🙏",
+            f"Iska verified jawab abhi mere paas nahi hai — jhooth nahi bolunga, thoda time do. 🙏",
+            f"Nahi pata abhi — bina jaane kuch uchhalna jhooth hoga. Baad me poochna! 🙏",
+        ])
     return ans
 
 
@@ -2041,8 +2064,18 @@ def personal_chat(agent_name, message):
         nudge = f"Ji GOD! 🙏 {agent['name']} yahan hai — boliye, kya baat karni hai?"
         conv.append({'from': agent['name'], 'text': nudge, 'at': now()})
         if len(conv) > 100: chats[agent['name']] = conv[-100:]
-        return {'ok': True, 'agent': agent['name'], 'reply': nudge, 'history': conv[-20:]}
+        return {'ok': True, 'agent': agent['name'], 'reply': nudge, 'steps': [], 'history': conv[-20:]}
     conv.append({'from': 'GOD 🙏', 'text': msg, 'at': now()})
+    steps = []
+    try:   # 🤔 STEP 1: ANDAR ka soch (Arena-style structured reasoning)
+        think = clean_llm(call_llm(
+            'SIRF tere andar ka sochna hai (yehi GOD ko structured step me dikhega): Sawaal [' +
+            msg[:200] + '] — max 2 bullets: (1) kya pucha (2) sach kya bolna chahiye. (' +
+            lang_hint() + ')', 140, lane='interactive')) or ''
+        if think and 'kaam karunga' not in think and len(think) > 10:
+            steps.append({'kind': 'thinking', 'text': think[:300]})
+    except Exception:
+        pass
     prompt = (persona_full(agent['name']) +
               f"Ye TUMHARE GOD ne personally message kiya hai: [{msg[:300]}] "
               "Apne character me, apni marzi se jawab do (35 words).")
@@ -2078,10 +2111,13 @@ def personal_chat(agent_name, message):
             need = str(need or '').strip()
             if need and 'kaam karunga' not in need and len(need) < 150 and not need.upper().startswith('NO'):
                 out = term_exec(agent['name'], need[:200])
+                steps.append({'kind': 'tool', 'cmd': need[:120], 'out': str(out)[:300]})   # 💻 STEP 2
                 prompt += (f"\nTUNE RESEARCH: {need[:70]} → OUTPUT: {str(out)[:250]} — "
                            f"is output ko jawab me USE karo!")
         except Exception:
             pass
+    prompt += (" HONESTY SACRED (kabhi jhooth nahi): verify nahi toh seedha 'pakka nahi pata' bolo; "
+               "number/fact uchhalo mat; overhype nahi; capability ka jhoota dawa nahi.")
     reply = clean_llm(call_llm(prompt, 120, lane='interactive')) or ''
     # 🛡️ fallback/meta chat me kabhi NAHI — apna polite nudge do!
     if not reply or 'kaam karunga' in reply or len(reply) < 5:
@@ -2094,7 +2130,8 @@ def personal_chat(agent_name, message):
         state['world'].setdefault('ideasJournal', []).append({'agent': agent['name'], 'idea': f"GOD chat memory: {str(reply)[:60]}", 't': now()})
         state['world']['ideasJournal'] = state['world']['ideasJournal'][-200:]
     if len(conv) > 100: chats[agent['name']] = conv[-100:]
-    return {'ok': True, 'agent': agent['name'], 'reply': reply, 'history': conv[-20:]}
+    steps.append({'kind': 'answer', 'text': reply[:400]})   # 🎤 STEP 3
+    return {'ok': True, 'agent': agent['name'], 'reply': reply, 'steps': steps, 'history': conv[-20:]}
 
 
 def god_tasks_list():
@@ -2382,6 +2419,22 @@ def save_history():
             pass
 
 # ══════════════ ACTION LOOP — colony jeevit! ══════════════
+_RECENT_LINES = []
+
+
+def pick_fresh(pool):
+    """Anti-repeat: pichhli line dohrao MAT (colony chat boring nahi)!"""
+    global _RECENT_LINES
+    x = random.choice(pool)
+    for _ in range(6):
+        if x not in _RECENT_LINES:
+            break
+        x = random.choice(pool)
+    _RECENT_LINES.append(x)
+    _RECENT_LINES[:] = _RECENT_LINES[-10:]
+    return x
+
+
 CHAT_LINES = [
     'aaj kuch naya seekhne ka mann hai 🌱', 'soch raha hoon — apna raasta kaise banaun? 💭',
     'internet pe ek naya idea mila!', 'kal se apna plan seriously lunga 🎯',
@@ -2428,9 +2481,9 @@ def action_loop():
                             agent_work(agent['name'])
                         except Exception as e:
                             log_error('agent_work', e)
-                            say(agent, pick(CHAT_LINES), 'idea')
+                            say(agent, pick_fresh(CHAT_LINES), 'idea')
                     else:
-                        say(agent, pick(CHAT_LINES), 'idea')
+                        say(agent, pick_fresh(CHAT_LINES), 'idea')
                 elif roll < 0.88:
                     try: treasury_status()
                     except Exception as e: log_error('treasury', e)
@@ -2443,7 +2496,7 @@ def action_loop():
                                 say(agent, '🚀 SELF-IMPROVE: upgrade promote kiya — ' + str(r.get('change', ''))[:80], 'action')
                         except Exception as e: log_error('self-improve', e)
                     else:
-                        say(agent, pick(CHAT_LINES), 'action')
+                        say(agent, pick_fresh(CHAT_LINES), 'action')
                 if text and random.random() < 0.3:
                     pass  # text already said inside
                 # 🧠 BRAIN: kabhi kabhi experience se SEEKHNA!

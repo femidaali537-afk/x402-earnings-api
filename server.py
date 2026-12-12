@@ -1040,8 +1040,24 @@ async function sendPersonal(){
   setHTML('pc-out', '<div class="ln"><span class="who">' + esc(agent) + '</span> soch raha hai...<span class="cursor"></span></div>');
   const r = await j2('/api/chat/personal', {agent: agent, message: msg});
   if(r.ok){
-    setHTML('pc-out', (r.history||[]).map(h =>
-      '<div class="ln"><span class="who">' + esc(h.from) + '</span> <span class="arrow">&gt;</span> ' + esc(h.text) + '</div>').join('') + '<div class="ln"><span class="arrow">&gt;</span> chatting<span class="cursor"></span></div>');
+    const steps = r.steps || [];
+    const histAll = (r.history||[]).slice(-6);
+    const hist = steps.length ? histAll.slice(0, -1) : histAll;
+    const base = hist.map(x =>
+      '<div class="ln"><span class="who">' + esc(x.from) + '</span> <span class="arrow">&gt;</span> ' + esc(x.text) + '</div>');
+    // 🎭 ARENA-STYLE staged reveal: 🤔 thinking → 💻 bash → 🎤 answer (jaise Arena ka agent)
+    const extra = [];
+    steps.forEach(s => {
+      if(s.kind === 'thinking') extra.push('<div class="ln" style="opacity:.7">🤔 <i>' + esc(s.text) + '</i></div>');
+      else if(s.kind === 'tool') extra.push('<div class="ln"><span class="who">💻 bash</span> <span class="arrow">&gt;</span> ' + esc(s.cmd) +
+        '<div style="opacity:.75; padding-left:16px; white-space:pre-wrap; font-size:12px;">' + esc(s.out) + '</div></div>');
+      else if(s.kind === 'answer') extra.push('<div class="ln"><span class="who">' + esc(agent) + '</span> <span class="arrow">&gt;</span> <b>' + esc(s.text) + '</b></div>');
+    });
+    const out = $('pc-out');
+    if(out) out.innerHTML = base.join('');
+    extra.forEach((x, i) => {
+      setTimeout(() => { const d = $('pc-out'); if(d){ d.innerHTML += x; d.scrollTop = d.scrollHeight; } }, (i + 1) * 750);
+    });
     const pm = $('pc-msg'); if(pm) pm.value = '';
   } else {
     setHTML('pc-out', '<div class="ln"><span class="arrow">❌</span> ' + esc(r.err || r.error || 'error') + '</div>');
