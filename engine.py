@@ -2316,6 +2316,11 @@ def save_history():
         return False             # pehla save chal raha — ye cycle skip (timer aakega)
     try:
         _sd('locked')
+        # 🛡️ SINGLE WRITER: sirf jis process ke paas ENV token hai (Render) wo save kare —
+        # local preview = read-only replica (do writers = ek dusre ka data clobber karte the!)
+        if not (os.environ.get('GH_MODELS_TOKEN') or os.environ.get('GH_AGENT_TOKEN')):
+            _sd('readonly_no_env_token')
+            return False
         if not gh_token():
             global _TOK_WARNED
             if not _TOK_WARNED: # 🚨 silent-fail BAND — ek baar warn, phir skip
@@ -2479,7 +2484,14 @@ def action_loop():
         spd = (state['world'].get('settings') or {}).get('chatSpeed', 'normal')
         time.sleep({'fast': 3, 'slow': 16, 'turbo': 1.5}.get(spd, 7))
 
+_SNAP_STARTED = False
+
+
 def snapshot_loop():
+    global _SNAP_STARTED
+    if _SNAP_STARTED:
+        return                    # 🛡️ SINGLE loop per process (load_history + start = double spawn tha!)
+    _SNAP_STARTED = True
     # ⚡ 5-min saves + boot pe early save — free-tier restarts se bachav!
     time.sleep(180)  # boot pe 3 min me PEHLA save!
     try: save_history()
