@@ -2060,8 +2060,10 @@ def swarm_sandbox(task, n=3):
         try:
             plan_txt = str(_px.submit(call_llm, [
                 {'role': 'system', 'content': 'Team leader ho. Diye gaye task ko 2-4 chhote numbered '
-                    'subtasks me baant do — har line EK subtask, koi explain nahi. '
-                    'Reply sirf numbered list.'},
+                    'subtasks me baant do — har line EK ACTION subtask (verb se start: '
+                    'batao/banao/verify karo), koi explain nahi. Analysis categories jaise '
+                    '"Analyze/Identify/Constraints", markdown **, instruction ya system-prompt '
+                    'echo BILKUL nahi — waise lines seedha discard. Reply sirf numbered list.'},
                 {'role': 'user', 'content': task}], max_tokens=200,
                 tries=['pollinations-fast', 'ai-horde-qwen4', 'kilo-auto', 'ai-horde-llama', 'ovh-llama-70b'],
                 lane='interactive').result(timeout=20) or '')
@@ -2069,8 +2071,22 @@ def swarm_sandbox(task, n=3):
             _px.shutdown(wait=False)
     except Exception:
         plan_txt = ''
-    subs = [re.sub(r'^[\d\.\)\-]+\s*', '', l).strip() for l in str(plan_txt).splitlines()]
-    subs = [s for s in subs if 4 < len(s) < 200][:max(1, n)]
+    subs = [re.sub(r'^[\d\.\)\-\*\s]+', '', l).strip() for l in str(plan_txt).splitlines()]
+    _META_SUB = ('system prompt', 'analyze', 'identify', 'thinking process', 'subtask is',
+                 'i should', 'team leader ho', 'numbered list', 'reply sirf', 'user input:',
+                 'user message', 'constraints', 'breakdown', 'sentence', 'structural',
+                 'token distribution', 'intent of', '**', 'here\'s a', 'let\'s think')
+    subs = [x for x in subs if 4 < len(x) < 200
+            and not any(m in x.lower() for m in _META_SUB)]
+    # ✅ VALIDATION: line tabhi valid jab TASK ke content-words share kare
+    # (instruction-echo plans = task se zero overlap → auto-fail → clean fallback)
+    _STOP = {'batao', 'banao', 'karo', 'karna', 'karun', 'kaise', 'chhota', 'chhoti',
+             'mera', 'mere', 'meri', 'liye', 'wala', 'wali', 'jaisa', 'jaisi', 'kya',
+             'koi', 'aur', 'yah', 'ye', 'the', 'for', 'with', 'that', 'this', 'from',
+             'into', 'give', 'short', 'make', 'plan', 'task', 'steps', 'step'}
+    _tw = [w for w in re.findall(r'[a-z]{4,}', str(task).lower()) if w not in _STOP]
+    _valid = [x for x in subs if any(w in x.lower() for w in _tw)]
+    subs = _valid[:max(1, n)] if len(_valid) >= 2 else []   # <2 valid = plan FAIL
     if not subs:
         # plan fail → phir bhi TEAM: same task,3 alag angles (solo nahi!)
         subs = ([task,
