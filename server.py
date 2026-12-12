@@ -493,6 +493,10 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
         <div class="card"><h2><span class="ic">⚡</span>Live Activity Stream</h2><div class="term" id="ov-chat"></div></div>
         <div class="card"><h2><span class="ic">🌟</span>System Status</h2><div id="ov-status"></div></div>
       </div>
+      <div class="grid g2">
+        <div class="card"><h2><span class="ic">💪</span>SAY→DO — bol diya, kar diya!</h2><div class="feed" id="ov-actions"></div></div>
+        <div class="card"><h2><span class="ic">💾</span>Health — snapshot · sync · treasury</h2><div id="ov-snap"></div></div>
+      </div>
     </section>
 
     <!-- ═══ AGENTS ═══ -->
@@ -892,6 +896,23 @@ async function refreshAll(){
       '<div class="row"><b>🧠 brain</b> ' + (st.brainKnowledge||0) + ' knowledge · ' + (st.brainInsights||0) + ' insights</div>' +
       '<div class="row"><b>🗄️ history</b> ' + (st.msgId||0).toLocaleString() + ' msgs · ' + (ch.archived||0) + ' archives SAFE</div>');
 
+    // 💪 SAY→DO feed — agent ne bola, action kar dikhaya!
+    const acts = (st.agentActions||[]).slice(-8).reverse();
+    setHTML('ov-actions', acts.length ? acts.map(a =>
+      '<div class="row"><b>🤖 ' + esc(a.agent||'?') + '</b> <span class="pill ' + (a.ok?'gr':'pk') + '">' + (a.ok?'✅':'❌') + '</span> ' + esc(a.action||'') +
+      '<div class="sub">' + esc(a.detail||'') + ' · ' + esc(String(a.t||'').slice(11,16)) + ' UTC</div></div>').join('')
+      : '<div class="row">agents bol rahe hain… jaldi koi na koi ACTION kar dikhayega! 💪</div>');
+
+    // 💾 Health — snapshot + dashboard sync + treasury source + eval
+    const mb = st.lastSnapshotBytes ? (st.lastSnapshotBytes/1048576).toFixed(2) + ' MB (gzip)' : '—';
+    const lsv = st.lastSave ? esc(String(st.lastSave).slice(5,16).replace('T',' ')) : 'pending';
+    setHTML('ov-snap',
+      '<div class="row"><b>💾 snapshot</b> last ' + lsv + ' UTC · ' + mb + '</div>' +
+      '<div class="row"><b>🔄 dashboard sync</b> ' + (st.dashboardSync===false ? '❌ DRIFT — dashboard.html alag hai!' : '✅ DASHBOARD_HTML = dashboard.html') + '</div>' +
+      '<div class="row"><b>🏦 treasury</b> ' + esc(bk.treasurySource||'?') + ' · checked ' + esc(String(bk.lastCheckAt||'—').slice(11,19)) + ' UTC</div>' +
+      '<div class="row"><b>🔬 held-out eval</b> ' + Object.keys(st.evalResults||{}).length + ' sets run (training se ALAG)</div>' +
+      '<div class="row"><b>💪 actions total</b> ' + (st.actionsTotal||0) + (acts[0] ? ' · last: ' + (acts[0].ok?'✅':'❌') + ' ' + esc(acts[0].agent||'') : '') + '</div>');
+
     setHTML('ag-list', (ch.messages||[]).slice(-12).reverse().map(m =>
       '<div class="row"><b>🤖 ' + esc(m.agent) + '</b> <span class="pill cy">' + esc(m.vibe) + '</span><div class="sub">' + esc(m.text) + '</div></div>').join('') || '···');
     setHTML('ag-deals', (es.deals||[]).slice(-12).reverse().map(d =>
@@ -1163,6 +1184,7 @@ def stats():
         'agentActions': (w.get('agentActions') or [])[-8:],
         'actionsTotal': len(w.get('agentActions') or []),
         'lastSnapshotBytes': w.get('lastSnapshotBytes', 0),
+        'lastSave': w.get('lastSnapshotAt', ''),
     })
 
 
@@ -1199,6 +1221,8 @@ def bank():
             {'chain': 'USDT-Tron', 'address': T['tronAddr'], 'usdt': T.get('usdtTron', 0)},
         ],
         'deals': deals,
+        'treasurySource': T.get('source', 'unknown'),
+        'lastCheckAt': T.get('lastCheckAt', T.get('lastCheck', '')),
         'bank': {'route': '💰 REAL money = ye 5 wallets! 🔶BTC bc1qz...yc6q · 🔷ETH/🔵USDC 0xdf84...92537 · 🟣SOL Zh35...EDgP · 🔴USDT-Tron TXfSN...XToh — agent earnings internal hain, REAL paisa INME aata hai!'},
         'topEarners': sorted([{'name': a['name'], 'earned': round(a.get('energy', 50) / 10, 2)} for a in engine.state['agents'][:40]], key=lambda x: -x['earned'])[:5],
         'note': 'PYTHON runtime! 🐍',
