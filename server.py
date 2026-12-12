@@ -245,6 +245,12 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
   .topbar .spacer { flex:1; }
   .chip { display:flex; align-items:center; gap:8px; font-family:var(--mono); font-size:.72rem; color:var(--dim); background:var(--panel); border:1px solid var(--line); padding:9px 15px; border-radius:12px; backdrop-filter:blur(12px); }
   .chip b { color:var(--cyan); }
+  /* 🏝️ SANDBOX chat-thread (input niche, messages upar — messenger style) */
+  .sw-thread { flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:10px; padding:4px 2px 12px; min-height:280px; max-height:calc(100vh - 300px); }
+  .sw-msg { max-width:88%; padding:11px 15px; border-radius:14px; font-size:.9rem; line-height:1.55; white-space:pre-wrap; word-break:break-word; }
+  .sw-me { align-self:flex-end; background:rgba(124,77,255,.22); border:1px solid rgba(167,139,250,.35); }
+  .sw-team { align-self:flex-start; background:var(--panel); border:1px solid var(--line); }
+  .sw-typing { align-self:flex-start; color:var(--dim); font-family:var(--mono); font-size:.76rem; padding:10px 14px; background:var(--panel); border:1px dashed var(--line); border-radius:14px; }
   .chip.g { color:var(--green); border-color:rgba(52,211,153,.25); }
 
   /* ═══ PAGES ═══ */
@@ -540,15 +546,18 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
       </div>
     </section>
 
-    <!-- ═══ TEAM SANDBOX ═══ -->
+    <!-- ═══ TEAM SANDBOX (chat-style: messages upar, typing niche) ═══ -->
     <section class="page" id="p-sandbox">
-      <div class="card">
-        <h2><span class="ic">🏝️</span>Team Sandbox — task do, sare agents milkar strongest result!</h2>
-        <div style="display:flex; gap:9px; flex-wrap:wrap; margin-bottom:10px;">
-          <input class="in" id="sw-task" placeholder="🏝️ Koi bhi kaam ya sawaal likho — plan banega, team hissa legi, phir combined result..." style="flex:1; min-width:240px;">
-          <button class="btn" onclick="runSwarm()">⚡ TEAM BULAO</button>
+      <div class="card" style="display:flex; flex-direction:column; height:calc(100vh - 175px); min-height:440px; max-height:920px;">
+        <h2><span class="ic">🏝️</span>Team Sandbox — niche likho, sare agents milkar strongest result denge!</h2>
+        <div class="sw-thread" id="sw-thread">
+          <div class="sw-msg sw-team">Sandbox ready 🏝️ — koi bhi kaam/sawaal NICHE type karke Enter dabao; plan banega, team hissa legi, phir combined result yahin aayega.</div>
         </div>
-        <div id="sw-out"><div class="muted">Sandbox ready — task do aur team ko kaam pe lagao! 🏝️</div></div>
+        <div style="display:flex; gap:9px; margin-top:10px; padding-top:10px; border-top:1px solid var(--line);">
+          <input class="in" id="sw-task" placeholder="🏝️ Yahan type karo… (Enter = bhejo)" style="flex:1; min-width:180px;"
+                 onkeydown="if(event.key==='Enter'){runSwarm();}">
+          <button class="btn" onclick="runSwarm()">⚡ BHEJO</button>
+        </div>
       </div>
     </section>
 
@@ -1008,13 +1017,30 @@ async function sendGodChat(){
   }
 }
 function escL(t){ return String(t==null?'':t).replace(/</g,'&lt;').slice(0,4000); }
+function swScroll(){ const th = $('sw-thread'); if(th) th.scrollTop = th.scrollHeight; }
 async function runSwarm(){
-  const t = ((($('sw-task')||{}).value)||'').trim();
+  if(window._swBusy){ toast('⏳ team abhi kaam kar rahi hai — ruko!', false); return; }
+  const inp = $('sw-task'); const t = (((inp||{}).value)||'').trim();
   if(!t){ toast('pehle task likho! 🏝️', false); return; }
-  setHTML('sw-out', '<div class="muted">🏝️ team bulayi ja rahi hai… plan → hisse → merged result (30–90s — free providers vary)</div>');
+  const th = $('sw-thread'); if(!th) return;
+  window._swBusy = true;
+  // user bubble (right — bilkul is chat jaisa)
+  th.insertAdjacentHTML('beforeend', '<div class="sw-msg sw-me">' + escL(t) + '</div>');
+  inp.value = '';
+  // typing indicator
+  const tid = 'sw-typing-' + Date.now();
+  th.insertAdjacentHTML('beforeend', '<div class="sw-typing" id="' + tid + '">🏝️ team kaam kar rahi hai… plan → hisse → merged result (30–90s — free providers vary)</div>');
+  swScroll();
   const r = await j2('/api/swarm', {task: t});
-  if(!r.ok){ setHTML('sw-out', '<div style="color:#f87171">❌ ' + escL(r.error || 'fail') + '</div>'); return; }
-  let h = '<div class="muted" style="margin-bottom:6px">🗺️ PLAN:</div>';
+  window._swBusy = false;
+  const tip = $(tid); if(tip) tip.remove();
+  if(!r.ok){
+    th.insertAdjacentHTML('beforeend', '<div class="sw-msg sw-team" style="color:#f87171">❌ ' + escL(r.error || 'fail') + '</div>');
+    swScroll(); return;
+  }
+  // team reply bubble (left) — plan + parts + combined ek message me
+  let h = '<div class="sw-msg sw-team">';
+  h += '<div class="muted" style="margin-bottom:6px">🗺️ PLAN:</div>';
   (r.plan||[]).forEach(function(s,i){ h += '<div class="chip" style="margin-bottom:6px"><b>' + (i+1) + '</b> ' + escL(s) + '</div>'; });
   h += '<div class="muted" style="margin:10px 0 6px">🤖 TEAM (' + (r.parts||[]).length + ' agents — sab milkar):</div>';
   (r.parts||[]).forEach(function(p){
@@ -1024,8 +1050,10 @@ async function runSwarm(){
   });
   h += '<div class="card" style="border-color:rgba(34,211,238,.4);"><h2><span class="ic">🧬</span>COMBINED RESULT <span style="font-weight:400;font-size:.75rem;color:#94a3b8;">· ' + r.ms + 'ms</span></h2>'
     + '<div style="white-space:pre-wrap;">' + escL(r.final) + '</div></div>';
-  if(r.truncated) h += '<div class="muted" style="font-size:.75rem;margin-top:6px;">⏳ time budget — kuch hisse reh gaye, dobara chalao</div>';
-  setHTML('sw-out', h);
+  if(r.truncated) h += '<div class="muted" style="font-size:.75rem;margin-top:6px;">⏳ time budget — kuch hisse reh gaye, dobara bhejo</div>';
+  h += '</div>';
+  th.insertAdjacentHTML('beforeend', h);
+  swScroll();
   toast('Team ne combined result diya! 🏝️', true);
 }
 setInterval(refreshAll, 15000);
