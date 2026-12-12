@@ -386,20 +386,33 @@ def call_llm(prompt, max_tokens=400, tries=None, lane='bg'):
     if tries: order = [i for i in order if PROVIDERS[i][0] in tries] + order
     if lane == 'interactive':
         _ls = state['world']['llmStats']
-        order = sorted(order, key=lambda i: _ls.get(PROVIDERS[i][0], {}).get('msAvg', 1500))
+
+        def _ikey(i):
+            nm = PROVIDERS[i][0]
+            cooling = float(_ls.get(nm, {}).get('coolUntil', 0) or 0) > time.time()
+            gapped = (time.time() - _llm_last.get(nm, 0)) < PROVIDERS[i][3]
+            return (cooling, gapped, _ls.get(nm, {}).get('msAvg', 1500))
+        # ⚠️ pehle gapped/cooling ko PICHE karo — warna basi (just-used) providers
+        # pehle aati thi, sab skip → interactive hamesha khali return karta tha!
+        order = sorted(order, key=_ikey)
     t0 = time.time()
     _bg_gate = (lane != 'interactive')
     if _bg_gate:
         try: _LLM_BG_SEM.acquire(timeout=15)
         except Exception: pass
     try:
-        for i in order[:8]:
+        _win = 14 if lane == 'interactive' else 8
+        _seen_hosts = set()
+        for i in order[:_win]:
             name, url, model, gap, sk, ek = PROVIDERS[i]
             if ek and not key_for(PROVIDERS[i]): continue
             if time.time() - _llm_last.get(name, 0) < gap: continue
+            _host = url.split('/')[2]
+            if _host in _seen_hosts: continue   # 🚦 ek host per call — same-URL entries (ovh×3) ek saath429 na khaayein
             st = state['world']['llmStats'].setdefault(name, {'ok': 0, 'fail': 0})
             if time.time() < float(st.get('coolUntil', 0) or 0): continue   # 🔌 circuit OPEN
             t1 = time.time()
+            _seen_hosts.add(_host)
             try:
                 r = requests.post(url, json={'model': model, 'messages': [{'role': 'user', 'content': str(prompt)[:3000]}], 'max_tokens': max_tokens},
                                   headers={'Content-Type': 'application/json', **({'Authorization': 'Bearer ' + key_for(PROVIDERS[i])} if key_for(PROVIDERS[i]) else {})},
