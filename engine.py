@@ -2072,7 +2072,11 @@ def swarm_sandbox(task, n=3):
     subs = [re.sub(r'^[\d\.\)\-]+\s*', '', l).strip() for l in str(plan_txt).splitlines()]
     subs = [s for s in subs if 4 < len(s) < 200][:max(1, n)]
     if not subs:
-        subs = [task]   # plan fail → sab ko poora task, alag-alag angle se
+        # plan fail → phir bhi TEAM: same task,3 alag angles (solo nahi!)
+        subs = ([task,
+                 task + ' — ALAG ANGLE: naye perspective/chhote point se',
+                 task + ' — TISRA ANGLE: practical step-by-step se'][:max(1, n)])
+        subs = subs[:max(1, n)]
     # 2) TEAM — distinct random agents (dil se alag)
     pool = list(state.get('agents') or [])
     random.shuffle(pool)
@@ -2104,8 +2108,9 @@ def swarm_sandbox(task, n=3):
                         'practical jawab do. Pehle sochne ka process, subtask ki description '
                         'ya "I should..." jaisi commentary BILKUL nahi — seedha jawab ki '
                         'pehli line se shuru karo. Koi kahani, pehle ki baatein ya meta baat '
-                        'nahi. Fact verify nahi toh "pakka nahi pata" likho, number uchhalna '
-                        'mat. Hindi/Hinglish chalega.'},
+                        'nahi. TOPIC PAR RAHO — jawab ka subject sawaal ke subject jaisa hi '
+                        'ho, topic se bhagna nahi. Fact verify nahi toh "pakka nahi pata" '
+                        'likho, number uchhalna mat. Hindi/Hinglish chalega.'},
                     {'role': 'user', 'content': 'TEAM SUBTASK: ' + str(sub)}],
                     max_tokens=260, lane='interactive').result(timeout=18) or '')[:900]
                 # part CoT/meta-guard: junk preamble dikha toh answer MAANO khali (honest)
