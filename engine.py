@@ -2101,11 +2101,18 @@ def swarm_sandbox(task, n=3):
                 ans = str(_ex.submit(call_llm, [
                     {'role': 'system', 'content': f'Tum colony team ke member '
                         f'{a.get("name", "agent")} ho. Team subtask ka seedha, short, '
-                        'practical jawab do — koi kahani, pehle ki baatein ya meta baat nahi. '
-                        'Fact verify nahi toh "pakka nahi pata" likho, number uchhalna mat. '
-                        'Hindi/Hinglish chalega.'},
+                        'practical jawab do. Pehle sochne ka process, subtask ki description '
+                        'ya "I should..." jaisi commentary BILKUL nahi — seedha jawab ki '
+                        'pehli line se shuru karo. Koi kahani, pehle ki baatein ya meta baat '
+                        'nahi. Fact verify nahi toh "pakka nahi pata" likho, number uchhalna '
+                        'mat. Hindi/Hinglish chalega.'},
                     {'role': 'user', 'content': 'TEAM SUBTASK: ' + str(sub)}],
                     max_tokens=260, lane='interactive').result(timeout=18) or '')[:900]
+                # part CoT/meta-guard: junk preamble dikha toh answer MAANO khali (honest)
+                if any(m in ans[:350].lower() for m in
+                       ('the subtask is', 'i should give', 'thinking process',
+                        'analyze user input', 'role: system')):
+                    ans = ''
             finally:
                 _ex.shutdown(wait=False)
         except Exception:
@@ -2160,6 +2167,16 @@ def swarm_sandbox(task, n=3):
                     _m2.shutdown(wait=False)
                 final = '' if _cot_bad(t2) else t2
             except Exception:
+                final = ''
+        # 🛡️ overlap quality-gate: final ka parts se word-overlap bahut kam
+        # = gibberish/hallucination collapse → reject → honest ▪️ join fallback
+        if final:
+            _tw = set()
+            for p in answered:
+                _tw |= set(re.findall(r'[a-z]{6,}', str(p.get('answer', '')).lower()))
+            _fl = str(final).lower()
+            _hit = sum(1 for w in _tw if w in _fl)
+            if _tw and _hit < max(2, int(len(_tw) * 0.25)):
                 final = ''
     if not final:
         final = '\n\n'.join(f"▪️ {p['agent']}: {p['answer']}" for p in (answered or parts)) or \
